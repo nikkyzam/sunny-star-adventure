@@ -486,7 +486,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
   // ── Animal and Ferris-wheel rides ────────────────────────────────────────
   /** Kids on an animal's back or in a Ferris-wheel gondola (the Car rides keep their own seats). */
-  const mounts = new Map<Player, "animal" | "dragon" | "balloon" | "throne" | "slide" | "swing" | "roundabout" | "seesaw" | "zip" | "pole" | { cab: number; turned: number; down: boolean }>();
+  const mounts = new Map<Player, "animal" | "dragon" | "balloon" | "throne" | "slide" | "swing" | "roundabout" | "seesaw" | "zip" | "pole" | "carousel" | { cab: number; turned: number; down: boolean }>();
   /** Kids wearing the throne's crown: the hat they had before (it comes back when they leave the castle). */
   const crowned = new Map<Player, { hat: number; x: number; z: number }>();
   /** Kids whooshing down a helter-skelter: how far along (metres) and how fast. */
@@ -506,6 +506,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
   let playing: { bs: World["bandstands"][number]; k: number; kid: Player; i: number; next: number } | null = null;
   const played = new Set<number>();
   let bandDone = false, treeTopFirst = false;
+  /** Kids on a carousel horse: which carousel and horse, how long on, and how far it's turned since. */
+  const carouseling = new Map<Player, { cs: World["carousels"][number]; h: number; t: number; was: number; laps: number }>();
+  /** The carousel's music box: which note of "Twinkle, Twinkle" next, and when. */
+  let musicBox = { i: 0, next: 0 };
+  let carouselFirst = false, carouselStars = false, snowDone = false;
 
   function endMounts(): void {
     for (const p of mounts.keys()) { p.riding = false; p.saddle = null; p.seated = false; }
@@ -548,6 +553,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
     duckFeeds = 0;
     for (const p of poling.keys()) { p.riding = false; p.standRide = false; p.holdAt = null; }
     poling.clear();
+    for (const p of carouseling.keys()) { p.riding = false; p.saddle = null; }
+    carouseling.clear();
+    carouselFirst = false;
+    carouselStars = false;
+    snowDone = false;
     playing = null;
     played.clear();
     bandDone = false;
@@ -561,7 +571,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   }
 
   /** What a walking kid could climb on right now: an animal or the Ferris wheel. */
-  function mountInReach(): { kid: Player; what: "animal" | "ferris" | "dragon" | "balloon" | "throne" | "slide" | "swing" | "roundabout" | "seesaw" | "zip" | "pole"; icon: string } | null {
+  function mountInReach(): { kid: Player; what: "animal" | "ferris" | "dragon" | "balloon" | "throne" | "slide" | "swing" | "roundabout" | "seesaw" | "zip" | "pole" | "carousel"; icon: string } | null {
     const gate = world.ferrisGate;
     for (const p of players) {
       if (p.riding) continue;
@@ -579,6 +589,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (th && ![...poling.values()].some((v) => v.th === th)) return { kid: p, what: "pole", icon: "🚒" };
       const rbN = roundaboutNear(p);
       if (rbN && ![...spinning.values()].some((v) => v.rb === rbN)) return { kid: p, what: "roundabout", icon: "🎠" };
+      const csN = carouselNear(p);
+      if (csN && carouselFree(csN, p) >= 0) return { kid: p, what: "carousel", icon: "🎠" };
       const ssN = seesawNear(p);
       if (ssN && !ssN.ride) return { kid: p, what: "seesaw", icon: "🧸" };
       if (gate && Math.hypot(p.pos.x - gate.x, p.pos.z - gate.z) < 3 && Math.abs(p.pos.y - gate.y) < 2) return { kid: p, what: "ferris", icon: "🎡" };
@@ -613,6 +625,34 @@ export function startGame(canvas: HTMLCanvasElement): void {
       const d = Math.hypot(p.pos.x - r.centre.x, p.pos.z - r.centre.z);
       return d < r.r + 0.9 && Math.abs(p.pos.y - r.centre.y) < 1;
     }) ?? null;
+  }
+  function carouselNear(p: Player) {
+    return world.carousels.find((c) => {
+      const d = Math.hypot(p.pos.x - c.centre.x, p.pos.z - c.centre.z);
+      return d > 0.9 && d < c.r + 1.3 && Math.abs(p.pos.y - c.centre.y) < 1;
+    }) ?? null;
+  }
+  /** The free horse nearest this kid on carousel `cs`, or -1 if they're all taken. */
+  function carouselFree(cs: World["carousels"][number], p: Player): number {
+    const taken = new Set([...carouseling.values()].filter((v) => v.cs === cs).map((v) => v.h));
+    return cs.nearest(p.pos, taken);
+  }
+  /** Off the carousel horse: slide down and step off the edge. */
+  function carouselOff(p: Player): void {
+    const st = carouseling.get(p);
+    carouseling.delete(p);
+    mounts.delete(p);
+    p.riding = false;
+    p.saddle = null;
+    if (!st) return;
+    st.cs.riders = [...carouseling.values()].filter((v) => v.cs === st.cs).length;
+    const a = Math.atan2(p.pos.z - st.cs.centre.z, p.pos.x - st.cs.centre.x);
+    const R = st.cs.r + 0.8;
+    p.pos.set(st.cs.centre.x + Math.cos(a) * R, st.cs.centre.y, st.cs.centre.z + Math.sin(a) * R);
+    p.vel.set(0, 2, 0);
+    p.facing = Math.atan2(Math.cos(a), Math.sin(a));
+    p.group.rotation.y = p.facing;
+    audio.sfx("jump");
   }
   function seesawNear(p: Player) {
     return world.seesaws.find((s) => Math.hypot(p.pos.x - s.seat.x, p.pos.z - s.seat.z) < 1.3 && Math.abs(p.pos.y - s.seat.y) < 1.2) ?? null;
@@ -653,7 +693,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     return world.slides.find((sl) => Math.hypot(p.pos.x - sl.board.x, p.pos.z - sl.board.z) < 1.6 && Math.abs(p.pos.y - sl.board.y - 0.15) < 1) ?? null;
   }
 
-  function mountUp(m: { kid: Player; what: "animal" | "ferris" | "dragon" | "balloon" | "throne" | "slide" | "swing" | "roundabout" | "seesaw" | "zip" | "pole" }): void {
+  function mountUp(m: { kid: Player; what: "animal" | "ferris" | "dragon" | "balloon" | "throne" | "slide" | "swing" | "roundabout" | "seesaw" | "zip" | "pole" | "carousel" }): void {
     const p = m.kid;
     p.invuln = 0;
     p.group.visible = true;
@@ -734,6 +774,25 @@ export function startGame(canvas: HTMLCanvasElement): void {
       spinning.set(p, { rb, h, t: 0, laps: 0, was: rb.angle });
       audio.sfx("whee");
       playHello("🎠 Hold on tight! Round and round we go… push the stick (or a move key) to hop off.");
+      return;
+    }
+    if (m.what === "carousel") {
+      const cs = carouselNear(p);
+      if (!cs) return;
+      const h = carouselFree(cs, p);
+      if (h < 0) return;
+      p.riding = true;
+      p.saddle = { speed: 0, phase: 0 };
+      p.vel.set(0, 0, 0);
+      mounts.set(p, "carousel");
+      carouseling.set(p, { cs, h, t: 0, was: cs.angle, laps: 0 });
+      if (cs.riders === 0) musicBox = { i: 0, next: elapsed + 0.6 };
+      cs.riders++;
+      audio.sfx("jump");
+      if (!carouselFirst) {
+        carouselFirst = true;
+        hud.showToast("🎠 Giddy up! Round and round to the music… push the stick (or a move key) to hop off.");
+      }
       return;
     }
     if (m.what === "seesaw") {
@@ -827,6 +886,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if (m === "pole") return true;
     if (m === "roundabout") { roundaboutOff(p); return true; }
     if (m === "seesaw") { seesawOff(p); return true; }
+    if (m === "carousel") { carouselOff(p); return true; }
     if (m === "balloon") {
       world.balloon?.hurry();
       hud.showToast("🎈 Letting a little air out… down we float.");
@@ -962,6 +1022,26 @@ export function startGame(canvas: HTMLCanvasElement): void {
         hud.showToast(["🏖️ Pat, pat, pat. A good big mound!", "🏖️ A tall tower in the middle!", "🏖️ Four little towers round it!", "🏰 A flag and shells. What a sandcastle! But wait… here comes a wave!"][n - 1]);
         if (n === 4) { scWashAt = timer + 2.5; sticker("sandcastle"); }
       } };
+      const snw = world.snowCorners.find((o) => o.stage < 4 && Math.hypot(p.pos.x - o.spot.x, p.pos.z - o.spot.z) < 1.3 && Math.abs(p.pos.y - o.spot.y) < 1);
+      if (snw) {
+        const SNOW_LABELS = ["Roll a big snowball", "Roll a middle snowball", "Roll his head", "Give him a hat and scarf"];
+        return { kid: p, icon: "⛄", label: SNOW_LABELS[snw.stage], gesture: "pat", at: new THREE.Vector3(snw.centre.x, snw.centre.y + 0.6 + snw.stage * 0.5, snw.centre.z + 0.4), go: () => {
+          p.facing = Math.atan2(snw.centre.x - p.pos.x, snw.centre.z - p.pos.z);
+          p.group.rotation.y = p.facing;
+          const n = snw.build();
+          audio.sfx(n < 4 ? "dig" : "win");
+          particles.burst(snw.centre.x, snw.centre.y + 0.4 + n * 0.5, snw.centre.z, 0xffffff, 14, 1.8, 0.5, 4);
+          if (n < 4) hud.showToast(["⛄ Roll, roll, roll… a big snowball!", "⛄ A middle snowball on top!", "⛄ And a little round head!"][n - 1]);
+          else if (!snowDone) {
+            snowDone = true;
+            earn(10);
+            hud.setCoins(bank);
+            cheerNear(snw.centre, 14);
+            particles.burst(snw.centre.x, snw.centre.y + 2.6, snw.centre.z, 0xe84a5f, 22, 3, 1, 5);
+            hud.showToast("⛄ Hello, Mr Snowman! +10 coins \"Though your sins are like scarlet, they shall be as white as snow.\" (Isaiah 1:18)");
+          }
+        } };
+      }
       for (const bs of world.bandstands) {
         // the nearest instrument within reach
         let k = -1, best = 1.1;
@@ -1316,6 +1396,15 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
   /** The oven rings when the bread is ready; the puppet show tells its story scene by scene. */
   let ovenWas = false, showScene = -1, showsSeen = 0, gardenDone = false, swungYet = false;
+  /** "Twinkle, Twinkle, Little Star" (a French folk tune, long out of copyright): C major steps and lengths. */
+  const TWINKLE: [number, number][] = [
+    [0, 0.32], [0, 0.32], [4, 0.32], [4, 0.32], [5, 0.32], [5, 0.32], [4, 0.64],
+    [3, 0.32], [3, 0.32], [2, 0.32], [2, 0.32], [1, 0.32], [1, 0.32], [0, 0.64],
+    [4, 0.32], [4, 0.32], [3, 0.32], [3, 0.32], [2, 0.32], [2, 0.32], [1, 0.64],
+    [4, 0.32], [4, 0.32], [3, 0.32], [3, 0.32], [2, 0.32], [2, 0.32], [1, 0.64],
+    [0, 0.32], [0, 0.32], [4, 0.32], [4, 0.32], [5, 0.32], [5, 0.32], [4, 0.64],
+    [3, 0.32], [3, 0.32], [2, 0.32], [2, 0.32], [1, 0.32], [1, 0.32], [0, 0.8],
+  ];
   const FISH_NAMES = ["an orange goldfish", "a blue tang", "a pink snapper", "a green perch", "a purple rainbow fish"];
   const fishKinds = new Set<number>();
   let fishAll = false, fishFirst = false, fishWas = "idle", scWashAt = 0, sandPaid = false;
@@ -1620,6 +1709,33 @@ export function startGame(canvas: HTMLCanvasElement): void {
         // face the way it's carrying them (the disc turns ka downward)
         p.facing = Math.atan2(Math.sin(ka), -Math.cos(ka));
         p.group.rotation.y = p.facing;
+        continue;
+      }
+      if (m === "carousel") {
+        const st = carouseling.get(p);
+        if (!st) { p.riding = false; p.saddle = null; mounts.delete(p); continue; }
+        st.t += dt;
+        const a = axes(i);
+        if (st.t > 0.8 && Math.hypot(a.wishX, a.wishZ) > 0.3) { carouselOff(p); continue; }
+        const cs = st.cs;
+        if (cs.angle - st.was > Math.PI * 2) {
+          st.was = cs.angle;
+          st.laps++;
+          if (st.laps === 2 && !carouselStars) {
+            carouselStars = true;
+            earn(10);
+            hud.setCoins(bank);
+            audio.sfx("win");
+            particles.burst(p.pos.x, p.pos.y + 1.6, p.pos.z, 0xffd93d, 20, 2.5, 0.8, 5);
+            hud.showToast("🌟 Twinkle, twinkle! +10 coins \"…you shine like stars in the world.\" (Philippians 2:15)");
+          }
+        }
+        cs.seat(st.h, p.pos);
+        p.pos.y -= 0.45; // seated hips sit ~0.45 above the feet
+        p.vel.set(0, 0, 0);
+        p.facing = cs.facing(st.h);
+        p.group.rotation.y = p.facing;
+        p.saddle = { speed: cs.spin * 2.2, phase: (cs.angle * 4 / (Math.PI * 2) + st.h * 0.33) % 1 };
         continue;
       }
       if (m === "seesaw") {
@@ -3733,7 +3849,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if (launchT >= 0) hud.setCarUi(null);
     else if (ride) hud.setCarUi(inRide ? "out" : "in", RIDE_ICON[ride.kind]);
     else if (mounted === "slide" || mounted === "zip" || mounted === "pole") hud.setCarUi(null);
-    else if (mounted) hud.setCarUi("out", mounted === "animal" ? "🐴" : mounted === "dragon" ? "🐉" : mounted === "balloon" ? "🎈" : mounted === "throne" ? "👑" : mounted === "swing" ? (swinging.get(players[0])?.sw.play ? "😄" : "🌳") : mounted === "roundabout" ? "🎠" : mounted === "seesaw" ? "🧸" : "🎡");
+    else if (mounted) hud.setCarUi("out", mounted === "animal" ? "🐴" : mounted === "dragon" ? "🐉" : mounted === "balloon" ? "🎈" : mounted === "throne" ? "👑" : mounted === "swing" ? (swinging.get(players[0])?.sw.play ? "😄" : "🌳") : mounted === "roundabout" ? "🎠" : mounted === "seesaw" ? "🧸" : mounted === "carousel" ? "🎠" : "🎡");
     else if (canMount && canMount.what !== "ferris") hud.setCarUi("in", canMount.icon);
     else if (useNow) hud.setCarUi("in", useNow.icon, useNow.label);
     else if (canMount) hud.setCarUi("in", canMount.icon);
@@ -3839,6 +3955,13 @@ export function startGame(canvas: HTMLCanvasElement): void {
       }
     }
 
+    // the carousel's music box: "Twinkle, Twinkle, Little Star" round and round while anyone rides
+    if (world.carousels.some((c) => c.riders > 0) && elapsed >= musicBox.next) {
+      const [n, len] = TWINKLE[musicBox.i % TWINKLE.length];
+      audio.instrument("musicbox", n);
+      musicBox.i++;
+      musicBox.next = elapsed + len + (musicBox.i % TWINKLE.length === 0 ? 1.2 : 0);
+    }
     // the bandstand: play the tune one note at a time, the kid's hand tapping along
     if (playing) {
       const pl = playing;
@@ -4089,6 +4212,14 @@ export function startGame(canvas: HTMLCanvasElement): void {
       camTarget.y + spv * dist,
       camTarget.z + Math.cos(camYaw) * cpv * dist,
     );
+    // on a carousel horse: watch from just outside, a little behind, under the canopy's edge
+    const onHorse = players.length === 1 ? carouseling.get(players[0]) : undefined;
+    if (onHorse) {
+      const cs = onHorse.cs, k = players[0].pos;
+      const ph = Math.atan2(k.z - cs.centre.z, k.x - cs.centre.x) + 0.45;
+      camTarget.set(k.x, k.y + 1.0, k.z);
+      camDesired.set(cs.centre.x + Math.cos(ph) * (cs.r + 2.8), cs.centre.y + 2.1, cs.centre.z + Math.sin(ph) * (cs.r + 2.8));
+    }
     // never let a building get between the camera and the kid (inside a house, the walls are cut away instead)
     if (!world.isInside(players[0].pos)) world.clipCamera(camTarget, camDesired);
     if (selfie) {
@@ -4289,6 +4420,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
         poling: poling.has(players[0]) ? poling.get(players[0])!.y : null,
         band: world.bandstands.map((b) => ({ centre: b.centre.toArray(), instruments: b.instruments.map((i) => ({ kind: i.kind, at: i.at.toArray(), label: i.label })) })),
         bandPlaying: playing ? playing.k : null, bandPlayed: [...played], bandDone,
+        carousel: world.carousels.map((c) => ({ centre: c.centre.toArray(), r: c.r, angle: c.angle, spin: c.spin, riders: c.riders, seats: Array.from({ length: c.horses }, (_, i) => c.seat(i, new THREE.Vector3()).toArray()) })),
+        riding: carouseling.has(players[0]) ? { h: carouseling.get(players[0])!.h, laps: carouseling.get(players[0])!.laps } : null,
+        carouselStars,
+        snow: world.snowCorners.map((sc) => ({ centre: sc.centre.toArray(), spot: sc.spot.toArray(), stage: sc.stage, done: snowDone })),
         maze: world.mazes.map((m) => ({ entrance: m.entrance.toArray(), goal: m.goal.toArray(), route: m.route.map((v) => [v.x, v.z]), done: mazeDone })),
         pond: world.ponds.map((o) => ({ centre: o.centre.toArray(), r: o.r, ducks: o.ducks().map((v) => [v.x, v.z]), eating: o.eating(), feeds: duckFeeds })),
         bubbles: { tubs: world.bubbleTubs.map((b) => b.toArray()), floating: soap.count, popped: soap.popped, at: soap.positions() },

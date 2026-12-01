@@ -381,7 +381,7 @@ export class AudioSystem {
    * A bandstand instrument: "xylo" is a wooden-sounding tap, "bells" a bright hand-bell,
    * "drum" a soft thump (`i` picks the drum: 0 low, 1 high). `i` is a C major step as in note().
    */
-  instrument(kind: "xylo" | "bells" | "drum", i: number): void {
+  instrument(kind: "xylo" | "bells" | "drum" | "musicbox", i: number): void {
     if (this.disposed || this.muted) return;
     const ctx = this.ensureCtx();
     if (!this.master) return;
@@ -390,6 +390,11 @@ export class AudioSystem {
     if (kind === "xylo") {
       this.blip("triangle", f, f, t, 0.35, 0.22);
       this.blip("sine", f * 4, f * 4, t, 0.06, 0.05);
+    } else if (kind === "musicbox") {
+      // a little plucked comb, with a soft low note under the first of each pair
+      this.blip("sine", f, f, t, 0.55, 0.14);
+      this.blip("triangle", f * 2, f * 2, t, 0.12, 0.04);
+      this.blip("sine", f / 2, f / 2, t, 0.3, 0.05);
     } else if (kind === "bells") {
       this.blip("sine", f * 2, f * 2, t, 1.4, 0.12);
       this.blip("sine", f * 2 * 2.76, f * 2 * 2.76, t, 0.5, 0.03);

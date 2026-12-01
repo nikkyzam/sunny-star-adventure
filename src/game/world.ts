@@ -38,6 +38,7 @@ import { Dragon } from "./dragon";
 import { Balloon } from "./balloon";
 import { buildTreehouse, buildBandstand, type Treehouse, type Bandstand } from "./parkfun";
 import { buildHedgeMaze, buildDuckPond, type HedgeMaze, type DuckPond } from "./gardenfun";
+import { buildCarousel, buildSnowCorner, type Carousel, type SnowCorner } from "./fairfun";
 import { buildZipLine, buildSplashPad, type ZipLine, type SplashPad } from "./waterplay";
 import { KnightRings } from "./tilt";
 /** A playground roundabout. `ride` is set while a kid is on it; it then speeds up to `spin`. */
@@ -225,6 +226,10 @@ export interface LevelDef {
   treehouse?: [number, number];
   /** A bandstand with instruments to play: x, z of its middle (open side facing +z). */
   bandstand?: [number, number];
+  /** A carousel with six horses: x, z of its middle. */
+  carousel?: [number, number];
+  /** A snowy corner to build a snowman in, only at Christmas: x, z of its middle (the snowman faces +z). */
+  snowCorner?: [number, number];
   /** Beach umbrellas, each with a sun lounger: x, y, z, color. */
   umbrellas?: [number, number, number, number][];
   /** Camp tents: x, y, z, color. */
@@ -1029,6 +1034,9 @@ const ADVENTURE_ISLAND: LevelDef = {
   // a treehouse and a bandstand in Pine Island's meadow (the main island's west meadow keeps Snowy's quest bushes clear)
   treehouse: [-66, -52],
   bandstand: [-55.5, -62],
+  // a carousel in Pine Island's south meadow, and (at Christmas) a snowy corner in its north meadow
+  carousel: [-75, -45.8],
+  snowCorner: [-73, -73],
   station: [-2.8, 16.4],
   extraCars: [[38, 0, -62, 0]],
   // kick scooters: by the spawn, by the castle gate, at Coconut Cove and in the village
@@ -1194,7 +1202,7 @@ const ADVENTURE_ISLAND: LevelDef = {
     { ax: -6, az: -14, bx: 6, bz: -14, y: 0.3, speed: 1.1 },
     { ax: -2, az: -47, bx: 9, bz: -47, y: 0.3, speed: 1.2 },
     { ax: 42, az: -67.5, bx: 49, bz: -67.5, y: 0.3, speed: 1.1 },
-    { ax: -74, az: -50, bx: -66, bz: -50, y: 0.34, speed: 1.2 },
+    { ax: -73, az: -51.6, bx: -67.5, bz: -51.6, y: 0.34, speed: 1.2 },   // clear of the carousel
   ],
   checkpoints: [[2.5, 0, 10.5], [12, 0.3, -15], [-6, 0.3, -24], [35, 0, -55], [-49.5, 0, -48], [47.5, 0, 23]],
   portal: [0, 0.3, -20],
@@ -1202,7 +1210,7 @@ const ADVENTURE_ISLAND: LevelDef = {
     // the beach loop is the car's race track
     cones: [[20.6, 0, 4.5], [22.6, 0, 2.6], [24.5, 0, 0.6], [-22, 0, 3], [-24, 0, 1], [-52, 0, -58], [-53, 0, -61]],
     boxes: [[10, 0.3, -24], [-18, 0.3, -14], [30, 0, -34], [-30, 0, -34], [0, 0, -53], [-56, 0.2, -17],
-      [48, 0.3, -63], [33, 0, -70], [-70, 0.3, -72], [-58, 0.3, -58], [62, 0.3, 28]],
+      [48, 0.3, -63], [33, 0, -70], [-66.5, 0.3, -73], [-58, 0.3, -58], [62, 0.3, 28]],
     balls: [[3.5, 0, 9], [12, 0.3, -17], [47, 0.3, -64.5], [-70, 0.3, -52], [58, 0.3, 20]],
     boosts: [[30.1, 0, -9.1, 2.79]],          // on the east beach, pointing north along the shore
     ramps: [[0, 0, -52, -Math.PI / 2], [-70, 0, -84.5, -Math.PI / 2]], // north beach; Pine Island's north beach
@@ -2290,6 +2298,9 @@ export class World {
   /** Treehouses and bandstands (parkfun.ts). */
   treehouses: Treehouse[] = [];
   bandstands: Bandstand[] = [];
+  /** Carousels, and the Christmas snowy corners (fairfun.ts). */
+  carousels: Carousel[] = [];
+  snowCorners: SnowCorner[] = [];
   /** Castle fishing jetties. */
   fishings: CastleInfo["fishing"][] = [];
   /** Castle beach sandcastles. */
@@ -2818,6 +2829,8 @@ export class World {
     this.ponds = [];
     this.treehouses = [];
     this.bandstands = [];
+    this.carousels = [];
+    this.snowCorners = [];
     this.fishings = [];
     this.sandcastles = [];
     this.seasonals = [];
@@ -3296,9 +3309,22 @@ export class World {
       const low = (x: number, z: number) => this.groundAt(x, z, 1.5)?.y ?? 0.3;
       if (def.treehouse) this.treehouses.push(buildTreehouse(cw, def.treehouse[0], def.treehouse[1], low));
       if (def.bandstand) this.bandstands.push(buildBandstand(cw, def.bandstand[0], def.bandstand[1], low(def.bandstand[0], def.bandstand[1])));
+      if (def.carousel) this.carousels.push(buildCarousel(cw, def.carousel[0], def.carousel[1], low(def.carousel[0], def.carousel[1])));
+      if (def.snowCorner && currentSeason() === "christmas") this.snowCorners.push(buildSnowCorner(cw, def.snowCorner[0], def.snowCorner[1], low(def.snowCorner[0], def.snowCorner[1])));
       if (def.maze) this.mazes.push(buildHedgeMaze(cw, def.maze[0], def.maze[1], gy(def.maze[0], def.maze[1])));
       if (def.duckPond) this.ponds.push(buildDuckPond(cw, def.duckPond[0], def.duckPond[1], gy(def.duckPond[0], def.duckPond[1])));
       if (def.splashPad) this.splashPads.push(buildSplashPad(cw, def.splashPad[0], def.splashPad[1], gy(def.splashPad[0], def.splashPad[1])));
+    }
+    // no grass, rocks or flowers poking up through the play areas (maze paths, the snow, the rides)
+    {
+      const clear: [number, number, number][] = [
+        ...this.mazes.map((m) => [m.centre.x, m.centre.z, 7.3] as [number, number, number]),
+        ...this.splashPads.map((sp) => [sp.centre.x, sp.centre.z, sp.r + 0.4] as [number, number, number]),
+        ...this.carousels.map((c) => [c.centre.x, c.centre.z, c.r + 0.7] as [number, number, number]),
+        ...this.snowCorners.map((sc) => [sc.centre.x, sc.centre.z, 3.6] as [number, number, number]),
+        ...this.bandstands.map((b) => [b.centre.x, b.centre.z, 3] as [number, number, number]),
+      ];
+      if (clear.length) this.decor = this.decor.filter((d) => (d.t !== "grass" && d.t !== "rock" && d.t !== "flower") || !clear.some(([x, z, r]) => Math.hypot(d.x - x, d.z - z) < r));
     }
     this.stationPos = null;
     if (def.station) this.buildStation(def.station[0], def.station[1]);

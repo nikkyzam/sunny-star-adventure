@@ -3,6 +3,33 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-01 (later): a carousel, and a snowman to build at Christmas (the user chose "More fun things")
+
+- **Carousel:** on Pine Island's south meadow, by the rocket, where the grass meets the beach.
+  - It has six painted horses in different colours, each with a saddle, mane, tail and prancing legs. They sit on brass poles under a red-and-white striped canopy, with a scalloped gold edge, 24 light bulbs, coloured mirror panels on the middle column and a flag on top.
+  - From the step, E (or the 🎠 button) puts the kid on the nearest free horse. It gathers speed gently and the horses rise and fall as it turns. The bulbs twinkle and a music box plays "Twinkle, Twinkle, Little Star", a French folk tune that's long out of copyright and fits the game's name.
+  - Going round twice gives +10 coins and Philippians 2:15, "…you shine like stars in the world" (the verse the game is named after). This happens once per visit to the island.
+  - A push of the stick hops the kid off the edge, like the roundabout and seesaw. With nobody on, it slows to a stop.
+  - **Ride camera:** the usual camera sat above the canopy and couldn't see the kid. While riding, the camera now watches from just outside, under the canopy's edge.
+  - Two friends can ride different horses.
+- **Snowy corner (Christmas only, 1 December to 6 January):** a round patch of snow in Pine Island's north meadow, with soft drifts, three snow-capped little pines and snowflakes falling just over it (like a snow globe). A sign says "SNOW DAY ❄ build a snowman".
+  - E four times: roll a big snowball, a middle one, then his head (each pops into place with a squash). Then give him a top hat, a red scarf, coal eyes and buttons, a carrot nose and twig arms.
+  - The finished snowman waves, villagers cheer, and it gives +10 coins and Isaiah 1:18, "Though your sins are like scarlet, they shall be as white as snow."
+  - Outside Christmas the corner simply isn't there. `?season=christmas` shows it any time.
+- **Tidying up:**
+  - Grass tufts, rocks and flowers no longer poke up inside the maze paths, the splash pad, the snow, the carousel or the bandstand. This fixes the maze-path grass noted last time.
+  - A slime's patrol on Pine Island crossed the carousel's edge, so its path moved a little north.
+  - A pushable crate sat half inside the snow patch, so it moved east.
+- **Not done:**
+  - Online friends don't see each other on the carousel or each other's snowman.
+  - Not tried on a real iPad.
+- **Tests:** shots-carousel checks that:
+  - the kid can climb on, stays on their horse as it turns, and bobs up and down
+  - twice round gives +10 coins, the stick hops them off outside the floor, and it slows down after
+  - the snowman builds in four steps in order, gives +10 coins, isn't offered again and is solid
+  - there's no snow with `?season=none`
+  - Pictures: 99-fair-*.png.
+
 ## 2026-12-01: a treehouse and a bandstand on Pine Island (the user chose "More fun things")
 
 - **Where:** both are in Pine Island's meadow, the big woodsy island to the north-west, joined by a causeway. The main island is now full, and its west meadow holds the bushes for the "find Snowy" quest.
