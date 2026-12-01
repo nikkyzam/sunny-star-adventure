@@ -36,6 +36,7 @@ import { buildCastle, mergeByMaterial, type CastleDef, type CastleInfo } from ".
 import { currentSeason, isDusk } from "./seasons";
 import { Dragon } from "./dragon";
 import { Balloon } from "./balloon";
+import { buildTreehouse, buildBandstand, type Treehouse, type Bandstand } from "./parkfun";
 import { buildHedgeMaze, buildDuckPond, type HedgeMaze, type DuckPond } from "./gardenfun";
 import { buildZipLine, buildSplashPad, type ZipLine, type SplashPad } from "./waterplay";
 import { KnightRings } from "./tilt";
@@ -220,6 +221,10 @@ export interface LevelDef {
   maze?: [number, number];
   /** A duck pond: x, z of its middle. */
   duckPond?: [number, number];
+  /** A treehouse (its oak at x, z; the rope bridge runs east to a lookout with a fireman's pole). */
+  treehouse?: [number, number];
+  /** A bandstand with instruments to play: x, z of its middle (open side facing +z). */
+  bandstand?: [number, number];
   /** Beach umbrellas, each with a sun lounger: x, y, z, color. */
   umbrellas?: [number, number, number, number][];
   /** Camp tents: x, y, z, color. */
@@ -1014,13 +1019,16 @@ const ADVENTURE_ISLAND: LevelDef = {
   knightRings: [[-35, 36, Math.PI / 2], [-31, 36, Math.PI / 2], [-27, 36, Math.PI / 2], [-23, 36, Math.PI / 2], [-19, 36, Math.PI / 2]],
   playground: [8, -1],
   // the zip line: a tower by Lookout Hill, whizzing east across the meadow
-  zipline: [-21, 5, -20],
+  zipline: [-21, 5, -18],
   // the splash pad, on the open meadow between the balloon and the zip line
   splashPad: [-8, -13],
   // a hedge maze in the open middle of the island, its way in facing the meadow
   maze: [4.4, -28.6],
   // a duck pond on the open grass east of the zip line's landing (clear of the donkeys' patch)
-  duckPond: [8.5, -16],
+  duckPond: [9.6, -15.5],
+  // a treehouse and a bandstand in Pine Island's meadow (the main island's west meadow keeps Snowy's quest bushes clear)
+  treehouse: [-66, -52],
+  bandstand: [-55.5, -62],
   station: [-2.8, 16.4],
   extraCars: [[38, 0, -62, 0]],
   // kick scooters: by the spawn, by the castle gate, at Coconut Cove and in the village
@@ -2279,6 +2287,9 @@ export class World {
   /** Hedge mazes and duck ponds (gardenfun.ts). */
   mazes: HedgeMaze[] = [];
   ponds: DuckPond[] = [];
+  /** Treehouses and bandstands (parkfun.ts). */
+  treehouses: Treehouse[] = [];
+  bandstands: Bandstand[] = [];
   /** Castle fishing jetties. */
   fishings: CastleInfo["fishing"][] = [];
   /** Castle beach sandcastles. */
@@ -2805,6 +2816,8 @@ export class World {
     this.splashPads = [];
     this.mazes = [];
     this.ponds = [];
+    this.treehouses = [];
+    this.bandstands = [];
     this.fishings = [];
     this.sandcastles = [];
     this.seasonals = [];
@@ -3280,6 +3293,9 @@ export class World {
         const [x0, x1, z] = def.zipline;
         this.ziplines.push(buildZipLine(cw, x0, x1, z, gy(x0, z), gy(x1, z)));
       }
+      const low = (x: number, z: number) => this.groundAt(x, z, 1.5)?.y ?? 0.3;
+      if (def.treehouse) this.treehouses.push(buildTreehouse(cw, def.treehouse[0], def.treehouse[1], low));
+      if (def.bandstand) this.bandstands.push(buildBandstand(cw, def.bandstand[0], def.bandstand[1], low(def.bandstand[0], def.bandstand[1])));
       if (def.maze) this.mazes.push(buildHedgeMaze(cw, def.maze[0], def.maze[1], gy(def.maze[0], def.maze[1])));
       if (def.duckPond) this.ponds.push(buildDuckPond(cw, def.duckPond[0], def.duckPond[1], gy(def.duckPond[0], def.duckPond[1])));
       if (def.splashPad) this.splashPads.push(buildSplashPad(cw, def.splashPad[0], def.splashPad[1], gy(def.splashPad[0], def.splashPad[1])));

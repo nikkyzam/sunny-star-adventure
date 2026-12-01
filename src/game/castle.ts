@@ -2198,7 +2198,7 @@ export function buildCastle(w: CastleWorld, c: CastleDef, base: number): CastleI
       starTop.rotation.y = t * 0.8;
       treeGlow.intensity = lit * 2.2;
     });
-    seasonal.spot = new THREE.Vector3(wx(tx + 1.2, tz - 0.4), base, wz(tx + 1.2, tz - 0.4));
+    seasonal.spot = new THREE.Vector3(wx(tx, tz + 1.15), base, wz(tx, tz + 1.15)); // the far side from the bell, so E there still rings it
     seasonal.lightTree = () => { if (lit === 0) lit = 0.01; };
   } else if (season === "easter") {
     // five painted eggs hidden round the castle

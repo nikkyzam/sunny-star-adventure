@@ -3,6 +3,41 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-01: a treehouse and a bandstand on Pine Island (the user chose "More fun things")
+
+- **Where:** both are in Pine Island's meadow, the big woodsy island to the north-west, joined by a causeway. The main island is now full, and its west meadow holds the bushes for the "find Snowy" quest.
+- **Treehouse:** a big old oak with a hut 3 m up.
+  - The hut has half walls with window gaps, a leafy roof and a yellow flag. Nine easy steps with rope hand rails climb up the south side.
+  - From the hut, a rope bridge with plank steps and sagging hand ropes crosses 4 m to a lookout in a second oak. It dips 0.28 m in the middle, and the planks sway a touch (only in looks: the planks you stand on stay put).
+  - The lookout has a brass telescope and a gap in its rail for a shiny fireman's pole. E grabs the pole and the kid slides down, faster and faster, landing on a green mat.
+  - The first climb into the hut says what to try next.
+  - **The leaves are high up on purpose** (from about 5.5 m), so the camera behind a kid on the decks isn't stuck inside them.
+  - There's no getting off the pole halfway, like the slide and zip line.
+- **Bandstand:** a white gazebo with a red roof, bunting and an open front. Inside are a rainbow xylophone, two red drums and a rack of five golden hand-bells.
+  - E plays a little tune on each: the bars dip and glow, the bells swing and the drum skins bounce, while the kid's hand taps along.
+    - Xylophone: the opening of "Jesus Loves Me" (William Bradbury, 1862).
+    - Hand-bells: the falling first line of "Joy to the World" (arranged by Lowell Mason, 1839), which fits December.
+    - Drums: a marching beat.
+    - Both tunes are long out of copyright.
+  - The first tune makes nearby villagers dance. Playing all three makes "a band": +10 coins, confetti and Psalm 150:3-4.
+  - New sounds made in code: a wooden xylophone tap, a bright hand-bell and a soft drum thump.
+  - Standing by two instruments at once plays the nearest one.
+- **Things moved:**
+  - The zip line moved another 2 m south, so two of Snowy's quest bushes are no longer under its steps or right by its tower. The duck pond moved over a little to match.
+  - The bandstand was first planned for the main island. One spot had the parked jet's wing over its floor, and the next had a quest bush by the xylophone, hence Pine Island.
+- **A December bug fixed:** Christmas dressing switched on today (1 December), and the castle's Christmas tree is right by its bell. Standing at the bell, E offered "Light the tree" instead of ringing it.
+  - The tree's E spot moved to the far side of the tree from the bell.
+  - Wherever both are in reach, E now picks whichever is nearer.
+  - The dragon test's bell check caught it.
+- **Not done:**
+  - Online friends don't see each other on the pole or hear each other's tunes.
+  - Not tried on a real iPad.
+- **Tests:** shots-treehouse checks that:
+  - the steps climb evenly, the hut and lookout hold a kid, and the bridge dips in the middle
+  - E at the pole slides the kid down to its foot
+  - each instrument is offered by name, its tune starts, and all three gives +10 coins
+  - Pictures: 99-tree-*.png.
+
 ## 2026-11-25 (later): a hedge maze and a duck pond (the user chose "More fun things" again)
 
 - **Hedge maze:** a leafy hedge maze stands in the open middle of Adventure Island, south of the village church.

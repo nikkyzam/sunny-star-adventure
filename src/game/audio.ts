@@ -377,6 +377,30 @@ export class AudioSystem {
     this.blip("triangle", f * 3, f * 3, t, 0.15, 0.03);
   }
 
+  /**
+   * A bandstand instrument: "xylo" is a wooden-sounding tap, "bells" a bright hand-bell,
+   * "drum" a soft thump (`i` picks the drum: 0 low, 1 high). `i` is a C major step as in note().
+   */
+  instrument(kind: "xylo" | "bells" | "drum", i: number): void {
+    if (this.disposed || this.muted) return;
+    const ctx = this.ensureCtx();
+    if (!this.master) return;
+    const t = ctx.currentTime;
+    const f = 523.25 * Math.pow(2, [0, 2, 4, 5, 7, 9, 11, 12, 14, 16][Math.max(0, Math.min(9, i))] / 12);
+    if (kind === "xylo") {
+      this.blip("triangle", f, f, t, 0.35, 0.22);
+      this.blip("sine", f * 4, f * 4, t, 0.06, 0.05);
+    } else if (kind === "bells") {
+      this.blip("sine", f * 2, f * 2, t, 1.4, 0.12);
+      this.blip("sine", f * 2 * 2.76, f * 2 * 2.76, t, 0.5, 0.03);
+      this.blip("triangle", f * 4, f * 4, t, 0.2, 0.03);
+    } else {
+      const base = i ? 150 : 95;
+      this.blip("sine", base * 1.6, base * 0.7, t, 0.28, 0.4);
+      this.hiss("lowpass", 900, 200, t, 0.08, 0.08);
+    }
+  }
+
   sfx(id: SfxId): void {
     if (this.disposed || this.muted) return; // muted: no context is created either
     const ctx = this.ensureCtx();

@@ -486,7 +486,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
   // ── Animal and Ferris-wheel rides ────────────────────────────────────────
   /** Kids on an animal's back or in a Ferris-wheel gondola (the Car rides keep their own seats). */
-  const mounts = new Map<Player, "animal" | "dragon" | "balloon" | "throne" | "slide" | "swing" | "roundabout" | "seesaw" | "zip" | { cab: number; turned: number; down: boolean }>();
+  const mounts = new Map<Player, "animal" | "dragon" | "balloon" | "throne" | "slide" | "swing" | "roundabout" | "seesaw" | "zip" | "pole" | { cab: number; turned: number; down: boolean }>();
   /** Kids wearing the throne's crown: the hat they had before (it comes back when they leave the castle). */
   const crowned = new Map<Player, { hat: number; x: number; z: number }>();
   /** Kids whooshing down a helter-skelter: how far along (metres) and how fast. */
@@ -500,6 +500,12 @@ export function startGame(canvas: HTMLCanvasElement): void {
   const zipping = new Map<Player, { zl: World["ziplines"][number]; s: number; v: number }>();
   let zipFirst = false, wetAt = 0, wetHits = 0, splashFirst = false;
   let mazeDone = false, duckFeeds = 0, quackAt = 0;
+  /** Kids sliding down a treehouse's fireman's pole: how far down (metres) and how fast. */
+  const poling = new Map<Player, { th: World["treehouses"][number]; y: number; v: number }>();
+  /** The tune being played at a bandstand: which instrument, which note next, and when. */
+  let playing: { bs: World["bandstands"][number]; k: number; kid: Player; i: number; next: number } | null = null;
+  const played = new Set<number>();
+  let bandDone = false, treeTopFirst = false;
 
   function endMounts(): void {
     for (const p of mounts.keys()) { p.riding = false; p.saddle = null; p.seated = false; }
@@ -540,6 +546,12 @@ export function startGame(canvas: HTMLCanvasElement): void {
     splashFirst = false;
     mazeDone = false;
     duckFeeds = 0;
+    for (const p of poling.keys()) { p.riding = false; p.standRide = false; p.holdAt = null; }
+    poling.clear();
+    playing = null;
+    played.clear();
+    bandDone = false;
+    treeTopFirst = false;
     playToast = 0;
     for (const tr of world.treasures) tr.reset();
     songAt = 0;
@@ -549,7 +561,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   }
 
   /** What a walking kid could climb on right now: an animal or the Ferris wheel. */
-  function mountInReach(): { kid: Player; what: "animal" | "ferris" | "dragon" | "balloon" | "throne" | "slide" | "swing" | "roundabout" | "seesaw" | "zip"; icon: string } | null {
+  function mountInReach(): { kid: Player; what: "animal" | "ferris" | "dragon" | "balloon" | "throne" | "slide" | "swing" | "roundabout" | "seesaw" | "zip" | "pole"; icon: string } | null {
     const gate = world.ferrisGate;
     for (const p of players) {
       if (p.riding) continue;
@@ -563,6 +575,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (swN && ![...swinging.values()].some((v) => v.sw === swN)) return { kid: p, what: "swing", icon: swN.play ? "😄" : "🌳" };
       const zl = world.ziplines.find((z) => z.ready() && Math.hypot(p.pos.x - z.board.x, p.pos.z - z.board.z) < 1.3 && Math.abs(p.pos.y - z.board.y) < 0.8);
       if (zl) return { kid: p, what: "zip", icon: "🧗" };
+      const th = world.treehouses.find((t) => Math.hypot(p.pos.x - t.pole.top.x, p.pos.z - t.pole.top.z) < 1.3 && Math.abs(p.pos.y - t.pole.top.y) < 0.6);
+      if (th && ![...poling.values()].some((v) => v.th === th)) return { kid: p, what: "pole", icon: "🚒" };
       const rbN = roundaboutNear(p);
       if (rbN && ![...spinning.values()].some((v) => v.rb === rbN)) return { kid: p, what: "roundabout", icon: "🎠" };
       const ssN = seesawNear(p);
@@ -639,7 +653,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     return world.slides.find((sl) => Math.hypot(p.pos.x - sl.board.x, p.pos.z - sl.board.z) < 1.6 && Math.abs(p.pos.y - sl.board.y - 0.15) < 1) ?? null;
   }
 
-  function mountUp(m: { kid: Player; what: "animal" | "ferris" | "dragon" | "balloon" | "throne" | "slide" | "swing" | "roundabout" | "seesaw" | "zip" }): void {
+  function mountUp(m: { kid: Player; what: "animal" | "ferris" | "dragon" | "balloon" | "throne" | "slide" | "swing" | "roundabout" | "seesaw" | "zip" | "pole" }): void {
     const p = m.kid;
     p.invuln = 0;
     p.group.visible = true;
@@ -669,6 +683,18 @@ export function startGame(canvas: HTMLCanvasElement): void {
         swungYet = true;
         hud.showToast("🌳 Up, up, up! \"This is the day the Lord has made; let us rejoice and be glad in it!\" (Psalm 118:24)");
       }
+      return;
+    }
+    if (m.what === "pole") {
+      const th = world.treehouses.find((t) => Math.hypot(p.pos.x - t.pole.top.x, p.pos.z - t.pole.top.z) < 1.3);
+      if (!th) return;
+      p.riding = true;
+      p.standRide = true;
+      p.saddle = null;
+      p.vel.set(0, 0, 0);
+      mounts.set(p, "pole");
+      poling.set(p, { th, y: th.pole.top.y, v: 0.5 });
+      audio.sfx("whee");
       return;
     }
     if (m.what === "zip") {
@@ -798,6 +824,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if (m === "slide") return true; // no getting off halfway down!
     if (m === "swing") { swingOff(p); return true; }
     if (m === "zip") return true; // hold on till the end!
+    if (m === "pole") return true;
     if (m === "roundabout") { roundaboutOff(p); return true; }
     if (m === "seesaw") { seesawOff(p); return true; }
     if (m === "balloon") {
@@ -877,7 +904,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
           hud.showToast("💰 The king's treasure! +60 coins! \"Where your treasure is, there will your heart be also.\" (Matthew 6:21)");
         } };
       }
-      const sea = world.seasonals.find((o) => o.spot && Math.hypot(p.pos.x - o.spot.x, p.pos.z - o.spot.z) < 1.5 && Math.abs(p.pos.y - o.spot.y) < 1.2);
+      const sea0 = world.seasonals.find((o) => o.spot && Math.hypot(p.pos.x - o.spot.x, p.pos.z - o.spot.z) < 1.5 && Math.abs(p.pos.y - o.spot.y) < 1.2);
+      // the Christmas tree stands by the castle's bell: whichever is nearer gets E
+      const bellNear = world.bells.reduce((m, b) => (Math.abs(p.pos.y - b.pos.y) < 1.5 ? Math.min(m, Math.hypot(p.pos.x - b.pos.x, p.pos.z - b.pos.z)) : m), 99);
+      const sea = sea0?.spot && bellNear < Math.hypot(p.pos.x - sea0.spot.x, p.pos.z - sea0.spot.z) ? undefined : sea0;
       if (sea?.kind === "harvest") return { kid: p, icon: "🧺", label: "Give thanks", go: () => {
         audio.sfx("bell");
         particles.burst(p.pos.x, p.pos.y + 1.6, p.pos.z, 0xf28c28, 16, 2.5, 0.8, 3);
@@ -932,6 +962,23 @@ export function startGame(canvas: HTMLCanvasElement): void {
         hud.showToast(["🏖️ Pat, pat, pat. A good big mound!", "🏖️ A tall tower in the middle!", "🏖️ Four little towers round it!", "🏰 A flag and shells. What a sandcastle! But wait… here comes a wave!"][n - 1]);
         if (n === 4) { scWashAt = timer + 2.5; sticker("sandcastle"); }
       } };
+      for (const bs of world.bandstands) {
+        // the nearest instrument within reach
+        let k = -1, best = 1.1;
+        bs.instruments.forEach((ins, i) => {
+          const dd = Math.hypot(p.pos.x - ins.at.x, p.pos.z - ins.at.z);
+          if (dd < best && Math.abs(p.pos.y - bs.centre.y) < 0.6) { best = dd; k = i; }
+        });
+        if (k < 0) continue;
+        const ins = bs.instruments[k];
+        return { kid: p, icon: ins.icon, label: playing ? "Listen…" : ins.label, go: () => {
+          if (playing) return;
+          p.facing = Math.atan2(ins.at.x - p.pos.x, ins.at.z - p.pos.z);
+          p.group.rotation.y = p.facing;
+          playing = { bs, k, kid: p, i: 0, next: elapsed + 0.15 };
+          if (!played.size) cheerNear(bs.centre, 14);
+        } };
+      }
       const pd = world.ponds.find((o) => { const d = Math.hypot(p.pos.x - o.centre.x, p.pos.z - o.centre.z); return d > o.r - 0.6 && d < o.r + 1.4 && Math.abs(p.pos.y - o.centre.y) < 1.2; });
       if (pd) {
         const toward = new THREE.Vector3(pd.centre.x - p.pos.x, 0, pd.centre.z - p.pos.z).normalize();
@@ -1482,6 +1529,33 @@ export function startGame(canvas: HTMLCanvasElement): void {
         p.pos.set(st.sw.pivot.x + st.sw.dir.x * Math.sin(ang) * L, st.sw.pivot.y - Math.cos(ang) * L - 0.45, st.sw.pivot.z + st.sw.dir.z * Math.sin(ang) * L);
         p.vel.set(0, 0, 0);
         p.facing = st.sw.facing;
+        p.group.rotation.y = p.facing;
+        continue;
+      }
+      if (m === "pole") {
+        const st = poling.get(p);
+        if (!st) { p.riding = false; p.standRide = false; mounts.delete(p); continue; }
+        const pole = st.th.pole;
+        // hands round the pole, sliding down faster and faster (but gently at the bottom)
+        st.v = Math.min(4.5, st.v + 7 * dt);
+        st.y -= st.v * dt;
+        if (st.y <= pole.bottom.y) {
+          poling.delete(p);
+          mounts.delete(p);
+          p.riding = false;
+          p.standRide = false;
+          p.holdAt = null;
+          p.pos.set(pole.bottom.x + 0.45, pole.bottom.y, pole.bottom.z);
+          p.vel.set(0, 0, 0);
+          audio.sfx("land");
+          particles.burst(p.pos.x, p.pos.y + 0.1, p.pos.z, 0x3fbf6b, 10, 2, 0.4, 5);
+          hud.showToast("🚒 Whoosh! Down the pole like a fire fighter! Up the steps for another go.");
+          continue;
+        }
+        p.pos.set(pole.top.x - 0.32, st.y, pole.top.z);
+        p.holdAt = (p.holdAt ?? new THREE.Vector3()).set(pole.top.x - 0.05, st.y + 1.35, pole.top.z);
+        p.vel.set(0, 0, 0);
+        p.facing = Math.PI / 2;
         p.group.rotation.y = p.facing;
         continue;
       }
@@ -3658,7 +3732,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     const useNow = !ride && !mounted ? useInReach() : null;
     if (launchT >= 0) hud.setCarUi(null);
     else if (ride) hud.setCarUi(inRide ? "out" : "in", RIDE_ICON[ride.kind]);
-    else if (mounted === "slide" || mounted === "zip") hud.setCarUi(null);
+    else if (mounted === "slide" || mounted === "zip" || mounted === "pole") hud.setCarUi(null);
     else if (mounted) hud.setCarUi("out", mounted === "animal" ? "🐴" : mounted === "dragon" ? "🐉" : mounted === "balloon" ? "🎈" : mounted === "throne" ? "👑" : mounted === "swing" ? (swinging.get(players[0])?.sw.play ? "😄" : "🌳") : mounted === "roundabout" ? "🎠" : mounted === "seesaw" ? "🧸" : "🎡");
     else if (canMount && canMount.what !== "ferris") hud.setCarUi("in", canMount.icon);
     else if (useNow) hud.setCarUi("in", useNow.icon, useNow.label);
@@ -3765,6 +3839,41 @@ export function startGame(canvas: HTMLCanvasElement): void {
       }
     }
 
+    // the bandstand: play the tune one note at a time, the kid's hand tapping along
+    if (playing) {
+      const pl = playing;
+      const inst = pl.bs.instruments[pl.k];
+      if (elapsed >= pl.next) {
+        const [n, len] = inst.tune[pl.i];
+        audio.instrument(inst.kind, n);
+        pl.bs.hit(pl.k, n);
+        if (pl.i % 2 === 0) pl.kid.reach(inst.at, "pat");
+        pl.i++;
+        pl.next = elapsed + len;
+        if (pl.i >= inst.tune.length) {
+          playing = null;
+          played.add(pl.k);
+          if (played.size === pl.bs.instruments.length && !bandDone) {
+            bandDone = true;
+            earn(10);
+            hud.setCoins(bank);
+            audio.sfx("win");
+            cheerNear(pl.bs.centre, 18);
+            particles.burst(pl.bs.centre.x, pl.bs.centre.y + 2.5, pl.bs.centre.z, 0xffd93d, 26, 3.5, 1.1, 5);
+            window.setTimeout(() => hud.showToast("🎵 What a band! +10 coins \"Praise him with the sounding of the trumpet… with timbrel and dancing!\" (Psalm 150:3-4)"), 700);
+          }
+        }
+      }
+    }
+    // the treehouse: a hello the first time a kid gets up to the hut
+    for (const t of world.treehouses) {
+      if (treeTopFirst) break;
+      const p = players.find((k) => !k.riding && Math.hypot(k.pos.x - t.deck.x, k.pos.z - t.deck.z) < 1.8 && Math.abs(k.pos.y - t.deck.y) < 0.3);
+      if (!p) continue;
+      treeTopFirst = true;
+      audio.sfx("checkpoint");
+      hud.showToast("🌳 You climbed the treehouse! Cross the rope bridge to the lookout, then slide down the fireman's pole!");
+    }
     // the hedge maze: reach the bell in the middle
     for (const mz of world.mazes) {
       const p = players.find((k) => !k.riding && mz.inGoal(k.pos.x, k.pos.z));
@@ -4176,6 +4285,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
         ups: seesawing.get(players[0])?.ups ?? 0,
         zip: { ziplines: world.ziplines.map((z) => ({ board: z.board.toArray(), end: z.path.getPointAt(1).toArray(), ready: z.ready() })), riding: zipping.has(players[0]) ? zipping.get(players[0])!.s / zipping.get(players[0])!.zl.len : null },
         splash: { pads: world.splashPads.map((sp) => ({ centre: sp.centre.toArray(), button: sp.button.toArray(), jets: sp.jets.map((j) => [j.x, j.z, j.h]), boosted: sp.boosted() })), wet: wetHits },
+        tree: world.treehouses.map((t) => ({ foot: t.stepsFoot.toArray(), deck: t.deck.toArray(), lookout: t.lookout.toArray(), pole: t.pole.top.toArray(), bottom: t.pole.bottom.toArray() })),
+        poling: poling.has(players[0]) ? poling.get(players[0])!.y : null,
+        band: world.bandstands.map((b) => ({ centre: b.centre.toArray(), instruments: b.instruments.map((i) => ({ kind: i.kind, at: i.at.toArray(), label: i.label })) })),
+        bandPlaying: playing ? playing.k : null, bandPlayed: [...played], bandDone,
         maze: world.mazes.map((m) => ({ entrance: m.entrance.toArray(), goal: m.goal.toArray(), route: m.route.map((v) => [v.x, v.z]), done: mazeDone })),
         pond: world.ponds.map((o) => ({ centre: o.centre.toArray(), r: o.r, ducks: o.ducks().map((v) => [v.x, v.z]), eating: o.eating(), feeds: duckFeeds })),
         bubbles: { tubs: world.bubbleTubs.map((b) => b.toArray()), floating: soap.count, popped: soap.popped, at: soap.positions() },
