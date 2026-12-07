@@ -12,7 +12,7 @@
 export type SfxId =
   | "jump" | "doublejump" | "land" | "boing" | "stomp" | "star" | "hurt"
   | "portal" | "checkpoint" | "ui" | "win" | "lose" | "unlock" | "fall"
-  | "coin" | "chest" | "buddy" | "powerup" | "honk" | "splash" | "talk" | "pet" | "munch" | "baa" | "rustle" | "meow" | "coo" | "dig" | "bell" | "roar" | "whee" | "fireworks" | "burner" | "pop" | "quack";
+  | "coin" | "chest" | "buddy" | "powerup" | "honk" | "splash" | "talk" | "pet" | "munch" | "baa" | "rustle" | "meow" | "coo" | "dig" | "bell" | "roar" | "whee" | "fireworks" | "burner" | "pop" | "quack" | "clatter";
 
 export type TrackId = "meadow" | "island" | "city" | "snow";
 
@@ -413,6 +413,11 @@ export class AudioSystem {
     const t = ctx.currentTime;
     switch (id) {
       case "jump": this.blip("triangle", 300, 620, t, 0.14, 0.22); break;
+      case "clatter":
+        // wooden skittles knocking together
+        for (let k = 0; k < 4; k++) this.blip("triangle", 700 + Math.random() * 500, 300 + Math.random() * 200, t + k * 0.045 + Math.random() * 0.02, 0.06, 0.12);
+        this.hiss("bandpass", 1800, 900, t, 0.18, 0.08);
+        break;
       case "quack":
         this.blip("sawtooth", 520, 380, t, 0.11, 0.09);
         this.blip("square", 260, 200, t, 0.11, 0.05);

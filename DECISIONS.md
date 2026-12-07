@@ -3,6 +3,30 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-07: a football goal and a skittles alley (the user chose "More fun things")
+
+- **Where:** on the open meadow just north of where kids start on Adventure Island, between the mansion, the balloon and the playground, so they're found straight away.
+- **Football goal:** a white goal with a net, a painted goal box and a penalty spot, with a red beach ball waiting on the spot.
+  - Run into the ball, or stand by it and press E ("Kick the ball"), and it rolls toward the net. When it goes in, the net billows, confetti flies and nearby villagers cheer.
+  - The first goal gives +10 coins and 1 Corinthians 9:24, "Run in such a way as to get the prize". After that it just counts the goals.
+  - The ball rolls itself back to the spot after each goal.
+- **Skittles alley:** a wooden lane with blue bumpers, a padded backstop and six red-striped skittles in a triangle, with a blue ball at the far end behind a white line and arrows.
+  - Kick or run into the ball and it rolls down the lane. Skittles it hits fall over, and falling skittles knock over the ones they land on, with a new wooden "clatter" sound made in code.
+  - All six down gives +10 coins and Joshua 1:9, "Be strong and courageous… the Lord your God will be with you" (the first time). Fewer says how many fell.
+  - A few seconds after the last one falls they stand back up and the ball comes back.
+  - Walking into the skittles knocks them over too (kids will), but then there's no prize.
+- **Aiming help for little ones:** if a kid kicks roughly toward the goal or the skittles (within about 40°), the ball goes straight at them at a good speed. Small children's aim on a touch screen is rough, and missing every time isn't fun. Kicks pointing elsewhere go where they're kicked.
+- **The other beach balls are unchanged.** They don't offer "Kick the ball", so E still means the bike or scooter next to them.
+- **Tidying:** no trees on the pitch or the lane (a pine grew inside the goal box), and a cupcake on the lane's edge moved 1.4 m.
+- **Not done:**
+  - Online friends each have their own balls and skittles (balls were never shared online).
+  - Not tried on a real iPad.
+- **Tests:** shots-sports checks that:
+  - E kicks the ball into the goal (+10 coins), it comes back, and running into it is aimed too
+  - a rolled ball knocks all six skittles over (+10 coins), and they stand back up with the ball back
+  - walking through them gives no prize, and ordinary beach balls don't offer a kick
+  - Pictures: 99-sport-*.png.
+
 ## 2026-12-01 (later): a carousel, and a snowman to build at Christmas (the user chose "More fun things")
 
 - **Carousel:** on Pine Island's south meadow, by the rocket, where the grass meets the beach.

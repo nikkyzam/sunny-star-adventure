@@ -38,6 +38,7 @@ import { Dragon } from "./dragon";
 import { Balloon } from "./balloon";
 import { buildTreehouse, buildBandstand, type Treehouse, type Bandstand } from "./parkfun";
 import { buildHedgeMaze, buildDuckPond, type HedgeMaze, type DuckPond } from "./gardenfun";
+import { buildGoal, buildSkittles, type Goal, type Skittles } from "./sportsfun";
 import { buildCarousel, buildSnowCorner, type Carousel, type SnowCorner } from "./fairfun";
 import { buildZipLine, buildSplashPad, type ZipLine, type SplashPad } from "./waterplay";
 import { KnightRings } from "./tilt";
@@ -230,6 +231,10 @@ export interface LevelDef {
   carousel?: [number, number];
   /** A snowy corner to build a snowman in, only at Christmas: x, z of its middle (the snowman faces +z). */
   snowCorner?: [number, number];
+  /** A football goal: x, z of the middle of its goal line (it opens toward +x; add a ball on its penalty spot, 5.5 m out). */
+  goal?: [number, number];
+  /** A skittles alley along x: the skittles' end x0, the ball's end x1, and z (add a ball at x1). */
+  skittles?: [number, number, number];
   /** Beach umbrellas, each with a sun lounger: x, y, z, color. */
   umbrellas?: [number, number, number, number][];
   /** Camp tents: x, y, z, color. */
@@ -1008,7 +1013,7 @@ const ADVENTURE_ISLAND: LevelDef = {
   carSpawn: [-6, 0, 11, Math.PI / 2],
   food: [
     ["pizza", 40.5, 1.3, -58.2], ["icecream", 43.5, 1.3, -58.2], ["cupcake", 47, 1.3, -59],   // the snack hut
-    ["cupcake", -3, 1.0, 6], ["apple", -14, 1.3, -6], ["apple", 6, 1.3, -38], ["icecream", 28, 1.0, -22],
+    ["cupcake", -3, 1.0, 7.4], ["apple", -14, 1.3, -6], ["apple", 6, 1.3, -38], ["icecream", 28, 1.0, -22],
     ["apple", -78, 1.3, -57], ["icecream", -70, 1.3, -67], ["pizza", 60, 1.3, 20], ["cupcake", 30, 31, 3],
     // the royal banquet in Sunny Castle's courtyard
     ["apple", -30.2, 1.45, 16.95], ["cupcake", -29, 1.45, 16.95], ["icecream", -27.8, 1.45, 16.95], ["pizza", -26.6, 1.45, 16.95],
@@ -1037,6 +1042,9 @@ const ADVENTURE_ISLAND: LevelDef = {
   // a carousel in Pine Island's south meadow, and (at Christmas) a snowy corner in its north meadow
   carousel: [-75, -45.8],
   snowCorner: [-73, -73],
+  // a football goal and a skittles alley on the meadow by the start (their balls are in props)
+  goal: [-7.5, -0.5],
+  skittles: [-7, 1.5, 4.5],
   station: [-2.8, 16.4],
   extraCars: [[38, 0, -62, 0]],
   // kick scooters: by the spawn, by the castle gate, at Coconut Cove and in the village
@@ -1211,7 +1219,7 @@ const ADVENTURE_ISLAND: LevelDef = {
     cones: [[20.6, 0, 4.5], [22.6, 0, 2.6], [24.5, 0, 0.6], [-22, 0, 3], [-24, 0, 1], [-52, 0, -58], [-53, 0, -61]],
     boxes: [[10, 0.3, -24], [-18, 0.3, -14], [30, 0, -34], [-30, 0, -34], [0, 0, -53], [-56, 0.2, -17],
       [48, 0.3, -63], [33, 0, -70], [-66.5, 0.3, -73], [-58, 0.3, -58], [62, 0.3, 28]],
-    balls: [[3.5, 0, 9], [12, 0.3, -17], [47, 0.3, -64.5], [-70, 0.3, -52], [58, 0.3, 20]],
+    balls: [[-2, 0.3, -0.5], [1.5, 0.35, 4.5], [3.5, 0, 9], [12, 0.3, -17], [47, 0.3, -64.5], [-70, 0.3, -52], [58, 0.3, 20]],
     boosts: [[30.1, 0, -9.1, 2.79]],          // on the east beach, pointing north along the shore
     ramps: [[0, 0, -52, -Math.PI / 2], [-70, 0, -84.5, -Math.PI / 2]], // north beach; Pine Island's north beach
   },
@@ -2301,6 +2309,9 @@ export class World {
   /** Carousels, and the Christmas snowy corners (fairfun.ts). */
   carousels: Carousel[] = [];
   snowCorners: SnowCorner[] = [];
+  /** Football goals and skittles alleys (sportsfun.ts). */
+  goals: Goal[] = [];
+  skittleAlleys: Skittles[] = [];
   /** Castle fishing jetties. */
   fishings: CastleInfo["fishing"][] = [];
   /** Castle beach sandcastles. */
@@ -2831,6 +2842,8 @@ export class World {
     this.bandstands = [];
     this.carousels = [];
     this.snowCorners = [];
+    this.goals = [];
+    this.skittleAlleys = [];
     this.fishings = [];
     this.sandcastles = [];
     this.seasonals = [];
@@ -3311,6 +3324,8 @@ export class World {
       if (def.bandstand) this.bandstands.push(buildBandstand(cw, def.bandstand[0], def.bandstand[1], low(def.bandstand[0], def.bandstand[1])));
       if (def.carousel) this.carousels.push(buildCarousel(cw, def.carousel[0], def.carousel[1], low(def.carousel[0], def.carousel[1])));
       if (def.snowCorner && currentSeason() === "christmas") this.snowCorners.push(buildSnowCorner(cw, def.snowCorner[0], def.snowCorner[1], low(def.snowCorner[0], def.snowCorner[1])));
+      if (def.goal) this.goals.push(buildGoal(cw, def.goal[0], def.goal[1], gy(def.goal[0], def.goal[1])));
+      if (def.skittles) this.skittleAlleys.push(buildSkittles(cw, def.skittles[0], def.skittles[1], def.skittles[2], gy((def.skittles[0] + def.skittles[1]) / 2, def.skittles[2])));
       if (def.maze) this.mazes.push(buildHedgeMaze(cw, def.maze[0], def.maze[1], gy(def.maze[0], def.maze[1])));
       if (def.duckPond) this.ponds.push(buildDuckPond(cw, def.duckPond[0], def.duckPond[1], gy(def.duckPond[0], def.duckPond[1])));
       if (def.splashPad) this.splashPads.push(buildSplashPad(cw, def.splashPad[0], def.splashPad[1], gy(def.splashPad[0], def.splashPad[1])));
@@ -3323,8 +3338,21 @@ export class World {
         ...this.carousels.map((c) => [c.centre.x, c.centre.z, c.r + 0.7] as [number, number, number]),
         ...this.snowCorners.map((sc) => [sc.centre.x, sc.centre.z, 3.6] as [number, number, number]),
         ...this.bandstands.map((b) => [b.centre.x, b.centre.z, 3] as [number, number, number]),
+        ...this.goals.map((gl) => [gl.mouth.x - 0.2, gl.mouth.z, 2.4] as [number, number, number]),
+        ...this.skittleAlleys.flatMap((sk) => {
+          const out: [number, number, number][] = [];
+          const n = Math.ceil(Math.abs(sk.start.x - sk.head.x) / 1.5) + 2;
+          for (let i = 0; i <= n; i++) out.push([sk.head.x + (sk.start.x - sk.head.x) * (i / n) * 1.2 - (sk.start.x - sk.head.x) * 0.15, sk.start.z, 1.6]);
+          return out;
+        }),
       ];
       if (clear.length) this.decor = this.decor.filter((d) => (d.t !== "grass" && d.t !== "rock" && d.t !== "flower") || !clear.some(([x, z, r]) => Math.hypot(d.x - x, d.z - z) < r));
+      // and no trees on the football pitch or the skittles lane
+      const pitches: [number, number, number][] = [
+        ...this.goals.map((gl) => [gl.mouth.x + 2.8, gl.mouth.z, 4.6] as [number, number, number]),
+        ...this.skittleAlleys.map((sk) => [(sk.start.x + sk.head.x) / 2, sk.start.z, Math.abs(sk.start.x - sk.head.x) / 2 + 2.2] as [number, number, number]),
+      ];
+      if (pitches.length) this.decor = this.decor.filter((d) => d.t !== "tree" || !pitches.some(([x, z, r]) => Math.hypot(d.x - x, d.z - z) < r));
     }
     this.stationPos = null;
     if (def.station) this.buildStation(def.station[0], def.station[1]);

@@ -40,6 +40,8 @@ const BALL_COLORS = [0xff4757, 0x5cb8ff, 0xffd93d];
 export class Props {
   readonly group = new THREE.Group();
   readonly events: PropEvent[] = [];
+  /** Optional aiming help for a kid's kick: given the ball's home, where it is and the kick's way, a better kick (or null). */
+  aim: ((home: THREE.Vector3, at: THREE.Vector3, dx: number, dz: number) => { dx: number; dz: number; speed: number } | null) | null = null;
   conesKnocked = 0;
   boxesSmashed = 0;
 
@@ -148,6 +150,28 @@ export class Props {
     }
   }
 
+  /** The beach balls (live positions and velocities), for games played with them. */
+  ballList(): { pos: THREE.Vector3; vel: THREE.Vector3; home: THREE.Vector3 }[] {
+    return this.balls.map((b) => ({ pos: b.mesh.position, vel: b.vel, home: b.home }));
+  }
+
+  /** Give ball `i` a good kick along (dx, dz), rolling low. */
+  kickBall(i: number, dx: number, dz: number, speed: number): void {
+    const b = this.balls[i];
+    if (!b) return;
+    const len = Math.hypot(dx, dz) || 1;
+    b.vel.set((dx / len) * speed, 1.6, (dz / len) * speed);
+    b.kickCd = 0.3;
+  }
+
+  /** Put ball `i` back where it started, still. */
+  homeBall(i: number): void {
+    const b = this.balls[i];
+    if (!b) return;
+    b.mesh.position.copy(b.home);
+    b.vel.set(0, 0, 0);
+  }
+
   /** One fixed step. `car` is null when the level has none. */
   update(dt: number, world: World, players: Player[], car: Car | null): PropEvent[] {
     const ev = this.events;
@@ -216,13 +240,15 @@ export class Props {
     for (const b of this.balls) {
       const p = b.mesh.position;
       b.kickCd -= dt;
-      let kx = 0, kz = 0, kick = 0;
+      let kx = 0, kz = 0, kick = 0, aimed = false;
       if (carOn && near(p, car.pos, 1.7, 1.6)) {
         kx = p.x - car.pos.x; kz = p.z - car.pos.z; kick = Math.max(5, Math.abs(car.speed) * 1.4);
       } else {
         for (const k of players) {
           if (!k.riding && near(p, k.pos, BALL_R + 0.45, 1.5)) {
             kx = p.x - k.pos.x; kz = p.z - k.pos.z; kick = Math.max(5, Math.hypot(k.vel.x, k.vel.z) * 1.4);
+            const a = this.aim?.(b.home, p, kx, kz);
+            if (a) { kx = a.dx; kz = a.dz; kick = Math.min(a.speed, Math.max(kick, a.speed * 0.8)); aimed = true; }
             break;
           }
         }
@@ -232,7 +258,7 @@ export class Props {
         b.vel.x = (kx / len) * kick;
         b.vel.z = (kz / len) * kick;
         if (b.kickCd <= 0) {
-          b.vel.y = Math.max(b.vel.y, 3 + kick * 0.25);
+          b.vel.y = Math.max(b.vel.y, aimed ? 1.6 : 3 + kick * 0.25);
           b.kickCd = 0.3;
           ev.push({ type: "ball", x: p.x, y: p.y, z: p.z });
         }

@@ -511,6 +511,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
   /** The carousel's music box: which note of "Twinkle, Twinkle" next, and when. */
   let musicBox = { i: 0, next: 0 };
   let carouselFirst = false, carouselStars = false, snowDone = false;
+  /** Football and skittles: goals scored, balls waiting to come back, the skittles' state. */
+  let goalsScored = 0, strikes = 0, bestRoll = 0;
+  const ballBack = new Map<number, number>();
+  const alley = new Map<World["skittleAlleys"][number], { lastFell: number; rollDown: number; byKid: boolean; told: boolean }>();
 
   function endMounts(): void {
     for (const p of mounts.keys()) { p.riding = false; p.saddle = null; p.seated = false; }
@@ -556,6 +560,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
     for (const p of carouseling.keys()) { p.riding = false; p.saddle = null; }
     carouseling.clear();
     carouselFirst = false;
+    goalsScored = 0;
+    strikes = 0;
+    bestRoll = 0;
+    ballBack.clear();
+    alley.clear();
     carouselStars = false;
     snowDone = false;
     playing = null;
@@ -626,6 +635,26 @@ export function startGame(canvas: HTMLCanvasElement): void {
       return d < r.r + 0.9 && Math.abs(p.pos.y - r.centre.y) < 1;
     }) ?? null;
   }
+  /** Is this the football or the skittles ball (by where it lives)? */
+  function sportsBall(home: THREE.Vector3): boolean {
+    return world.goals.some((gl) => Math.hypot(home.x - gl.spot.x, home.z - gl.spot.z) < 1) || world.skittleAlleys.some((sk) => Math.hypot(home.x - sk.start.x, home.z - sk.start.z) < 1);
+  }
+  /**
+   * Where a kick from `at` along (dx, dz) goes: straight at the goal or the head skittle if the kid
+   * is roughly facing it (little ones' aim needs a hand), otherwise just the way they kicked.
+   */
+  function aimKick(at: THREE.Vector3, dx: number, dz: number): { dx: number; dz: number; speed: number } {
+    const targets = [...world.goals.map((gl) => [gl.mouth.x - 0.6, gl.mouth.z, 10.5]), ...world.skittleAlleys.map((sk) => [sk.head.x, sk.head.z, 12])];
+    let best = 0.75, out = { dx, dz, speed: 9 };
+    for (const [tx, tz, sp] of targets) {
+      const ax = tx - at.x, az = tz - at.z, ad = Math.hypot(ax, az);
+      if (ad > 15 || ad < 0.5) continue;
+      const cos = (ax * dx + az * dz) / (ad * (Math.hypot(dx, dz) || 1));
+      if (cos > best) { best = cos; out = { dx: ax, dz: az, speed: sp }; }
+    }
+    return out;
+  }
+  props.aim = (home, at, dx, dz) => (sportsBall(home) ? aimKick(at, dx, dz) : null);
   function carouselNear(p: Player) {
     return world.carousels.find((c) => {
       const d = Math.hypot(p.pos.x - c.centre.x, p.pos.z - c.centre.z);
@@ -1022,6 +1051,25 @@ export function startGame(canvas: HTMLCanvasElement): void {
         hud.showToast(["🏖️ Pat, pat, pat. A good big mound!", "🏖️ A tall tower in the middle!", "🏖️ Four little towers round it!", "🏰 A flag and shells. What a sandcastle! But wait… here comes a wave!"][n - 1]);
         if (n === 4) { scWashAt = timer + 2.5; sticker("sandcastle"); }
       } };
+      // a good kick for the football or the skittles ball, aimed for little feet
+      {
+        const bl = props.ballList();
+        let bi = -1, bd = 1.5;
+        bl.forEach((b, i) => {
+          const dd = Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z);
+          if (dd < bd && sportsBall(b.home) && Math.abs(b.pos.y - 0.6 - p.pos.y) < 0.7 && Math.hypot(b.vel.x, b.vel.z) < 1.5 && !ballBack.has(i)) { bd = dd; bi = i; }
+        });
+        if (bi >= 0) {
+          const b = bl[bi];
+          return { kid: p, icon: "⚽", label: "Kick the ball", go: () => {
+            const a = aimKick(b.pos, b.pos.x - p.pos.x, b.pos.z - p.pos.z);
+            p.facing = Math.atan2(a.dx, a.dz);
+            p.group.rotation.y = p.facing;
+            props.kickBall(bi, a.dx, a.dz, a.speed);
+            audio.sfx("boing");
+          } };
+        }
+      }
       const snw = world.snowCorners.find((o) => o.stage < 4 && Math.hypot(p.pos.x - o.spot.x, p.pos.z - o.spot.z) < 1.3 && Math.abs(p.pos.y - o.spot.y) < 1);
       if (snw) {
         const SNOW_LABELS = ["Roll a big snowball", "Roll a middle snowball", "Roll his head", "Give him a hat and scarf"];
@@ -3955,6 +4003,64 @@ export function startGame(canvas: HTMLCanvasElement): void {
       }
     }
 
+    // football: a ball in the net is a goal (it comes back to the spot after a moment)
+    {
+      const bl = props.ballList();
+      for (const gl of world.goals) {
+        bl.forEach((b, i) => {
+          if (ballBack.has(i) || !gl.inGoal(b.pos)) return;
+          ballBack.set(i, elapsed + 1.8);
+          goalsScored++;
+          gl.bulge();
+          audio.sfx("win");
+          cheerNear(gl.mouth, 16);
+          particles.burst(gl.mouth.x - 0.6, gl.mouth.y + 1.4, gl.mouth.z, 0xffd93d, 26, 3.5, 1.1, 5);
+          if (goalsScored === 1) {
+            earn(10);
+            hud.setCoins(bank);
+            hud.showToast("⚽ GOAL! +10 coins \"Run in such a way as to get the prize.\" (1 Corinthians 9:24)");
+          } else hud.showToast(`⚽ GOAL! That's ${goalsScored} goals!`);
+        });
+      }
+      for (const [i, at] of ballBack) if (elapsed >= at) { props.homeBall(i); ballBack.delete(i); }
+      // skittles: knocked by the ball (or a kid); they stand back up a few seconds after the last one falls
+      for (const sk of world.skittleAlleys) {
+        let st = alley.get(sk);
+        if (!st) { st = { lastFell: 0, rollDown: 0, byKid: false, told: false }; alley.set(sk, st); }
+        const r = sk.update(dt, bl, players.filter((k) => !k.riding).map((k) => k.pos));
+        if (r.fell > 0) {
+          audio.sfx("clatter");
+          st.lastFell = elapsed;
+          st.rollDown += r.fell;
+          if (r.byKid) st.byKid = true; // walking into them doesn't count for the prize
+        }
+        if (sk.standing() === 0 && !st.told) {
+          st.told = true;
+          particles.burst(sk.head.x, sk.head.y + 0.8, sk.head.z, 0xe84a5f, 22, 3, 0.9, 5);
+          if (!st.byKid) {
+            strikes++;
+            audio.sfx("win");
+            cheerNear(sk.head, 14);
+            if (strikes === 1) {
+              earn(10);
+              hud.setCoins(bank);
+              hud.showToast("🎳 All six down! +10 coins \"Be strong and courageous… the Lord your God will be with you.\" (Joshua 1:9)");
+            } else hud.showToast(`🎳 All six down again! (${strikes} times)`);
+          }
+        }
+        if (sk.standing() < 6 && elapsed - st.lastFell > 3.5) {
+          if (!st.byKid && !st.told && st.rollDown > 0) hud.showToast(`🎳 ${st.rollDown} down! The skittles stand back up… try again!`);
+          bestRoll = Math.max(bestRoll, st.byKid ? 0 : st.rollDown);
+          sk.reset();
+          audio.sfx("ui");
+          // the ball comes back to the start too, if it's wandered off down the lane
+          bl.forEach((b, i) => { if (Math.hypot(b.home.x - sk.start.x, b.home.z - sk.start.z) < 0.5 && Math.hypot(b.pos.x - b.home.x, b.pos.z - b.home.z) > 1.5) props.homeBall(i); });
+          st.rollDown = 0;
+          st.byKid = false;
+          st.told = false;
+        }
+      }
+    }
     // the carousel's music box: "Twinkle, Twinkle, Little Star" round and round while anyone rides
     if (world.carousels.some((c) => c.riders > 0) && elapsed >= musicBox.next) {
       const [n, len] = TWINKLE[musicBox.i % TWINKLE.length];
@@ -4423,6 +4529,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
         carousel: world.carousels.map((c) => ({ centre: c.centre.toArray(), r: c.r, angle: c.angle, spin: c.spin, riders: c.riders, seats: Array.from({ length: c.horses }, (_, i) => c.seat(i, new THREE.Vector3()).toArray()) })),
         riding: carouseling.has(players[0]) ? { h: carouseling.get(players[0])!.h, laps: carouseling.get(players[0])!.laps } : null,
         carouselStars,
+        goal: world.goals.map((gl) => ({ mouth: gl.mouth.toArray(), spot: gl.spot.toArray(), scored: goalsScored })),
+        skittles: world.skittleAlleys.map((sk) => ({ start: sk.start.toArray(), head: sk.head.toArray(), standing: sk.standing(), pins: sk.pins(), strikes, best: bestRoll })),
+        balls: props.ballList().map((b) => ({ at: b.pos.toArray(), home: b.home.toArray(), speed: Math.hypot(b.vel.x, b.vel.z) })),
         snow: world.snowCorners.map((sc) => ({ centre: sc.centre.toArray(), spot: sc.spot.toArray(), stage: sc.stage, done: snowDone })),
         maze: world.mazes.map((m) => ({ entrance: m.entrance.toArray(), goal: m.goal.toArray(), route: m.route.map((v) => [v.x, v.z]), done: mazeDone })),
         pond: world.ponds.map((o) => ({ centre: o.centre.toArray(), r: o.r, ducks: o.ducks().map((v) => [v.x, v.z]), eating: o.eating(), feeds: duckFeeds })),
