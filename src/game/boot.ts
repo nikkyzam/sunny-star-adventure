@@ -42,6 +42,7 @@ import { showGate, gateAnswer, setGateStatus, drawTeach, ownInput, clearOwnInput
 import { loadHumanKit, gaitInfo, gaitTrace } from "./humans";
 import { Herds, loadCarKit, RIDE_EMOJI } from "./critters";
 import { PhotoMode } from "./photo";
+import { PaintPad } from "./paint";
 import { Quests, type QuestEvent } from "./quests";
 import { QUESTS } from "./questdata";
 import { Spots } from "./interact";
@@ -309,6 +310,34 @@ export function startGame(canvas: HTMLCanvasElement): void {
     closed: () => resumePlay(),
     sfx: (id) => audio.sfx(id),
   });
+  /** The art corner's painting pad: the game waits while a kid paints. */
+  let paintedFirst = false;
+  const paint = new PaintPad({
+    opened: () => {
+      if (!sm.is("playing")) return;
+      sm.transition("paused");
+      ads.gameplayStop();
+      hud.setPlayingUi(false);
+    },
+    closed: (pic) => {
+      resumePlay();
+      if (!pic) return;
+      const e = world.easels[0];
+      if (e) {
+        audio.sfx("checkpoint");
+        particles.burst(e.canvasAt.x, e.canvasAt.y + 0.3, e.canvasAt.z + 0.2, 0xff6bb5, 20, 2.5, 0.8, 5);
+        cheerNear(e.spot, 12);
+      }
+      if (!paintedFirst) {
+        paintedFirst = true;
+        earn(10);
+        hud.setCoins(bank);
+        hud.showToast("🎨 What a lovely picture! +10 coins \"God saw all that he had made, and it was very good.\" (Genesis 1:31)");
+      } else hud.showToast("🎨 Your new picture is up on the easel!");
+    },
+    sfx: (id) => audio.sfx(id),
+  });
+  paint.onChange = () => { for (const e of world.easels) e.show(paint.canvas); };
   /** A selfie in progress: seconds since 📸 was pressed; `snap` = grab the next rendered frame. */
   let selfie: { t: number; snap: boolean } | null = null;
   /** A sightseeing photo in progress: the sight to frame behind the kid. */
@@ -513,6 +542,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
   let carouselFirst = false, carouselStars = false, snowDone = false;
   /** Football and skittles: goals scored, balls waiting to come back, the skittles' state. */
   let goalsScored = 0, strikes = 0, bestRoll = 0;
+  /** The orchard: apples a kid is carrying, and whether the cart's been filled. */
+  let applesCarried = 0, orchardDone = false, appleToast = 0;
   const ballBack = new Map<number, number>();
   const alley = new Map<World["skittleAlleys"][number], { lastFell: number; rollDown: number; byKid: boolean; told: boolean }>();
 
@@ -561,6 +592,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     carouseling.clear();
     carouselFirst = false;
     goalsScored = 0;
+    applesCarried = 0;
+    orchardDone = false;
     strikes = 0;
     bestRoll = 0;
     ballBack.clear();
@@ -1051,6 +1084,42 @@ export function startGame(canvas: HTMLCanvasElement): void {
         hud.showToast(["🏖️ Pat, pat, pat. A good big mound!", "🏖️ A tall tower in the middle!", "🏖️ Four little towers round it!", "🏰 A flag and shells. What a sandcastle! But wait… here comes a wave!"][n - 1]);
         if (n === 4) { scWashAt = timer + 2.5; sticker("sandcastle"); }
       } };
+      // the art corner: paint a picture
+      const ea = world.easels.find((e) => Math.hypot(p.pos.x - e.spot.x, p.pos.z - e.spot.z) < 1.1 && Math.abs(p.pos.y - e.spot.y) < 1);
+      if (ea) return { kid: p, icon: "🎨", label: "Paint a picture", go: () => {
+        p.facing = Math.atan2(ea.canvasAt.x - p.pos.x, ea.canvasAt.z - p.pos.z);
+        p.group.rotation.y = p.facing;
+        paint.show();
+      } };
+      // the orchard: fill the cart, or shake a tree
+      for (const o of world.orchards) {
+        if (applesCarried > 0 && Math.hypot(p.pos.x - o.cart.x, p.pos.z - o.cart.z) < 1.7 && Math.abs(p.pos.y - o.cart.y) < 1) {
+          return { kid: p, icon: "🍎", label: "Put the apples in the cart", gesture: "reach", at: new THREE.Vector3(o.cart.x, o.cart.y + 0.9, o.cart.z), go: () => {
+            o.fill(applesCarried);
+            applesCarried = 0;
+            audio.sfx("munch");
+            particles.burst(o.cart.x, o.cart.y + 1, o.cart.z, 0xe8333c, 10, 1.5, 0.5, 4);
+            if (o.inCart >= 6 && !orchardDone) {
+              orchardDone = true;
+              earn(10);
+              hud.setCoins(bank);
+              audio.sfx("win");
+              cheerNear(o.cart, 14);
+              hud.showToast("🍎 A cart full of apples! +10 coins \"The fruit of the Spirit is love, joy, peace, patience, kindness, goodness…\" (Galatians 5:22)");
+            } else hud.showToast(`🍎 ${o.inCart} apple${o.inCart === 1 ? "" : "s"} in the cart!${o.inCart < 6 ? " Fill it up with 6!" : ""}`);
+          } };
+        }
+        const ti = o.trees.findIndex((t) => Math.hypot(p.pos.x - t.x, p.pos.z - t.z) < 1.5 && Math.abs(p.pos.y - t.y) < 1);
+        if (ti >= 0 && o.onTree(ti) > 0) {
+          const t = o.trees[ti];
+          return { kid: p, icon: "🍎", label: "Shake the apple tree", gesture: "reach", at: new THREE.Vector3(t.x, t.y + 1.1, t.z), go: () => {
+            p.facing = Math.atan2(t.x - p.pos.x, t.z - p.pos.z);
+            p.group.rotation.y = p.facing;
+            o.shake(ti);
+            audio.sfx("rustle");
+          } };
+        }
+      }
       // a good kick for the football or the skittles ball, aimed for little feet
       {
         const bl = props.ballList();
@@ -1994,6 +2063,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     photo.reset();
     world.owned = owned;
     world.buildLevel(i, scene);
+    for (const e of world.easels) e.show(paint.canvas);
     // each world's light: a sunset city glows warm
     const light = world.def.light;
     sun.color.setHex(light?.sun ?? 0xfff5dd);
@@ -2797,7 +2867,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     } else if (sm.is("playing")) {
       pendingJump = true;
     } else if (sm.is("paused")) {
-      if (!bookOpen && !travelOpen && !photo.open) resumePlay(); // (the verse book and travel gate close with their own buttons)
+      if (!bookOpen && !travelOpen && !photo.open && !paint.open) resumePlay(); // (the verse book and travel gate close with their own buttons)
     } else if (sm.is("gameover")) {
       retryLevel();
     } else if (sm.is("levelclear")) {
@@ -2809,6 +2879,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
   function togglePause(): void {
     if (photo.open) { photo.close(); return; }
+    if (paint.open) { paint.close(); return; }
     if (sm.is("playing")) {
       sm.transition("paused");
       ads.gameplayStop();
@@ -4003,6 +4074,18 @@ export function startGame(canvas: HTMLCanvasElement): void {
       }
     }
 
+    // the orchard: walk over fallen apples to pick them up
+    for (const o of world.orchards) {
+      const n = o.pick(players.filter((k) => !k.riding).map((k) => k.pos));
+      if (n > 0) {
+        applesCarried += n;
+        audio.sfx("coin");
+        if (elapsed - appleToast > 2.5) {
+          appleToast = elapsed;
+          hud.showToast(`🍎 You're carrying ${applesCarried} apple${applesCarried === 1 ? "" : "s"}. Take them to the cart!`);
+        }
+      }
+    }
     // football: a ball in the net is a goal (it comes back to the spot after a moment)
     {
       const bl = props.ballList();
@@ -4529,6 +4612,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
         carousel: world.carousels.map((c) => ({ centre: c.centre.toArray(), r: c.r, angle: c.angle, spin: c.spin, riders: c.riders, seats: Array.from({ length: c.horses }, (_, i) => c.seat(i, new THREE.Vector3()).toArray()) })),
         riding: carouseling.has(players[0]) ? { h: carouseling.get(players[0])!.h, laps: carouseling.get(players[0])!.laps } : null,
         carouselStars,
+        easel: world.easels.map((e) => ({ spot: e.spot.toArray(), canvas: e.canvasAt.toArray() })),
+        painting: { open: paint.open, first: paintedFirst },
+        orchard: world.orchards.map((o) => ({ trees: o.trees.map((t) => t.toArray()), cart: o.cart.toArray(), onTree: o.trees.map((_, i) => o.onTree(i)), fallen: o.fallen(), inCart: o.inCart, carrying: applesCarried, done: orchardDone })),
         goal: world.goals.map((gl) => ({ mouth: gl.mouth.toArray(), spot: gl.spot.toArray(), scored: goalsScored })),
         skittles: world.skittleAlleys.map((sk) => ({ start: sk.start.toArray(), head: sk.head.toArray(), standing: sk.standing(), pins: sk.pins(), strikes, best: bestRoll })),
         balls: props.ballList().map((b) => ({ at: b.pos.toArray(), home: b.home.toArray(), speed: Math.hypot(b.vel.x, b.vel.z) })),
@@ -4642,7 +4728,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     /** The tallest wall, fence or building at (x, z), or null if it's open (for placing things). */
     solidAt: (x: number, z: number) => {
       let top: number | null = null;
-      for (const s of world.solids) if (x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ) top = Math.max(top ?? -99, s.topY);
+      for (const s of world.solids) if (x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ && (s.minY ?? 0) < 2) top = Math.max(top ?? -99, s.topY); // (overhead ones leave the ground open)
       return top;
     },
     groundAt: (x: number, z: number) => {

@@ -123,17 +123,17 @@ try {
   await page.waitForTimeout(200);
   check("L4a the book opens with the three verses", (await shown(page, "#ov-book")) && (await page.locator(".book-verse").count()) === 3 && (await dbg(page)).state === "paused");
   await page.screenshot({ path: join(ROOT, "verification-shots/61-verse-book.png") });
-  await page.click(".book-verse >> nth=0");
+  await page.click(".book-verse >> nth=0", { noWaitAfter: true }); await page.waitForTimeout(300);
   check("L4b tapping a verse shows it to learn", (await shown(page, "#ov-verse")) && (await text(page, "#verse-ref")) === "John 11:35" && (await shown(page, "#verse-back")));
   await typeVerse(page);
   d = await dbg(page);
   check("L4 typing it from memory ticks it and pays coins", (await shown(page, "#ov-book")) && d.lesson.done.includes("John 11:35") && d.bank === bank0 + 15
     && (await page.locator(".book-verse.done").count()) === 1, `bank ${bank0} → ${d.bank}`);
-  await page.click(".book-verse >> nth=0");
+  await page.click(".book-verse >> nth=0", { noWaitAfter: true }); await page.waitForTimeout(300);
   await typeVerse(page);
   check("L4c practicing it again pays nothing more", (await dbg(page)).bank === bank0 + 15);
   // the grown-up's own verse works too
-  await page.click(".book-verse >> nth=2");
+  await page.click(".book-verse >> nth=2", { noWaitAfter: true }); await page.waitForTimeout(300);
   await typeVerse(page);
   check("L4d a typed-in verse can be learned too", (await dbg(page)).lesson.done.includes("Psalm 23:4a"));
   await page.click("[data-action=book-close]");
@@ -147,7 +147,7 @@ try {
   await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 20000 });
   const bank1 = (await dbg(page)).bank;
   await page.click("#btn-book");
-  await page.click(".book-verse >> nth=0");
+  await page.click(".book-verse >> nth=0", { noWaitAfter: true }); await page.waitForTimeout(300);
   await typeVerse(page);
   check("L6b a verse learned before pays no coins the next day", (await dbg(page)).bank === bank1 && (await dbg(page)).lesson.done.length === 1);
 

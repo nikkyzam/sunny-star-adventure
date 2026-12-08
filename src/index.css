@@ -698,3 +698,23 @@ body.touch.playing .stick-base { display: flex; }
 .teach-progress-list li span { color: #7a6a98; font-weight: 500; }
 .sticker-cert { grid-column: 1 / -1; margin-top: 6px; }
 .title-verse { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: #b27a00; letter-spacing: 0.2px; }
+
+/* the art corner's painting pad */
+.paint-panel { max-width: min(96vw, 720px); padding: 14px 18px; }
+.paint-panel h2 { margin: 0 0 8px; }
+.paint-row { display: flex; gap: 12px; align-items: center; justify-content: center; }
+.paint-colours, .paint-sizes { display: grid; grid-template-columns: repeat(2, 44px); gap: 8px; }
+.paint-sizes { grid-template-columns: 52px; }
+.paint-swatch { width: 44px; height: 44px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 2px 6px rgba(60, 30, 120, 0.3); cursor: pointer; padding: 0; }
+.paint-swatch.on { border-color: #5b3fd6; transform: scale(1.12); }
+.paint-swatch.rainbow { background: conic-gradient(#e84a5f, #ffd93d, #3fbf6b, #2fd3c4, #2f80ed, #8a5cf6, #e84a5f); }
+.paint-size { width: 52px; height: 52px; border-radius: 14px; border: 3px solid #fff; background: #fff8e7; display: flex; align-items: center; justify-content: center; font-size: 24px; cursor: pointer; padding: 0; box-shadow: 0 2px 6px rgba(60, 30, 120, 0.25); }
+.paint-size span { display: block; border-radius: 50%; background: #333; }
+.paint-size.on { border-color: #5b3fd6; }
+.paint-canvas { display: block; width: min(56vw, 52vh, 420px); height: min(56vw, 52vh, 420px); border-radius: 12px; background: #fffdf6; box-shadow: 0 6px 18px rgba(60, 30, 120, 0.25); touch-action: none; cursor: crosshair; }
+@media (max-width: 560px) {
+  .paint-row { flex-wrap: wrap; }
+  .paint-colours { grid-template-columns: repeat(6, 40px); order: 2; }
+  .paint-sizes { grid-template-columns: repeat(4, 48px); order: 3; }
+  .paint-canvas { width: 86vw; height: 86vw; }
+}

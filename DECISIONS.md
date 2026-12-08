@@ -3,6 +3,53 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-07 (later still): you can walk into Sunny Castle again; sound checked (the user asked)
+
+- **Fixed: the castle gate was blocked.** The user reported they couldn't get into the castle.
+  - The low wall along the top of the front wall (the parapet that stops kids falling off the walkway) was stored as a solid block from the ground up to 5.9 m. It ran right across the open gate, so kids walking in stopped dead in the gateway.
+  - It had been like this since the castle was first built. The castle tests had always put kids straight into the courtyard, so none of them walked in through the gate.
+  - **The fix:** solid blocks can now have an underside. The parapets only block kids up on the walkway, and anyone below walks on under (through the gate). The camera's "don't look through walls" check knows about it too.
+  - The gate is open in every season, and the parapet over the gate still stops a kid walking off the top of the wall.
+  - Sunny Castle is the game's only castle. Bethlehem's town gate was checked and was already fine.
+  - **New test, shots-castle-gate:**
+    - walks a kid in from the meadow through the gate into the courtyard (normal days and Christmas)
+    - checks the walkway over the gate still holds them in
+- **Sound checked (the user asked):** the new check-sound test taps to start, then listens to what actually reaches the speakers. It passes in Chrome and in WebKit (the Safari engine iPads use), and it checks that:
+  - sound switches on with the first tap and isn't muted to begin with
+  - the island's music loads and plays
+  - jumping, kicking the ball and the skittles, the carousel's music box and the paint pad all make sounds
+  - mute makes it silent, and unmute brings sound back and is remembered
+  - **Not checked:** a real iPad's speaker, or the iPad's silent switch (on iPhones and iPads that switch can silence web sound).
+
+## 2026-12-07 (later): an art corner and an apple orchard (the user chose "More fun things")
+
+- **Art corner:** on the open grass east of the playground on Adventure Island. It has a wooden easel with a big canvas, a little table with paint pots, a jar of brushes and a palette, and an "ART CORNER" sign.
+  - E ("Paint a picture") opens a painting pad, and the game waits while the kid paints.
+    - A big white canvas to draw on with a finger or the mouse.
+    - Ten colours as big round blobs, plus a rainbow brush that changes colour as you paint.
+    - Three brush sizes, and a sponge to start again.
+  - "✔ Done" (or Escape) hangs the picture on the easel in the world.
+    - The first picture gives +10 coins and Genesis 1:31, "God saw all that he had made, and it was very good."
+    - Nearby villagers cheer.
+  - **Child safety:**
+    - The picture is kept on this device only (browser storage), so it's still on the easel next visit.
+    - Nothing is uploaded, and there's no saving or sharing from the pad.
+    - Online friends don't see each other's pictures, which also means nobody can paint something unkind for others to see.
+  - **Moved once:** its first spot was right by Shepherd Sam and his lamb pen, where E would have offered painting instead of his quest.
+- **Apple orchard:** three apple trees in Pine Island's north meadow, each with five shiny red apples peeping out of the leaves, plus a wooden cart with red wheels and an "APPLES 🍎 fill the cart!" sign.
+  - E at a tree ("Shake the apple tree"): the leaves shake and three apples drop and bounce onto the grass.
+  - Walking over the apples picks them up. At the cart, E tips them in, and they pile up in it.
+  - Six in the cart gives +10 coins and Galatians 5:22, "The fruit of the Spirit is love, joy, peace, patience, kindness, goodness…" (the first time).
+  - The trees grow a new apple every 15 seconds, so there's always more to shake.
+  - **Placed clear of the old well** that the Pebble quest cranks, and of the Christmas snow. The first layout put a tree right on the well. A pushable crate moved out of the way too.
+- **Not done:**
+  - Online friends don't see each other's apples or pictures.
+  - Not tried on a real iPad (the painting pad is laid out for small screens too, but that's only checked in a desktop browser).
+- **Tests:** shots-art checks that:
+  - the pad opens and pauses the game, dragging paints (a real picture drawn with the mouse), and Done returns to play with +10 coins and keeps the picture
+  - shaking two trees drops three apples each, walking over picks all six up, and the cart takes them for +10 coins
+  - Pictures: 99-art-*.png.
+
 ## 2026-12-07: a football goal and a skittles alley (the user chose "More fun things")
 
 - **Where:** on the open meadow just north of where kids start on Adventure Island, between the mansion, the balloon and the playground, so they're found straight away.

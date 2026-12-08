@@ -75,7 +75,7 @@ export interface CastleInfo {
   catapult: { pos: THREE.Vector3; raft: THREE.Vector3; aim: THREE.Vector3; fire: () => boolean; onLand: ((hit: boolean, close: boolean, at: THREE.Vector3) => void) | null };
 }
 
-interface Solid { minX: number; maxX: number; minZ: number; maxZ: number; topY: number }
+interface Solid { minX: number; maxX: number; minZ: number; maxZ: number; topY: number; minY?: number }
 
 export interface CastleWorld {
   group: THREE.Group;
@@ -156,10 +156,11 @@ export function buildCastle(w: CastleWorld, c: CastleDef, base: number): CastleI
   const wx = (lx: number, lz: number) => c.x + lx * cos + lz * sin;
   const wz = (lx: number, lz: number) => c.z - lx * sin + lz * cos;
   const swap = turn % 2 === 1;
-  const solid = (lx: number, lz: number, hw: number, hd: number, top: number) => {
+  /** A solid box from the ground (or from `bottom` up, for things high up) to `top`. */
+  const solid = (lx: number, lz: number, hw: number, hd: number, top: number, bottom?: number) => {
     const [a, b] = swap ? [hd, hw] : [hw, hd];
     const x = wx(lx, lz), z = wz(lx, lz);
-    w.solids.push({ minX: x - a, maxX: x + a, minZ: z - b, maxZ: z + b, topY: base + top });
+    w.solids.push({ minX: x - a, maxX: x + a, minZ: z - b, maxZ: z + b, topY: base + top, ...(bottom !== undefined ? { minY: base + bottom } : {}) });
   };
   const plat = (lx: number, lz: number, hw: number, hd: number, top: number) => {
     const [a, b] = swap ? [hd, hw] : [hw, hd];
@@ -250,7 +251,8 @@ export function buildCastle(w: CastleWorld, c: CastleDef, base: number): CastleI
     const along = z0 === z1;
     block(stone, along ? 2 * S + T : 0.3, 0.5, along ? 0.3 : 2 * S + T, (x0 + x1) / 2, H + 0.25, (z0 + z1) / 2);
     merlons(x0, z0, x1, z1, H + 0.5);
-    solid((x0 + x1) / 2, (z0 + z1) / 2, along ? S + T / 2 : 0.15, along ? 0.15 : S + T / 2, H + 1.1);
+    // (only up on the walkway: the front one runs over the gate, which must stay open below)
+    solid((x0 + x1) / 2, (z0 + z1) / 2, along ? S + T / 2 : 0.15, along ? 0.15 : S + T / 2, H + 1.1, H - 0.2);
   }
 
   // ── round towers bulging out at the corners, with pointed roofs and flags ──
