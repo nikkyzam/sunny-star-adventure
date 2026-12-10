@@ -3,6 +3,21 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-09: fetch with your pet, a hopscotch, and footprints in the sand (the user asked for "more fun and make things more real")
+
+- **Fetch, by the start beach (east of the hopscotch).** A little red kennel named BISCUIT, a water bowl, a basket of sticks and a FETCH! sign.
+  - By the basket, E throws a stick about 7 m the way the kid faces. If they face the kennel, it goes the other way. It is pulled in until it lands on dry, open ground: not in the sea, not in a wall, and not under a parked helicopter or car.
+  - The kid's own pet runs after it, picks it up in its mouth (woof!), trots back and **drops it at the kid's feet**. The kid can pick that stick up and throw it again anywhere, like a real game of fetch.
+  - Kids with no pet play with **Biscuit**, the kennel puppy, who goes home to sit at his door afterwards.
+  - Three fetches gives +10 coins and Proverbs 12:10 ("A righteous man regardeth the life of his beast").
+  - Throwing the dropped stick wins over climbing into a ride parked nearby, so E does what the button says.
+- **Hopscotch, on paving stones by the start.** Chalk squares 1 to 10 (4–5 and 7–8 side by side). Each square in order chimes a note higher and lights up. Skipping ahead doesn't count, and walking off for a moment starts again from 1.
+  - Reaching 10 makes the squares sparkle. The first time gives +10 coins and Psalm 18:29 ("By my God have I leaped over a wall").
+  - The paving sits on the highest sand under it, so it never sinks where the beach slopes.
+- **More real: footprints.** Walking on sand leaves shoe prints, left then right, and dogs leave little paw prints. They fade away after about 14 seconds, like sand smoothing over. All the prints are one mesh, so they cost one draw.
+- **Moved:** the helicopter's parking spot moved 1.5 m east and 1 m south, so it isn't on top of the kennel.
+- **Tests:** new `shots-fetch` (3 fetches, the dropped stick, Biscuit going home, footprints, hopscotch in order, skip and restart). The full suite is now 35 tests.
+
 ## 2026-12-07 (later still): you can walk into Sunny Castle again; sound checked (the user asked)
 
 - **Fixed: the castle gate was blocked.** The user reported they couldn't get into the castle.

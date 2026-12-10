@@ -40,6 +40,7 @@ import { buildTreehouse, buildBandstand, type Treehouse, type Bandstand } from "
 import { buildHedgeMaze, buildDuckPond, type HedgeMaze, type DuckPond } from "./gardenfun";
 import { buildEasel, buildOrchard, type Easel, type Orchard } from "./artfun";
 import { buildGoal, buildSkittles, type Goal, type Skittles } from "./sportsfun";
+import { buildHopscotch, buildKennel, type Hopscotch, type Kennel } from "./petfun";
 import { buildCarousel, buildSnowCorner, type Carousel, type SnowCorner } from "./fairfun";
 import { buildZipLine, buildSplashPad, type ZipLine, type SplashPad } from "./waterplay";
 import { KnightRings } from "./tilt";
@@ -236,6 +237,10 @@ export interface LevelDef {
   goal?: [number, number];
   /** A skittles alley along x: the skittles' end x0, the ball's end x1, and z (add a ball at x1). */
   skittles?: [number, number, number];
+  /** A kennel with a basket of sticks for playing fetch: x, z (its door faces -x). */
+  kennel?: [number, number];
+  /** A chalk hopscotch on paving: x, z of its middle (square 1 at the +z end). */
+  hopscotch?: [number, number];
   /** An art corner: x, z of its easel (the canvas faces +z). */
   easel?: [number, number];
   /** An apple orchard: the trees' x, z and the cart's. */
@@ -1052,6 +1057,9 @@ const ADVENTURE_ISLAND: LevelDef = {
   skittles: [-7, 1.5, 4.5],
   // an art corner on the open grass east of the playground (clear of Shepherd Sam and his lamb pen)
   easel: [13.5, -7],
+  // fetch with your pet (or Biscuit, the kennel puppy) and a hopscotch, on the sand by the start
+  kennel: [12, 4.8],
+  hopscotch: [7, 8.2],
   // an apple orchard in Pine Island's north meadow
   // (clear of the old well, which the Pebble quest cranks, and of the Christmas snow)
   orchard: { trees: [[-68.8, -70.2], [-66.5, -74.5], [-62, -72.5]], cart: [-64, -77] },
@@ -1070,7 +1078,7 @@ const ADVENTURE_ISLAND: LevelDef = {
     { name: "Sunset Island's pink tower", at: [59.5, 19.5], look: [64, 3.5, 16] },
     { name: "the Rocket on Pine Island", at: [-70, -34.5], look: [-70, 3.2, -40.5] },
   ],
-  heliSpawn: [13, 0, 10, Math.PI],
+  heliSpawn: [14.5, 0, 11, Math.PI],
   jetSpawn: [-31, 0, -12, Math.PI],
   rocket: [-70, 0, -40.5],
   // the kite stall, on the beach looking back up at the island
@@ -2324,6 +2332,9 @@ export class World {
   /** Football goals and skittles alleys (sportsfun.ts). */
   goals: Goal[] = [];
   skittleAlleys: Skittles[] = [];
+  /** Fetch kennels and hopscotches (petfun.ts). */
+  kennels: Kennel[] = [];
+  hopscotches: Hopscotch[] = [];
   /** Easels and orchards (artfun.ts). */
   easels: Easel[] = [];
   orchards: Orchard[] = [];
@@ -2859,6 +2870,8 @@ export class World {
     this.carousels = [];
     this.snowCorners = [];
     this.goals = [];
+    this.kennels = [];
+    this.hopscotches = [];
     this.skittleAlleys = [];
     this.easels = [];
     this.orchards = [];
@@ -3344,6 +3357,8 @@ export class World {
       if (def.snowCorner && currentSeason() === "christmas") this.snowCorners.push(buildSnowCorner(cw, def.snowCorner[0], def.snowCorner[1], low(def.snowCorner[0], def.snowCorner[1])));
       if (def.goal) this.goals.push(buildGoal(cw, def.goal[0], def.goal[1], gy(def.goal[0], def.goal[1])));
       if (def.skittles) this.skittleAlleys.push(buildSkittles(cw, def.skittles[0], def.skittles[1], def.skittles[2], gy((def.skittles[0] + def.skittles[1]) / 2, def.skittles[2])));
+      if (def.kennel) this.kennels.push(buildKennel(cw, def.kennel[0], def.kennel[1], Math.max(...[[-0.7, -0.6], [0.7, -0.6], [-0.7, 0.6], [0.7, 0.6], [0, 0]].map(([dx, dz]) => gy(def.kennel![0] + dx, def.kennel![1] + dz)))));
+      if (def.hopscotch) this.hopscotches.push(buildHopscotch(cw, def.hopscotch[0], def.hopscotch[1], Math.max(...[-3.6, -1.8, 0, 1.8, 3.6].flatMap((dz) => [-0.9, 0.9].map((dx) => gy(def.hopscotch![0] + dx, def.hopscotch![1] + dz))))));
       if (def.easel) this.easels.push(buildEasel(cw, def.easel[0], def.easel[1], gy(def.easel[0], def.easel[1])));
       if (def.orchard) this.orchards.push(buildOrchard(cw, gy(def.orchard.cart[0], def.orchard.cart[1]), def.orchard.trees, def.orchard.cart));
       if (def.maze) this.mazes.push(buildHedgeMaze(cw, def.maze[0], def.maze[1], gy(def.maze[0], def.maze[1])));
@@ -3361,6 +3376,8 @@ export class World {
         ...this.goals.map((gl) => [gl.mouth.x - 0.2, gl.mouth.z, 2.4] as [number, number, number]),
         ...this.easels.map((e) => [e.spot.x, e.spot.z - 0.8, 2.4] as [number, number, number]),
         ...this.orchards.flatMap((o) => [...o.trees, o.cart].map((v) => [v.x, v.z, 1.6] as [number, number, number])),
+        ...this.kennels.map((k) => [k.centre.x - 0.2, k.centre.z + 0.4, 2.2] as [number, number, number]),
+        ...this.hopscotches.flatMap((h) => [-3, -1, 1, 3].map((dz) => [h.centre.x, h.centre.z + dz, 1.9] as [number, number, number])),
         ...this.skittleAlleys.flatMap((sk) => {
           const out: [number, number, number][] = [];
           const n = Math.ceil(Math.abs(sk.start.x - sk.head.x) / 1.5) + 2;
@@ -3374,6 +3391,8 @@ export class World {
         ...this.goals.map((gl) => [gl.mouth.x + 2.8, gl.mouth.z, 4.6] as [number, number, number]),
         ...this.easels.map((e) => [e.spot.x, e.spot.z - 0.8, 2.6] as [number, number, number]),
         ...this.orchards.flatMap((o) => [...o.trees, o.cart].map((v) => [v.x, v.z, 2.4] as [number, number, number])),
+        ...this.kennels.map((k) => [k.centre.x - 0.2, k.centre.z + 0.4, 2.4] as [number, number, number]),
+        ...this.hopscotches.flatMap((h) => [-3, -1, 1, 3].map((dz) => [h.centre.x, h.centre.z + dz, 2.2] as [number, number, number])),
         ...this.skittleAlleys.map((sk) => [(sk.start.x + sk.head.x) / 2, sk.start.z, Math.abs(sk.start.x - sk.head.x) / 2 + 2.2] as [number, number, number]),
       ];
       if (pitches.length) this.decor = this.decor.filter((d) => d.t !== "tree" || !pitches.some(([x, z, r]) => Math.hypot(d.x - x, d.z - z) < r));

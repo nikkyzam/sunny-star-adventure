@@ -156,7 +156,7 @@ export class Pet {
   }
 
   /** Trail behind the kid with a springy hop. `groundY` is the kid's feet height. */
-  update(dt: number, t: number, kx: number, groundY: number, kz: number): void {
+  update(dt: number, t: number, kx: number, groundY: number, kz: number, reach = 1.1): void {
     if (!this.mesh) return;
     const p = this.group.position;
     if (!this.placed) this.snapTo(kx, groundY, kz);
@@ -164,8 +164,8 @@ export class Pet {
     const dist = Math.hypot(dx, dz);
     if (dist > 14) {
       this.snapTo(kx, groundY, kz); // teleports, portals, boat rides
-    } else if (dist > 1.1) {
-      const k = Math.min(1, dt * (dist > 4 ? 6 : 3.6));
+    } else if (dist > reach) {
+      const k = Math.min(1, dt * (dist > 4 ? 6 : reach < 1 ? 5 : 3.6));
       p.x += dx * k;
       p.z += dz * k;
       this.group.rotation.y = Math.atan2(dx, dz);
@@ -180,7 +180,7 @@ export class Pet {
     }
     this.lastX = p.x;
     this.lastZ = p.z;
-    const hop = this.real ? 0 : dist > 1.3 ? Math.abs(Math.sin(t * 8 + this.phase)) * 0.22 : 0;
+    const hop = this.real ? 0 : dist > reach + 0.2 ? Math.abs(Math.sin(t * 8 + this.phase)) * 0.22 : 0;
     this.mesh.position.y = hop;
     if (this.happyT > 0) {
       this.happyT = Math.max(0, this.happyT - dt);

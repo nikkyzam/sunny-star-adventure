@@ -61,6 +61,8 @@ import {
   lookOf, safeLook, safeName, safeHat, safePet,
 } from "./profile";
 import { Pet } from "./pets";
+import { FetchStick } from "./petfun";
+import { Footprints } from "./footprints";
 import { Npcs } from "./npcs";
 import { Jobs, JOBS, type Villager } from "./jobs";
 import { Traffic } from "./traffic";
@@ -292,6 +294,12 @@ export function startGame(canvas: HTMLCanvasElement): void {
   const scrolls = new Scrolls();
   const scrollsFound = new Set<string>(storage.get<string[]>("scrolls", []));
   const pet = new Pet();
+  /** Biscuit, the kennel puppy who plays fetch with kids who have no pet of their own. */
+  const biscuit = new Pet();
+  /** Shoe prints and paw prints in the sand. */
+  const prints = new Footprints();
+  const pawGap = new Map<Pet, { x: number; z: number; left: boolean }>();
+  biscuit.setKind(1);
   const particles = new Particles();
   const dust = new Dust();
   /** Per kid: metres walked since the last footstep puff, and which foot is next. */
@@ -364,7 +372,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   scene.add(...spareCars.map((c) => c.group));
   scene.add(...scooters.map((c) => c.group));
   scene.add(...bikes.map((c) => c.group));
-  scene.add(stars.group, slimes.group, birds.group, hedgehogs.group, pickups.group, chests.group, buddies.group, car.group, boat.group, heli.group, jet.group, rocket, rings.group, foods.group, kites.group, soap.group, fleet.group, props.group, npcs.group, pet.group, particles.points, dust.group);
+  scene.add(stars.group, slimes.group, birds.group, hedgehogs.group, pickups.group, chests.group, buddies.group, car.group, boat.group, heli.group, jet.group, rocket, rings.group, foods.group, kites.group, soap.group, fleet.group, props.group, npcs.group, pet.group, biscuit.group, prints.mesh, particles.points, dust.group);
 
   // ── Run state ────────────────────────────────────────────────────────────
   let levelIdx = 0;
@@ -475,6 +483,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     profile.pet = i;
     saveProfile(profile);
     hud.setChoice("pets", i);
+    fetchStick.drop();
     pet.setKind(i);
     pet.snapTo(players[0].pos.x, players[0].pos.y, players[0].pos.z);
     pet.cheer();
@@ -544,6 +553,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
   let goalsScored = 0, strikes = 0, bestRoll = 0;
   /** The orchard: apples a kid is carrying, and whether the cart's been filled. */
   let applesCarried = 0, orchardDone = false, appleToast = 0;
+  /** Fetch (one stick at a time) and hopscotch: how far up the squares a kid has hopped. */
+  const fetchStick = new FetchStick(scene);
+  let fetches = 0, fetchDone = false, hopNext = 0, hopAway = 0, hopDone = false, hopsDone = 0;
   const ballBack = new Map<number, number>();
   const alley = new Map<World["skittleAlleys"][number], { lastFell: number; rollDown: number; byKid: boolean; told: boolean }>();
 
@@ -594,6 +606,15 @@ export function startGame(canvas: HTMLCanvasElement): void {
     goalsScored = 0;
     applesCarried = 0;
     orchardDone = false;
+    fetchStick.drop();
+    prints.clear();
+    pawGap.clear();
+    fetches = 0;
+    fetchDone = false;
+    hopNext = 0;
+    hopAway = 0;
+    hopDone = false;
+    hopsDone = 0;
     strikes = 0;
     bestRoll = 0;
     ballBack.clear();
@@ -1091,6 +1112,29 @@ export function startGame(canvas: HTMLCanvasElement): void {
         p.group.rotation.y = p.facing;
         paint.show();
       } };
+      // fetch: throw a stick from the kennel's basket
+      const lying = fetchStick.lyingAt;
+      if (lying && Math.hypot(p.pos.x - lying.x, p.pos.z - lying.z) < 1.3 && Math.abs(p.pos.y - lying.y) < 1) {
+        const who = pet.active ? "your pet" : "Biscuit";
+        return { kid: p, icon: "🐶", label: `Throw the stick for ${who}`, gesture: "reach", at: lying.clone(), go: () => {
+          const to = fetchLanding(p, world.kennels[0]);
+          p.facing = Math.atan2(to.x - p.pos.x, to.z - p.pos.z);
+          p.group.rotation.y = p.facing;
+          fetchStick.throw(new THREE.Vector3(p.pos.x, p.pos.y + 1.3, p.pos.z), to);
+          audio.sfx("whee");
+        } };
+      }
+      for (const kn of world.kennels) {
+        if (fetchStick.busy || Math.hypot(p.pos.x - kn.basket.x, p.pos.z - kn.basket.z) > 1.7 || Math.abs(p.pos.y - kn.basket.y) > 1) continue;
+        const who = pet.active ? "your pet" : "Biscuit";
+        return { kid: p, icon: "🐶", label: `Throw a stick for ${who}`, gesture: "reach", go: () => {
+          const to = fetchLanding(p, kn);
+          p.facing = Math.atan2(to.x - p.pos.x, to.z - p.pos.z);
+          p.group.rotation.y = p.facing;
+          fetchStick.throw(new THREE.Vector3(p.pos.x, p.pos.y + 1.3, p.pos.z), to);
+          audio.sfx("whee");
+        } };
+      }
       // the orchard: fill the cart, or shake a tree
       for (const o of world.orchards) {
         if (applesCarried > 0 && Math.hypot(p.pos.x - o.cart.x, p.pos.z - o.cart.z) < 1.7 && Math.abs(p.pos.y - o.cart.y) < 1) {
@@ -1942,6 +1986,28 @@ export function startGame(canvas: HTMLCanvasElement): void {
     world.ferrisSpin = hurry ? 7 : 1;
   }
 
+  /**
+   * Where a thrown stick lands: about 7 m the way the kid faces (or away from the kennel if they face
+   * it), pulled in until it's on dry, open ground a dog can run to.
+   */
+  function fetchLanding(p: Player, kn: World["kennels"][number] | undefined): THREE.Vector3 {
+    let dx = Math.sin(p.facing), dz = Math.cos(p.facing);
+    if (kn && Math.hypot(p.pos.x - kn.centre.x, p.pos.z - kn.centre.z) < 4) {
+      const ax = p.pos.x - kn.centre.x, az = p.pos.z - kn.centre.z, al = Math.hypot(ax, az) || 1;
+      if (dx * (-ax / al) + dz * (-az / al) > 0.2) { dx = ax / al; dz = az / al; }
+    }
+    const sea = world.def.sea ?? -99;
+    for (let d = 7; d >= 2.5; d -= 0.5) {
+      const x = p.pos.x + dx * d, z = p.pos.z + dz * d;
+      const g = world.groundAt(x, z, p.pos.y + 1.2);
+      if (!g || g.y < sea + 0.08 || Math.abs(g.y - p.pos.y) > 1.2) continue;
+      if (world.solids.some((s) => x > s.minX - 0.4 && x < s.maxX + 0.4 && z > s.minZ - 0.4 && z < s.maxZ + 0.4 && (s.minY ?? 0) < 2)) continue;
+      if (rides.some((v) => v.group.visible && Math.hypot(v.pos.x - x, v.pos.z - z) < 4.2)) continue; // not under a helicopter or a car
+      return new THREE.Vector3(x, g.y, z);
+    }
+    return new THREE.Vector3(p.pos.x + dx * 2, p.pos.y, p.pos.z + dz * 2);
+  }
+
   /** Where a pet should stand near (x, z): on the ground, or paddling at the water's surface. */
   function petGroundY(x: number, z: number, kidY: number): number {
     const g = world.groundAt(x, z, kidY + 0.4)?.y ?? kidY;
@@ -2192,6 +2258,12 @@ export function startGame(canvas: HTMLCanvasElement): void {
     hud.setJob(null);
     pet.setKind(profile.pet);
     pet.snapTo(world.spawn.x, world.spawn.y, world.spawn.z);
+    biscuit.group.visible = world.kennels.length > 0;
+    if (world.kennels[0]) {
+      const dr = world.kennels[0].door;
+      biscuit.snapTo(dr.x - 0.9, dr.y, dr.z - 0.6);
+      biscuit.group.rotation.y = -Math.PI / 2;
+    }
 
     hud.setHearts(hearts, maxHearts);
     hud.setStars(0, stars.total);
@@ -2944,6 +3016,12 @@ export function startGame(canvas: HTMLCanvasElement): void {
         return;
       }
     }
+    // a stick right at your feet: throw it (before climbing into whatever's parked nearby)
+    const st = fetchStick.lyingAt;
+    if (st && players.some((p) => !p.riding && Math.hypot(p.pos.x - st.x, p.pos.z - st.z) < 1.3)) {
+      const u = useInReach();
+      if (u && u.label.startsWith("Throw the stick")) { u.kid.reach(u.at ?? u.kid.lookTarget, u.gesture); u.go(); return; }
+    }
     const near = rideInReach();
     if (!near) {
       const u = useInReach();
@@ -3535,6 +3613,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     chests.update(dt);
     particles.update(dt);
     dust.update(dt);
+    prints.update(dt);
     buddies.update(dt, elapsed, players[0].pos, players[0].facing);
     for (const b of bubbles) b.update(dt);
     updateRemotes(dt);
@@ -3575,7 +3654,81 @@ export function startGame(canvas: HTMLCanvasElement): void {
     world.updateCutaway(players.map((p) => p.pos));
     {
       const k = players[0];
-      pet.update(dt, elapsed, k.pos.x, petGroundY(pet.group.position.x, pet.group.position.z, k.pos.y), k.pos.z);
+      // fetch: whoever's playing (your pet, or Biscuit) runs after the stick and brings it back
+      const dog = pet.active ? pet : biscuit;
+      const ft = fetchStick.update(dt, dog.group, k.pos);
+      if (ft?.event === "picked") audio.sfx("woof");
+      if (ft?.event === "brought") {
+        fetches++;
+        dog.cheer();
+        audio.sfx("pet");
+        const name = pet.active ? "your pet" : "Biscuit";
+        if (fetches >= 3 && !fetchDone) {
+          fetchDone = true;
+          earn(10);
+          hud.setCoins(bank);
+          audio.sfx("win");
+          particles.burst(dog.group.position.x, dog.group.position.y + 0.8, dog.group.position.z, 0xffd93d, 18, 2, 0.8, 4);
+          hud.showToast(`🐶 Good dog! Three fetches with ${name}! +10 coins "A righteous man regardeth the life of his beast." (Proverbs 12:10)`);
+        } else if (!fetchDone) hud.showToast(`🐶 Good dog! ${name === "Biscuit" ? "Biscuit" : "Your pet"} brought it back! (${fetches} of 3)`);
+        else hud.showToast(`🐶 Good dog! Fetch number ${fetches}!`);
+      }
+      const mine = ft && dog === pet;
+      pet.update(dt, elapsed, mine ? ft.x : k.pos.x, petGroundY(pet.group.position.x, pet.group.position.z, k.pos.y), mine ? ft.z : k.pos.z, mine ? ft.reach : undefined);
+      const kn = world.kennels[0];
+      if (kn) {
+        const bis = ft && dog === biscuit;
+        biscuit.update(dt, elapsed, bis ? ft.x : kn.door.x, petGroundY(biscuit.group.position.x, biscuit.group.position.z, kn.door.y), bis ? ft.z : kn.door.z, bis ? ft.reach : 0.35);
+        // home again: sit looking out of the door
+        if (!bis && Math.hypot(biscuit.group.position.x - kn.door.x, biscuit.group.position.z - kn.door.z) < 0.4) biscuit.group.rotation.y = -Math.PI / 2;
+      }
+      // paw prints in the sand
+      for (const dg of kn ? [pet, biscuit] : [pet]) {
+        if (!dg.active || !dg.group.visible) continue;
+        const gp = dg.group.position;
+        const pg = pawGap.get(dg);
+        if (!pg) { pawGap.set(dg, { x: gp.x, z: gp.z, left: false }); continue; }
+        const moved = Math.hypot(gp.x - pg.x, gp.z - pg.z);
+        if (moved > 3) { pg.x = gp.x; pg.z = gp.z; continue; }
+        if (moved < 0.32) continue;
+        const f = Math.atan2(gp.x - pg.x, gp.z - pg.z);
+        pg.x = gp.x; pg.z = gp.z; pg.left = !pg.left;
+        const dc = world.dustAt(gp.x, gp.y, gp.z);
+        if (dc === null || (world.def.sea !== undefined && gp.y < world.def.sea + 0.02)) continue;
+        const side = pg.left ? 0.07 : -0.07;
+        prints.add(gp.x + Math.cos(f) * side, gp.y, gp.z - Math.sin(f) * side, f, dc, true, 0.9);
+      }
+    }
+    // hopscotch: hop up the squares in order, 1 to 10
+    for (const h of world.hopscotches) {
+      const k = players[0];
+      if (k.riding || !h.near(k.pos.x, k.pos.z)) {
+        hopAway += dt;
+        if (hopAway > 1.5) hopNext = 0;
+        continue;
+      }
+      hopAway = 0;
+      if (k.pos.y - h.centre.y > 0.45) continue; // still in the air: it counts when you land
+      const at = h.hopAt(k.pos.x, k.pos.z);
+      if (at === 0 && hopNext > 1) hopNext = 0; // back to the start: begin again
+      if (at !== hopNext) continue;
+      h.glow(at);
+      audio.instrument("xylo", at);
+      hopNext++;
+      if (hopNext >= h.hops) {
+        hopNext = 0;
+        hopsDone++;
+        h.sparkle();
+        audio.sfx("win");
+        cheerNear(h.centre, 12);
+        particles.burst(k.pos.x, k.pos.y + 1.2, k.pos.z, 0xff6b9d, 22, 3, 1, 5);
+        if (!hopDone) {
+          hopDone = true;
+          earn(10);
+          hud.setCoins(bank);
+          hud.showToast('🌟 All the way to 10! +10 coins "By my God have I leaped over a wall." (Psalm 18:29)');
+        } else hud.showToast("🌟 Hop, hop, hooray! All the way to 10 again!");
+      }
     }
 
     if (sm.is("title") && dressOpen) {
@@ -3723,6 +3876,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
           if (dc !== null) {
             const side = sg.left ? 0.12 : -0.12;
             dust.step(p.pos.x + Math.cos(p.facing) * side, p.pos.y, p.pos.z - Math.sin(p.facing) * side, dc, p.vel.x / hs, p.vel.z / hs);
+            prints.add(p.pos.x + Math.cos(p.facing) * side, p.pos.y, p.pos.z - Math.sin(p.facing) * side, Math.atan2(p.vel.x, p.vel.z), dc, false, p.group.scale.x);
           }
         }
         stepGap.set(p, sg);
@@ -4614,6 +4768,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
         carouselStars,
         easel: world.easels.map((e) => ({ spot: e.spot.toArray(), canvas: e.canvasAt.toArray() })),
         painting: { open: paint.open, first: paintedFirst },
+        kennel: world.kennels.map((kn) => ({ basket: kn.basket.toArray(), door: kn.door.toArray(), stick: fetchStick.phase, lying: fetchStick.lyingAt?.toArray() ?? null, landing: fetchStick.landing.toArray(), biscuit: biscuit.group.position.toArray(), pet: pet.active ? pet.group.position.toArray() : null, fetches, done: fetchDone })),
+        hopscotch: world.hopscotches.map((h) => ({ centre: h.centre.toArray(), start: h.start.toArray(), spots: h.spots.map((v) => v.toArray()), next: hopNext, done: hopDone, times: hopsDone })),
         orchard: world.orchards.map((o) => ({ trees: o.trees.map((t) => t.toArray()), cart: o.cart.toArray(), onTree: o.trees.map((_, i) => o.onTree(i)), fallen: o.fallen(), inCart: o.inCart, carrying: applesCarried, done: orchardDone })),
         goal: world.goals.map((gl) => ({ mouth: gl.mouth.toArray(), spot: gl.spot.toArray(), scored: goalsScored })),
         skittles: world.skittleAlleys.map((sk) => ({ start: sk.start.toArray(), head: sk.head.toArray(), standing: sk.standing(), pins: sk.pins(), strikes, best: bestRoll })),
@@ -4627,6 +4783,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       },
     handHead: players[0].debugHandHead(),
     dust: dust.active(),
+    prints: prints.count,
     setBank: (n: number) => {
       bank = n;
       storage.set("bank", bank);
