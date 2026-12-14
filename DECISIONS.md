@@ -3,6 +3,22 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-13: skipping stones and a lemonade stand on the east beach
+
+- **Skipping stones.** A pile of flat pebbles by the water on the wide east beach, with a SKIP A STONE sign.
+  - E skips a stone out to sea. It hops across the water, each hop shorter than the last with a little wobble, like a real stone. Each touch makes a plip, a splash and a spreading ring of ripples, and at the end it sinks with a plop.
+  - It stops early if the next hop would land on sand.
+  - Children get better with practice: the first throws skip 2–4 times, and by the fourth they reach 5 or more.
+  - The first 5-skip throw gives +10 coins and Micah 7:19 ("Thou wilt cast all their sins into the depths of the sea"), a good fit for a stone sinking.
+  - The ripples are drawn after the sea, so the water doesn't hide them.
+- **A lemonade stand**, a little way up the same beach: a yellow-and-white striped counter and awning, a glass jug, a bowl of lemons, cups and a squeezer. The sign says "free for friends!".
+  - From behind the counter, E squeezes a lemon (a third of a jug each), and the jug visibly fills.
+  - **Thirsty children** (Pip, Rosie and Tobi, made-up names) walk up the beach one at a time while a kid is near. Each waits at the counter, takes a pink cup with a straw ("Thank you! Yummy!"), and wanders off toward the village sipping it.
+  - Three served gives +10 coins and Matthew 10:42 (a cup of cold water to one of these little ones).
+  - The children leave inland: their first way out went through the shallows.
+  - They are only made when a kid first comes near, so they get the proper human models, and they don't walk about when nobody's there.
+- **Tests:** new `shots-beach` (skip until 5, squeeze, serve three). The full suite is now 36 tests.
+
 ## 2026-12-09: fetch with your pet, a hopscotch, and footprints in the sand (the user asked for "more fun and make things more real")
 
 - **Fetch, by the start beach (east of the hopscotch).** A little red kennel named BISCUIT, a water bowl, a basket of sticks and a FETCH! sign.

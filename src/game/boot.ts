@@ -63,6 +63,7 @@ import {
 import { Pet } from "./pets";
 import { FetchStick } from "./petfun";
 import { Footprints } from "./footprints";
+import { LemonadeQueue } from "./customers";
 import { Npcs } from "./npcs";
 import { Jobs, JOBS, type Villager } from "./jobs";
 import { Traffic } from "./traffic";
@@ -556,6 +557,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
   /** Fetch (one stick at a time) and hopscotch: how far up the squares a kid has hopped. */
   const fetchStick = new FetchStick(scene);
   let fetches = 0, fetchDone = false, hopNext = 0, hopAway = 0, hopDone = false, hopsDone = 0;
+  /** Skipping stones (best this visit) and the lemonade stand's thirsty customers. */
+  let skipThrows = 0, skipBest = 0, skipDone = false, lemonDone = false, lemonQueue: LemonadeQueue | null = null;
   const ballBack = new Map<number, number>();
   const alley = new Map<World["skittleAlleys"][number], { lastFell: number; rollDown: number; byKid: boolean; told: boolean }>();
 
@@ -611,6 +614,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
     pawGap.clear();
     fetches = 0;
     fetchDone = false;
+    skipThrows = 0;
+    skipBest = 0;
+    skipDone = false;
+    lemonDone = false;
+    lemonQueue?.reset();
     hopNext = 0;
     hopAway = 0;
     hopDone = false;
@@ -1112,6 +1120,52 @@ export function startGame(canvas: HTMLCanvasElement): void {
         p.group.rotation.y = p.facing;
         paint.show();
       } };
+      // skipping stones: skip one out to sea from the pebble pile
+      for (const sk of world.skippers) {
+        if (sk.busy || Math.hypot(p.pos.x - sk.pile.x, p.pos.z - sk.pile.z) > 2.2 || Math.abs(p.pos.y - sk.pile.y) > 1) continue;
+        return { kid: p, icon: "🪨", label: "Skip a stone", go: () => {
+          p.facing = sk.dir;
+          p.group.rotation.y = p.facing;
+          // you get better with practice
+          const skips = Math.min(8, 2 + Math.floor(Math.random() * 3) + Math.min(3, skipThrows));
+          skipThrows++;
+          sk.skip(p.pos.x + Math.sin(sk.dir) * 0.4, p.pos.y + 0.9, p.pos.z + Math.cos(sk.dir) * 0.4, skips);
+          audio.sfx("whee");
+        } };
+      }
+      // the lemonade stand: squeeze lemons into the jug, pour cups for thirsty friends
+      for (const ls of world.lemonadeStands) {
+        if (Math.hypot(p.pos.x - ls.seller.x, p.pos.z - ls.seller.z) > 1.4 || Math.abs(p.pos.y - ls.seller.y) > 1) continue;
+        const who = lemonQueue?.waiting;
+        if (who && ls.level >= 0.2) {
+          return { kid: p, icon: "🍋", label: `Pour lemonade for ${who.name}`, gesture: "reach", at: ls.spout.clone(), go: () => {
+            p.facing = ls.facing;
+            p.group.rotation.y = p.facing;
+            ls.pour();
+            const name = lemonQueue!.serve();
+            audio.sfx("pop");
+            particles.burst(ls.spout.x, ls.spout.y, ls.spout.z, 0xfff08a, 10, 1.2, 0.5, 4);
+            if (lemonQueue!.served >= 3 && !lemonDone) {
+              lemonDone = true;
+              earn(10);
+              hud.setCoins(bank);
+              audio.sfx("win");
+              cheerNear(ls.front, 12);
+              hud.showToast(`🍋 ${name}: "Thank you!" Three happy friends! +10 coins "Whosoever shall give to drink unto one of these little ones a cup of cold water… he shall in no wise lose his reward." (Matthew 10:42)`);
+            } else hud.showToast(`🍋 ${name}: "Thank you! Yummy!"`);
+          } };
+        }
+        if (ls.level < 0.99) {
+          return { kid: p, icon: "🍋", label: "Squeeze a lemon", gesture: "reach", at: ls.lemons.clone(), go: () => {
+            p.facing = ls.facing;
+            p.group.rotation.y = p.facing;
+            ls.squeeze();
+            audio.sfx("munch");
+            particles.burst(ls.lemons.x, ls.lemons.y + 0.1, ls.lemons.z, 0xffe135, 8, 1.2, 0.4, 4);
+            if (ls.level >= 0.99) hud.showToast(who ? `🍋 The jug's full! Pour some for ${who.name}!` : "🍋 The jug's full! Wait for a thirsty friend to come by.");
+          } };
+        }
+      }
       // fetch: throw a stick from the kennel's basket
       const lying = fetchStick.lyingAt;
       if (lying && Math.hypot(p.pos.x - lying.x, p.pos.z - lying.z) < 1.3 && Math.abs(p.pos.y - lying.y) < 1) {
@@ -2259,6 +2313,13 @@ export function startGame(canvas: HTMLCanvasElement): void {
     pet.setKind(profile.pet);
     pet.snapTo(world.spawn.x, world.spawn.y, world.spawn.z);
     biscuit.group.visible = world.kennels.length > 0;
+    if (lemonQueue) { scene.remove(lemonQueue.group); lemonQueue = null; }
+    if (world.def.lemonade && world.lemonadeStands[0]) {
+      const gy = (x: number, z: number) => world.groundAt(x, z, 3)?.y ?? 0;
+      const v = (p: [number, number]) => new THREE.Vector3(p[0], gy(p[0], p[1]), p[1]);
+      lemonQueue = new LemonadeQueue(world.lemonadeStands[0], world.def.lemonade.enter.map(v), world.def.lemonade.leave.map(v), gy);
+      scene.add(lemonQueue.group);
+    }
     if (world.kennels[0]) {
       const dr = world.kennels[0].door;
       biscuit.snapTo(dr.x - 0.9, dr.y, dr.z - 0.6);
@@ -3699,6 +3760,36 @@ export function startGame(canvas: HTMLCanvasElement): void {
         prints.add(gp.x + Math.cos(f) * side, gp.y, gp.z - Math.sin(f) * side, f, dc, true, 0.9);
       }
     }
+    // skipping stones: plip, plip, plip… plop
+    for (const sk of world.skippers) {
+      for (const e of sk.update(dt)) {
+        const sea = world.def.sea ?? 0;
+        if (e.kind === "skip") {
+          audio.sfx("plip");
+          particles.burst(e.x, sea + 0.05, e.z, 0xe8f7ff, 5, 1.2, 0.35, 5);
+        } else {
+          audio.sfx("plop");
+          particles.burst(e.x, sea + 0.05, e.z, 0xe8f7ff, 12, 1.8, 0.6, 5);
+          const n = sk.touches;
+          skipBest = Math.max(skipBest, n);
+          if (n >= 5 && !skipDone) {
+            skipDone = true;
+            earn(10);
+            hud.setCoins(bank);
+            audio.sfx("win");
+            cheerNear(sk.pile, 14);
+            hud.showToast(`🪨 ${n} skips! Amazing! +10 coins "Thou wilt cast all their sins into the depths of the sea." (Micah 7:19)`);
+          } else hud.showToast(n === 0 ? "🪨 Plop! Try again, nice and flat!" : `🪨 ${n} skip${n === 1 ? "" : "s"}!${n >= skipBest && n > 1 ? " Your best yet!" : ""}`);
+        }
+      }
+    }
+    // the lemonade stand's customers come while you're near
+    if (lemonQueue && world.lemonadeStands[0]) {
+      const ls = world.lemonadeStands[0];
+      const dk = Math.hypot(players[0].pos.x - ls.front.x, players[0].pos.z - ls.front.z);
+      const ev = lemonQueue.update(dt, dk < 25);
+      if (ev === "arrived" && dk < 12) hud.showToast(`🍋 ${lemonQueue.waiting?.name ?? "A friend"} would love some lemonade!${ls.level < 0.2 ? " Squeeze some lemons!" : ""}`);
+    }
     // hopscotch: hop up the squares in order, 1 to 10
     for (const h of world.hopscotches) {
       const k = players[0];
@@ -4769,6 +4860,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
         easel: world.easels.map((e) => ({ spot: e.spot.toArray(), canvas: e.canvasAt.toArray() })),
         painting: { open: paint.open, first: paintedFirst },
         kennel: world.kennels.map((kn) => ({ basket: kn.basket.toArray(), door: kn.door.toArray(), stick: fetchStick.phase, lying: fetchStick.lyingAt?.toArray() ?? null, landing: fetchStick.landing.toArray(), biscuit: biscuit.group.position.toArray(), pet: pet.active ? pet.group.position.toArray() : null, fetches, done: fetchDone })),
+        skipping: world.skippers.map((sk) => ({ pile: sk.pile.toArray(), dir: sk.dir, busy: sk.busy, touches: sk.touches, best: skipBest, throws: skipThrows, done: skipDone })),
+        lemonade: world.lemonadeStands.map((ls) => ({ seller: ls.seller.toArray(), front: ls.front.toArray(), level: ls.level, waiting: lemonQueue?.waiting?.name ?? null, served: lemonQueue?.served ?? 0, kids: lemonQueue?.where ?? [], done: lemonDone })),
         hopscotch: world.hopscotches.map((h) => ({ centre: h.centre.toArray(), start: h.start.toArray(), spots: h.spots.map((v) => v.toArray()), next: hopNext, done: hopDone, times: hopsDone })),
         orchard: world.orchards.map((o) => ({ trees: o.trees.map((t) => t.toArray()), cart: o.cart.toArray(), onTree: o.trees.map((_, i) => o.onTree(i)), fallen: o.fallen(), inCart: o.inCart, carrying: applesCarried, done: orchardDone })),
         goal: world.goals.map((gl) => ({ mouth: gl.mouth.toArray(), spot: gl.spot.toArray(), scored: goalsScored })),
