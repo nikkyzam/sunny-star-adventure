@@ -64,6 +64,7 @@ import { Pet } from "./pets";
 import { FetchStick } from "./petfun";
 import { Footprints } from "./footprints";
 import { LemonadeQueue } from "./customers";
+import { Toaster } from "./shorefun";
 import { Npcs } from "./npcs";
 import { Jobs, JOBS, type Villager } from "./jobs";
 import { Traffic } from "./traffic";
@@ -559,6 +560,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
   let fetches = 0, fetchDone = false, hopNext = 0, hopAway = 0, hopDone = false, hopsDone = 0;
   /** Skipping stones (best this visit) and the lemonade stand's thirsty customers. */
   let skipThrows = 0, skipBest = 0, skipDone = false, lemonDone = false, lemonQueue: LemonadeQueue | null = null;
+  /** The rock pool (all three found?) and the campfire's marshmallow on a stick (golden ones eaten). */
+  let poolDone = false, golden = 0, campDone = false, crabToast = 0;
+  const toaster = new Toaster(scene);
   const ballBack = new Map<number, number>();
   const alley = new Map<World["skittleAlleys"][number], { lastFell: number; rollDown: number; byKid: boolean; told: boolean }>();
 
@@ -619,6 +623,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
     skipDone = false;
     lemonDone = false;
     lemonQueue?.reset();
+    poolDone = false;
+    golden = 0;
+    campDone = false;
+    toaster.stop();
     hopNext = 0;
     hopAway = 0;
     hopDone = false;
@@ -1120,6 +1128,56 @@ export function startGame(canvas: HTMLCanvasElement): void {
         p.group.rotation.y = p.facing;
         paint.show();
       } };
+      // the campfire: toast a marshmallow on a stick, eat it when it's golden
+      for (const cf of world.campfires) {
+        if (p !== players[0] || !cf.near(p.pos.x, p.pos.z) || Math.abs(p.pos.y - cf.centre.y) > 1) continue;
+        if (toaster.active && toaster.onFire) return { kid: p, icon: "💨", label: "Blow it out!", go: () => {
+          toaster.blowOut();
+          audio.sfx("burner");
+          hud.showToast("💨 Phew! It's all black and crispy now.");
+        } };
+        if (toaster.active) return { kid: p, icon: "😋", label: "Eat your marshmallow", gesture: "eat", go: () => {
+          const g = toaster.grade;
+          toaster.stop();
+          audio.sfx("munch");
+          if (g === "golden") {
+            golden++;
+            if (golden >= 3 && !campDone) {
+              campDone = true;
+              earn(10);
+              hud.setCoins(bank);
+              audio.sfx("win");
+              cheerNear(cf.centre, 12);
+              hud.showToast(`😋 Golden and gooey! Three perfect ones! +10 coins "O taste and see that the LORD is good." (Psalm 34:8)`);
+            } else hud.showToast(`😋 Golden and gooey! Perfect!${campDone ? "" : ` (${golden} of 3)`}`);
+          } else hud.showToast({ raw: "😋 Hmm, still cold and squishy. Toast the next one longer!", brown: "😋 Nice and toasty, a bit brown! Try eating one when it's golden.", burnt: "😝 Crunchy and burnt! Next time, eat it before it catches fire." }[g]);
+        } };
+        return { kid: p, icon: "🔥", label: "Toast a marshmallow", go: () => {
+          p.facing = Math.atan2(cf.centre.x - p.pos.x, cf.centre.z - p.pos.z);
+          p.group.rotation.y = p.facing;
+          toaster.start();
+          hud.showToast("🔥 Hold it over the fire… wait till it's golden!");
+        } };
+      }
+      // the rock pool: lift a flat rock to peek at what lives under it
+      for (const rp of world.rockPools) {
+        const i = rp.peekAt(p.pos.x, p.pos.z);
+        if (i < 0 || Math.abs(p.pos.y - rp.centre.y) > 1.2) continue;
+        return { kid: p, icon: "🪨", label: "Peek under the rock", gesture: "reach", at: rp.peeks[i].clone(), go: () => {
+          const what = rp.lift(i);
+          audio.sfx(what === "crab" ? "click" : "splash");
+          particles.burst(rp.peeks[i].x, rp.peeks[i].y + 0.2, rp.peeks[i].z, 0xdff6ff, 6, 1, 0.3, 4);
+          const say = { crab: "🦀 A little crab! Snap, snap! He waves his claws at you.", starfish: "⭐ A starfish! It has five arms, and it can grow a new one.", snail: "🐌 A sea snail, with a swirly shell for a house." }[what];
+          if (rp.found.size >= 3 && !poolDone) {
+            poolDone = true;
+            earn(10);
+            hud.setCoins(bank);
+            audio.sfx("win");
+            cheerNear(rp.centre, 12);
+            hud.showToast(`${say} You found all three! +10 coins "God created… every living creature that moveth, which the waters brought forth." (Genesis 1:21)`);
+          } else hud.showToast(`${say}${poolDone ? "" : ` (${rp.found.size} of 3)`}`);
+        } };
+      }
       // skipping stones: skip one out to sea from the pebble pile
       for (const sk of world.skippers) {
         if (sk.busy || Math.hypot(p.pos.x - sk.pile.x, p.pos.z - sk.pile.z) > 2.2 || Math.abs(p.pos.y - sk.pile.y) > 1) continue;
@@ -2313,6 +2371,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     pet.setKind(profile.pet);
     pet.snapTo(world.spawn.x, world.spawn.y, world.spawn.z);
     biscuit.group.visible = world.kennels.length > 0;
+    Pet.keepOut = world.campfires.map((cf) => ({ x: cf.centre.x, z: cf.centre.z, r: 1.0 }));
     if (lemonQueue) { scene.remove(lemonQueue.group); lemonQueue = null; }
     if (world.def.lemonade && world.lemonadeStands[0]) {
       const gy = (x: number, z: number) => world.groundAt(x, z, 3)?.y ?? 0;
@@ -3783,6 +3842,33 @@ export function startGame(canvas: HTMLCanvasElement): void {
         }
       }
     }
+    // the rock pool: crabs scuttle, and dash off and dig in if you run at them
+    for (const rp of world.rockPools) {
+      const k = players[0];
+      const near = Math.hypot(k.pos.x - rp.centre.x, k.pos.z - rp.centre.z) < 30;
+      if (!near) continue;
+      const evs = rp.update(dt, k.riding ? null : k.pos);
+      crabToast -= dt;
+      if (evs.includes("dash")) {
+        audio.sfx("click");
+        if (crabToast <= 0) { crabToast = 20; hud.showToast("🦀 Scuttle, scuttle! Crabs run sideways, and dig into the sand to hide."); }
+      }
+    }
+    // the campfire flickers and crackles; a marshmallow toasts over it
+    for (const cf of world.campfires) {
+      const k = players[0];
+      const dk = Math.hypot(k.pos.x - cf.centre.x, k.pos.z - cf.centre.z);
+      if (dk > 40) continue;
+      if (cf.update(dt) && dk < 8) audio.sfx("crackle");
+      if (toaster.active) {
+        if (k.riding || dk > 2.6) { toaster.stop(); continue; }
+        const f = k.facing;
+        const hand = new THREE.Vector3(k.pos.x + Math.sin(f) * 0.25 + Math.cos(f) * 0.15, k.pos.y + 0.95, k.pos.z + Math.cos(f) * 0.25 - Math.sin(f) * 0.15);
+        const ev = toaster.update(dt, hand, cf.centre);
+        if (ev === "golden") { audio.sfx("pop"); hud.showToast("✨ Golden brown! Eat it now!"); }
+        if (ev === "fire") { audio.sfx("crackle"); hud.showToast("🔥 Oh no, it caught fire! Blow it out!"); }
+      }
+    }
     // the lemonade stand's customers come while you're near
     if (lemonQueue && world.lemonadeStands[0]) {
       const ls = world.lemonadeStands[0];
@@ -4861,6 +4947,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
         painting: { open: paint.open, first: paintedFirst },
         kennel: world.kennels.map((kn) => ({ basket: kn.basket.toArray(), door: kn.door.toArray(), stick: fetchStick.phase, lying: fetchStick.lyingAt?.toArray() ?? null, landing: fetchStick.landing.toArray(), biscuit: biscuit.group.position.toArray(), pet: pet.active ? pet.group.position.toArray() : null, fetches, done: fetchDone })),
         skipping: world.skippers.map((sk) => ({ pile: sk.pile.toArray(), dir: sk.dir, busy: sk.busy, touches: sk.touches, best: skipBest, throws: skipThrows, done: skipDone })),
+        rockPool: world.rockPools.map((rp) => ({ centre: rp.centre.toArray(), peeks: rp.peeks.map((v) => v.toArray()), under: rp.under, found: [...rp.found], up: rp.peeks.map((_, i) => rp.isUp(i)), crabs: rp.crabs, done: poolDone })),
+        campfire: world.campfires.map((cf) => ({ centre: cf.centre.toArray(), tin: cf.tin.toArray(), toasting: toaster.active, t: toaster.t, grade: toaster.grade, onFire: toaster.onFire, golden, done: campDone })),
         lemonade: world.lemonadeStands.map((ls) => ({ seller: ls.seller.toArray(), front: ls.front.toArray(), level: ls.level, waiting: lemonQueue?.waiting?.name ?? null, served: lemonQueue?.served ?? 0, kids: lemonQueue?.where ?? [], done: lemonDone })),
         hopscotch: world.hopscotches.map((h) => ({ centre: h.centre.toArray(), start: h.start.toArray(), spots: h.spots.map((v) => v.toArray()), next: hopNext, done: hopDone, times: hopsDone })),
         orchard: world.orchards.map((o) => ({ trees: o.trees.map((t) => t.toArray()), cart: o.cart.toArray(), onTree: o.trees.map((_, i) => o.onTree(i)), fallen: o.fallen(), inCart: o.inCart, carrying: applesCarried, done: orchardDone })),

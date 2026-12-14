@@ -1,0 +1,144 @@
+/**
+ * realism.ts — small touches that make people look less like plastic toys:
+ *  - fabric: clothes get a fine woven texture (threads you can see up close, a soft bump in the
+ *    light) and a velvety sheen at the edges, like real cotton and wool.
+ *  - skin: a soft, warm sheen at the edges (light passing through, like real skin), not shiny.
+ *  - hair: the hairstyle's own strand texture is kept, turned grey and tinted, so hair has strands
+ *    and shine instead of being one flat color.
+ * Everything here is made once and shared.
+ */
+import * as THREE from "three";
+
+let weave: { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } | null = null;
+
+/** A fine cloth weave: crossing threads with a little unevenness, light around 1 so it barely tints. */
+function weaveTextures(): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
+  if (weave) return weave;
+  const N = 64;
+  const c = document.createElement("canvas");
+  c.width = c.height = N;
+  const x = c.getContext("2d")!;
+  const img = x.createImageData(N, N);
+  const b = document.createElement("canvas");
+  b.width = b.height = N;
+  const bx = b.getContext("2d")!;
+  const bimg = bx.createImageData(N, N);
+  for (let j = 0; j < N; j++) {
+    for (let i = 0; i < N; i++) {
+      // over-under: threads along i on even cells, along j on odd ones
+      const cell = ((i >> 2) + (j >> 2)) & 1;
+      const u = (i % 4) / 3, v = (j % 4) / 3;
+      const thread = cell ? Math.sin(v * Math.PI) : Math.sin(u * Math.PI);
+      const n = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453;
+      const noise = n - Math.floor(n);
+      const h = 0.55 + thread * 0.4 + (noise - 0.5) * 0.12;
+      const k = (i + j * N) * 4;
+      const l = Math.round(255 * (0.9 + thread * 0.1 + (noise - 0.5) * 0.05));
+      img.data[k] = img.data[k + 1] = img.data[k + 2] = Math.min(255, l);
+      img.data[k + 3] = 255;
+      bimg.data[k] = bimg.data[k + 1] = bimg.data[k + 2] = Math.round(255 * Math.min(1, h));
+      bimg.data[k + 3] = 255;
+    }
+  }
+  x.putImageData(img, 0, 0);
+  bx.putImageData(bimg, 0, 0);
+  const map = new THREE.CanvasTexture(c), bump = new THREE.CanvasTexture(b);
+  for (const t of [map, bump]) {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(28, 28);
+    t.anisotropy = 4;
+  }
+  map.colorSpace = THREE.SRGBColorSpace;
+  weave = { map, bump };
+  return weave;
+}
+
+/** Cloth of a color: woven, matte, with a soft sheen at the edges. `rough` < 0.6 is for shoes (no weave). */
+export function fabric(color: number, rough = 0.85, extra: THREE.MeshPhysicalMaterialParameters = {}): THREE.MeshPhysicalMaterial {
+  const shoes = rough < 0.6;
+  const w = weaveTextures();
+  const c = new THREE.Color(color);
+  return new THREE.MeshPhysicalMaterial({
+    color: c,
+    roughness: shoes ? rough : 0.92,
+    map: shoes ? null : w.map,
+    bumpMap: shoes ? null : w.bump,
+    bumpScale: 0.6,
+    sheen: shoes ? 0 : 0.8,
+    sheenRoughness: 0.55,
+    sheenColor: c.clone().lerp(new THREE.Color(0xffffff), 0.45),
+    ...extra,
+  });
+}
+
+/** A standard material turned physical with the same settings (maps, colors and all). */
+function physicalFrom(m: THREE.MeshStandardMaterial): THREE.MeshPhysicalMaterial {
+  const p = new THREE.MeshPhysicalMaterial();
+  THREE.MeshStandardMaterial.prototype.copy.call(p, m);
+  (p as unknown as { defines: Record<string, string> }).defines = { STANDARD: "", PHYSICAL: "" };
+  return p;
+}
+
+/** Skin: the same painted skin, with a soft warm glow at the edges like light through skin. */
+export function softSkin(m: THREE.MeshStandardMaterial): THREE.MeshPhysicalMaterial {
+  const p = physicalFrom(m);
+  p.roughness = Math.max(0.55, p.roughness);
+  p.sheen = 0.5;
+  p.sheenRoughness = 0.6;
+  p.sheenColor = new THREE.Color(0xff9a80);
+  return p;
+}
+
+const greyHair = new WeakMap<THREE.Texture, { tex: THREE.Texture; avg: number } | null>();
+
+/**
+ * The hairstyle's own texture, made grey (so it takes any hair color) and kept for its strands.
+ * Null if the picture can't be read (then the hair is flat-colored as before).
+ */
+export function greyStrands(tex: THREE.Texture | null): { tex: THREE.Texture; avg: number } | null {
+  if (!tex) return null;
+  if (greyHair.has(tex)) return greyHair.get(tex)!;
+  const img = tex.image as CanvasImageSource & { width: number; height: number } | undefined;
+  let out: { tex: THREE.Texture; avg: number } | null = null;
+  try {
+    if (img && img.width && img.height) {
+      const W = Math.min(256, img.width), H = Math.min(256, img.height);
+      const c = document.createElement("canvas");
+      c.width = W; c.height = H;
+      const x = c.getContext("2d", { willReadFrequently: true })!;
+      x.drawImage(img, 0, 0, W, H);
+      const d = x.getImageData(0, 0, W, H);
+      let sum = 0;
+      for (let i = 0; i < d.data.length; i += 4) sum += 0.3 * d.data[i] + 0.59 * d.data[i + 1] + 0.11 * d.data[i + 2];
+      const avg = sum / (d.data.length / 4) / 255;
+      // stretch the light and dark of the strands about the average, so the tint stays true
+      for (let i = 0; i < d.data.length; i += 4) {
+        const l = (0.3 * d.data[i] + 0.59 * d.data[i + 1] + 0.11 * d.data[i + 2]) / 255;
+        const v = Math.max(0, Math.min(1, 0.8 + (l - avg) * 1.6));
+        d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.round(v * 255);
+      }
+      x.putImageData(d, 0, 0);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.flipY = tex.flipY;
+      t.wrapS = tex.wrapS; t.wrapT = tex.wrapT;
+      t.anisotropy = 4;
+      out = { tex: t, avg };
+    }
+  } catch { out = null; }
+  greyHair.set(tex, out);
+  return out;
+}
+
+/** Hair of a color: its strands, a little shine along them. */
+export function hairMaterial(base: THREE.MeshStandardMaterial, color: THREE.Color): THREE.MeshPhysicalMaterial {
+  const p = physicalFrom(base);
+  const strands = greyStrands(base.map);
+  p.map = strands ? strands.tex : null;
+  p.color.copy(color).multiplyScalar(strands ? 1.15 : 1);
+  p.roughness = 0.55;
+  p.sheen = 0.6;
+  p.sheenRoughness = 0.35;
+  p.sheenColor = color.clone().lerp(new THREE.Color(0xffffff), 0.5);
+  return p;
+}

@@ -11,6 +11,7 @@
  */
 
 import * as THREE from "three";
+import { fabric, softSkin } from "./realism";
 import { skinSkirt, skirtMesh } from "./skirt";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
@@ -126,8 +127,16 @@ export class Adult {
       c.metalness = 0;
       c.opacity = 1;
       c.transparent = false;
-      this.owned.push(c);
-      return c;
+      // more real: woven cloth for the clothes, soft skin
+      let out: THREE.MeshStandardMaterial = c;
+      if (m.name === "Skin") out = softSkin(c);
+      else if (/^(Shirt|Dress|Jacket|Pants|Shirt2|LightJacket)$/.test(m.name) && !m.map) {
+        out = fabric(c.color.getHex(), 0.85, { side: c.side });
+        out.name = c.name;
+        out.visible = c.visible;
+      }
+      this.owned.push(out);
+      return out;
     };
     body.traverse((o) => {
       const mesh = o as THREE.Mesh;

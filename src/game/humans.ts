@@ -13,6 +13,7 @@
  */
 
 import * as THREE from "three";
+import { fabric, hairMaterial, softSkin } from "./realism";
 import { skinSkirt, skirtMesh, type SkirtBones } from "./skirt";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
@@ -198,22 +199,22 @@ function regionOf(bone: string): number {
 /** Which regions each piece covers, per style. Hips and chest are always covered. */
 const STYLE_PIECES: Record<number, { part: "top" | "bottom" | "shoes"; regions: number[]; inflate: number }[]> = {
   0: [
-    { part: "top", regions: [R_TORSO, R_UPPERARM, R_LOWERARM], inflate: 0.016 },
-    { part: "bottom", regions: [R_PELVIS, R_THIGH, R_CALF], inflate: 0.014 },
+    { part: "top", regions: [R_TORSO, R_UPPERARM, R_LOWERARM], inflate: 0.021 },
+    { part: "bottom", regions: [R_PELVIS, R_THIGH, R_CALF], inflate: 0.019 },
     { part: "shoes", regions: [R_FOOT], inflate: 0.02 },
   ],
   1: [
-    { part: "top", regions: [R_TORSO, R_PELVIS, R_UPPERARM], inflate: 0.016 },
+    { part: "top", regions: [R_TORSO, R_PELVIS, R_UPPERARM], inflate: 0.021 },
     { part: "shoes", regions: [R_FOOT], inflate: 0.02 },
   ],
   2: [
-    { part: "top", regions: [R_TORSO, R_UPPERARM], inflate: 0.016 },
-    { part: "bottom", regions: [R_PELVIS, R_THIGH], inflate: 0.016 },
+    { part: "top", regions: [R_TORSO, R_UPPERARM], inflate: 0.021 },
+    { part: "bottom", regions: [R_PELVIS, R_THIGH], inflate: 0.021 },
     { part: "shoes", regions: [R_FOOT], inflate: 0.02 },
   ],
   3: [
-    { part: "top", regions: [R_TORSO, R_UPPERARM, R_LOWERARM], inflate: 0.012 },
-    { part: "bottom", regions: [R_PELVIS, R_THIGH, R_CALF], inflate: 0.016 },
+    { part: "top", regions: [R_TORSO, R_UPPERARM, R_LOWERARM], inflate: 0.018 },
+    { part: "bottom", regions: [R_PELVIS, R_THIGH, R_CALF], inflate: 0.021 },
     { part: "shoes", regions: [R_FOOT], inflate: 0.02 },
   ],
 };
@@ -272,6 +273,97 @@ function prepareBody(gltf: GLTF): BodyKit {
   return { gltf, regions, normals, bodyMeshName: mesh.name, outfits: new Map() };
 }
 
+/**
+ * Make a clothing shell hang like cloth instead of painted-on skin: smooth away the body's
+ * muscles and creases underneath (Taubin smoothing, which doesn't shrink it), keeping the
+ * openings (neck, cuffs, hems) where they are. Corners split at texture seams move together.
+ */
+function drape(pos: Float32Array, tris: number[], normals: Float32Array): Float32Array {
+  // weld corners that share a place (texture seams) so they move as one
+  const idOf = new Map<string, number>();
+  const id = new Int32Array(pos.length / 3).fill(-1);
+  let n = 0;
+  for (const v of tris) {
+    if (id[v] >= 0) continue;
+    const key = `${Math.round(pos[v * 3] * 2000)},${Math.round(pos[v * 3 + 1] * 2000)},${Math.round(pos[v * 3 + 2] * 2000)}`;
+    let k = idOf.get(key);
+    if (k === undefined) { k = n++; idOf.set(key, k); }
+    id[v] = k;
+  }
+  if (!n) return normals;
+  const p = new Float64Array(n * 3);
+  for (let v = 0; v < id.length; v++) if (id[v] >= 0) { p[id[v] * 3] = pos[v * 3]; p[id[v] * 3 + 1] = pos[v * 3 + 1]; p[id[v] * 3 + 2] = pos[v * 3 + 2]; }
+  // neighbours, and the open edges (used by one triangle only)
+  const nb: Set<number>[] = Array.from({ length: n }, () => new Set<number>());
+  const edges = new Map<string, number>();
+  for (let t = 0; t < tris.length; t += 3) {
+    const a = id[tris[t]], b = id[tris[t + 1]], c = id[tris[t + 2]];
+    for (const [u, v] of [[a, b], [b, c], [c, a]]) {
+      nb[u].add(v); nb[v].add(u);
+      const e = u < v ? `${u}:${v}` : `${v}:${u}`;
+      edges.set(e, (edges.get(e) ?? 0) + 1);
+    }
+  }
+  const pinned = new Uint8Array(n);
+  const rim: number[][] = Array.from({ length: n }, () => []);
+  for (const [e, count] of edges) if (count === 1) { const [u, v] = e.split(":").map(Number); pinned[u] = pinned[v] = 1; rim[u].push(v); rim[v].push(u); }
+  // straighten the openings (hems and cuffs follow the body's triangles, so they're zig-zag)
+  // ...only ever outwards, filling the dips up to the points, so nothing underneath shows
+  const outward = new Float64Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    if (rim[i].length !== 2) continue;
+    let x = 0, y = 0, z = 0, c = 0;
+    for (const j of nb[i]) if (!rim[j].length) { x += p[j * 3]; y += p[j * 3 + 1]; z += p[j * 3 + 2]; c++; }
+    if (!c) continue;
+    outward[i * 3] = p[i * 3] - x / c; outward[i * 3 + 1] = p[i * 3 + 1] - y / c; outward[i * 3 + 2] = p[i * 3 + 2] - z / c;
+  }
+  const r = new Float64Array(n * 3);
+  for (let it = 0; it < 24; it++) {
+    r.set(p);
+    for (let i = 0; i < n; i++) {
+      if (rim[i].length !== 2) continue;
+      const [a, b] = rim[i];
+      const mx = ((p[a * 3] + p[b * 3]) / 2 - p[i * 3]) * 0.5, my = ((p[a * 3 + 1] + p[b * 3 + 1]) / 2 - p[i * 3 + 1]) * 0.5, mz = ((p[a * 3 + 2] + p[b * 3 + 2]) / 2 - p[i * 3 + 2]) * 0.5;
+      if (mx * outward[i * 3] + my * outward[i * 3 + 1] + mz * outward[i * 3 + 2] <= 0) continue;
+      r[i * 3] += mx; r[i * 3 + 1] += my; r[i * 3 + 2] += mz;
+    }
+    p.set(r);
+  }
+  const q = new Float64Array(n * 3);
+  for (let it = 0; it < 40; it++) {
+    const f = it % 2 ? -0.64 : 0.6;
+    for (let i = 0; i < n; i++) {
+      q[i * 3] = p[i * 3]; q[i * 3 + 1] = p[i * 3 + 1]; q[i * 3 + 2] = p[i * 3 + 2];
+      if (pinned[i] || !nb[i].size) continue;
+      let x = 0, y = 0, z = 0;
+      for (const j of nb[i]) { x += p[j * 3]; y += p[j * 3 + 1]; z += p[j * 3 + 2]; }
+      const k = 1 / nb[i].size;
+      q[i * 3] += (x * k - p[i * 3]) * f;
+      q[i * 3 + 1] += (y * k - p[i * 3 + 1]) * f;
+      q[i * 3 + 2] += (z * k - p[i * 3 + 2]) * f;
+    }
+    p.set(q);
+  }
+  for (let v = 0; v < id.length; v++) if (id[v] >= 0) { pos[v * 3] = p[id[v] * 3]; pos[v * 3 + 1] = p[id[v] * 3 + 1]; pos[v * 3 + 2] = p[id[v] * 3 + 2]; }
+  // fresh, smooth normals for the smoothed shape (shared across seams, so no cracks in the light)
+  const nn = new Float64Array(n * 3);
+  for (let t = 0; t < tris.length; t += 3) {
+    const a = id[tris[t]], b = id[tris[t + 1]], c = id[tris[t + 2]];
+    const ux = p[b * 3] - p[a * 3], uy = p[b * 3 + 1] - p[a * 3 + 1], uz = p[b * 3 + 2] - p[a * 3 + 2];
+    const vx = p[c * 3] - p[a * 3], vy = p[c * 3 + 1] - p[a * 3 + 1], vz = p[c * 3 + 2] - p[a * 3 + 2];
+    const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+    for (const k of [a, b, c]) { nn[k * 3] += cx; nn[k * 3 + 1] += cy; nn[k * 3 + 2] += cz; }
+  }
+  const out = new Float32Array(normals);
+  for (let v = 0; v < id.length; v++) {
+    const k = id[v];
+    if (k < 0) continue;
+    const l = Math.hypot(nn[k * 3], nn[k * 3 + 1], nn[k * 3 + 2]) || 1;
+    out[v * 3] = nn[k * 3] / l; out[v * 3 + 1] = nn[k * 3 + 1] / l; out[v * 3 + 2] = nn[k * 3 + 2] / l;
+  }
+  return out;
+}
+
 /** A copy of the body's triangles in `regions`, pushed out along the surface by `inflate`. */
 function shell(bk: BodyKit, src: THREE.BufferGeometry, regions: number[], inflate: number): THREE.BufferGeometry {
   const want = new Set(regions);
@@ -288,9 +380,12 @@ function shell(bk: BodyKit, src: THREE.BufferGeometry, regions: number[], inflat
     const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2);
     if (want.has(bk.regions[a]) && want.has(bk.regions[b]) && want.has(bk.regions[c])) keep.push(a, b, c);
   }
+  const normals = drape(out, keep, bk.normals);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(out, 3));
-  g.setAttribute("normal", new THREE.BufferAttribute(bk.normals, 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+  const uv = src.getAttribute("uv");
+  if (uv) g.setAttribute("uv", uv);
   g.setAttribute("skinIndex", src.getAttribute("skinIndex"));
   g.setAttribute("skinWeight", src.getAttribute("skinWeight"));
   g.setIndex(keep);
@@ -431,7 +526,7 @@ export class Human {
 
     // skin: scale the texture's tone to the chosen color (works in linear space, may go above 1)
     const want = new THREE.Color(look.skinColor);
-    const skinMat = (body.material as THREE.MeshStandardMaterial).clone();
+    const skinMat = softSkin(body.material as THREE.MeshStandardMaterial);
     // (a little extra: the texture's shading and normal map read darker than its average color)
     const boost = 1.15;
     skinMat.color.setRGB(want.r / SKIN_TEXTURE_AVG.r * boost, want.g / SKIN_TEXTURE_AVG.g * boost, want.b / SKIN_TEXTURE_AVG.b * boost);
@@ -444,9 +539,7 @@ export class Human {
       if (!(o instanceof THREE.SkinnedMesh) || o === body) return;
       const m = o.material as THREE.MeshStandardMaterial;
       if (/Hair/i.test(m.name)) {
-        const c = m.clone();
-        c.map = null;
-        c.color.copy(hairColor).multiplyScalar(0.85);
+        const c = hairMaterial(m, hairColor.clone().multiplyScalar(0.85));
         o.material = c;
         this.owned.push(c);
       }
@@ -454,7 +547,7 @@ export class Human {
 
     // clothes
     const cloth = (color: number, rough = 0.85) => {
-      const m = new THREE.MeshStandardMaterial({ color, roughness: rough });
+      const m = fabric(color, rough);
       this.owned.push(m);
       return m;
     };
@@ -476,10 +569,7 @@ export class Human {
     const hg = k.hairs[look.hair % k.hairs.length];
     hg.scene.traverse((o) => {
       if (!(o instanceof THREE.SkinnedMesh)) return;
-      const mat = (o.material as THREE.MeshStandardMaterial).clone();
-      mat.map = null;
-      mat.color.copy(hairColor);
-      mat.roughness = 0.7;
+      const mat = hairMaterial(o.material as THREE.MeshStandardMaterial, hairColor);
       this.owned.push(mat);
       const m = new THREE.SkinnedMesh(o.geometry, mat);
       m.castShadow = true;
@@ -509,6 +599,25 @@ export class Human {
       belt.rotation.x = Math.PI / 2;
       belt.position.y = waistY - 0.02;
       hips.add(belt);
+    }
+
+    // trousers and shorts: a leather belt with a little buckle, where the top meets the bottoms
+    if (!tunic && (look.style === 0 || look.style === 2) && pelvis) {
+      const hips = anchorAt(pelvis, this.root);
+      this.root.updateMatrixWorld(true);
+      const waistY = new THREE.Vector3().setFromMatrixPosition(pelvis.matrixWorld).y + 0.1;
+      const leather = new THREE.MeshStandardMaterial({ color: 0x4a3020, roughness: 0.55 });
+      const metal = new THREE.MeshStandardMaterial({ color: 0xc9b26a, roughness: 0.3, metalness: 0.8 });
+      this.owned.push(leather, metal);
+      const belt = new THREE.Mesh(new THREE.TorusGeometry(0.158, 0.016, 6, 28), leather);
+      belt.rotation.x = Math.PI / 2;
+      belt.scale.set(1, 0.82, 1.6);
+      belt.position.y = waistY;
+      belt.castShadow = true;
+      hips.add(belt);
+      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.036, 0.012), metal);
+      buckle.position.set(0, waistY, 0.158 * 0.82 + 0.012);
+      hips.add(buckle);
     }
 
     // the shepherd's tunic: from the waist to just past the knee, a band at the hem, a sash

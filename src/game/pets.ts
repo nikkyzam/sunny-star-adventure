@@ -91,6 +91,8 @@ function makePet(kind: number): THREE.Group | null {
 }
 
 export class Pet {
+  /** Places pets keep out of (campfires): x, z, radius. */
+  static keepOut: { x: number; z: number; r: number }[] = [];
   readonly group = new THREE.Group();
   private mesh: THREE.Group | null = null;
   private kind = 0;
@@ -169,6 +171,10 @@ export class Pet {
       p.x += dx * k;
       p.z += dz * k;
       this.group.rotation.y = Math.atan2(dx, dz);
+    }
+    for (const o of Pet.keepOut) {
+      const ox = p.x - o.x, oz = p.z - o.z, od = Math.hypot(ox, oz);
+      if (od < o.r) { const k = o.r / (od || 1); p.x = o.x + (od ? ox : 1) * k; p.z = o.z + (od ? oz : 0) * k; }
     }
     p.y += (groundY - p.y) * Math.min(1, dt * 6);
     if (this.real && dt > 0) {

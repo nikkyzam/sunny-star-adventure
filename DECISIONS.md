@@ -3,6 +3,32 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-14: a rock pool with crabs, a campfire for toasting marshmallows, and more real-looking people (the user asked for "More fun things" and "make characters and things look more real")
+
+- **A rock pool**, further down the east beach by the water. A ring of lumpy, real-looking rocks, wet and green with weed where the water touches them, round a shallow pool. Light dances on its sandy, pebbly bottom and seaweed sways in it.
+  - **Three flat rocks** in the pool can be lifted ("Peek under the rock"). Under them are a little crab waving its claws, a starfish and a sea snail with a swirly shell. They are in a different order every visit.
+  - Finding all three gives +10 coins and Genesis 1:21 ("every living creature that moveth, which the waters brought forth").
+  - **Crabs on the sand** round the pool scuttle about sideways, like real crabs. If a kid runs at one, it dashes off sideways (tick-tick), digs into the sand to hide, and comes out again once the kid has gone.
+- **A campfire**, on the beach a little north of the pool. It has a stone ring, crossed logs charred at the ends, glowing coals, and flickering flames that cast a warm, wavering light on the sand. Sparks and smoke rise from it and logs pop now and then. Three log benches you can sit on, a tin of marshmallows and a bucket of toasting sticks.
+  - **Toast a marshmallow:** the kid holds it out on a stick over the flames. It puffs up and goes from white to golden ("Golden brown! Eat it now!"), then to brown. Left too long it **catches fire**, and the kid must blow it out, and then it's black and crunchy.
+  - Eating three golden ones gives +10 coins and Psalm 34:8 ("O taste and see that the LORD is good").
+  - Pets keep out of the fire.
+- **People look more real:**
+  - **Clothes hang like cloth.** Clothes used to be the body's own shape pushed out a little, so every muscle showed through, like paint. Now they are smoothed so they drape over the body, and the zig-zag hems and cuffs are straightened. Straightening only ever lengthens a hem, so nothing underneath shows.
+  - Clothes now have a fine woven texture (you can see the threads up close) and a soft velvety sheen at the edges, like real cotton.
+  - Trousers and shorts now have a leather belt with a little brass buckle.
+  - **Skin** has a soft, warm glow at the edges (like light through real skin), not a plastic shine.
+  - **Hair** keeps its strands. The hairstyles' own strand pictures used to be thrown away to change the color. Now they are turned grey and tinted, so hair has strands and shine in any color.
+  - Villagers' clothes and skin get the same cloth and skin.
+- **Tests:** new `shots-shore`:
+  - lift all three rocks
+  - a crab runs and digs in
+  - a marshmallow left too long catches fire, is blown out and is burnt
+  - three golden ones
+  - a close-up of a kid
+
+  The full suite is now 37 tests.
+
 ## 2026-12-13: skipping stones and a lemonade stand on the east beach
 
 - **Skipping stones.** A pile of flat pebbles by the water on the wide east beach, with a SKIP A STONE sign.

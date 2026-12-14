@@ -12,7 +12,7 @@
 export type SfxId =
   | "jump" | "doublejump" | "land" | "boing" | "stomp" | "star" | "hurt"
   | "portal" | "checkpoint" | "ui" | "win" | "lose" | "unlock" | "fall"
-  | "coin" | "chest" | "buddy" | "powerup" | "honk" | "splash" | "talk" | "pet" | "munch" | "baa" | "rustle" | "meow" | "coo" | "dig" | "bell" | "roar" | "whee" | "fireworks" | "burner" | "pop" | "quack" | "clatter" | "woof" | "plip" | "plop";
+  | "coin" | "chest" | "buddy" | "powerup" | "honk" | "splash" | "talk" | "pet" | "munch" | "baa" | "rustle" | "meow" | "coo" | "dig" | "bell" | "roar" | "whee" | "fireworks" | "burner" | "pop" | "quack" | "clatter" | "woof" | "plip" | "plop" | "crackle" | "click";
 
 export type TrackId = "meadow" | "island" | "city" | "snow";
 
@@ -422,6 +422,16 @@ export class AudioSystem {
         // ...and sinking at last
         this.blip("sine", 420, 140, t, 0.18, 0.2);
         this.hiss("lowpass", 1200, 400, t, 0.25, 0.05);
+        break;
+      case "crackle":
+        // a campfire log popping: a few dry snaps and a breath of flame
+        for (let k = 0; k < 3; k++) this.hiss("highpass", 2600 + Math.random() * 1800, 1800, t + k * 0.06 + Math.random() * 0.04, 0.025, 0.09);
+        this.hiss("lowpass", 700, 300, t, 0.35, 0.05);
+        break;
+      case "click":
+        // a little crab's claws: tick-tick
+        this.blip("square", 2400, 2000, t, 0.015, 0.06);
+        this.blip("square", 2600, 2100, t + 0.07, 0.015, 0.06);
         break;
       case "woof":
         // a happy little puppy bark, twice
