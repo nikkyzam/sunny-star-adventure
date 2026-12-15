@@ -3,6 +3,31 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-14 (later): a butterfly meadow, paper boats on the duck pond, and fireflies at dusk (the user chose "More fun things")
+
+- **A butterfly meadow** on the open grass west of the maze, running up the foot of Lookout Hill. Seventy wildflowers in six colors, each on its own patch of ground so none sink into the slope.
+  - **Six butterflies:** two orange (monarch-like, with black veins and white dots), two blue and two yellow. They flutter from flower to flower, bobbing and wandering like real ones, and rest a few seconds with their wings slowly opening and closing.
+  - **Catching:** a resting butterfly can be caught gently into a glass jar on a tree stump, one of each color. A second of a color you already have won't go in, and it flutters off ("Look for a different color!").
+  - **Letting go:** with all three colors in the jar, open it and let them go. They spiral up out of the jar and back to the flowers. The first time gives +10 coins and 2 Corinthians 5:17 ("he is a new creature… all things are become new").
+  - **Life cycle:** a milkweed plant has a striped caterpillar inching along a leaf and a green chrysalis with gold dots hanging under it. A sign says "egg → caterpillar → chrysalis → 🦋".
+- **Paper boats on the duck pond:**
+  - E at the little table by the pond folds a paper boat, which goes on the water. E near the boat blows it away from you (it turns to face where it's going, bobs, rocks and bumps off the stone edge), across to a red flag on a cork float.
+  - Paper gets soggy: over a minute it greys and then slowly sinks ("Glub… fold another one").
+  - The first boat to reach the flag gives +10 coins and Matthew 8:27 ("even the winds and the sea obey him").
+  - Blowing the boat wins over climbing on a donkey grazing by the pond, so E does what the button says.
+- **Fireflies** blink over the butterfly meadow, the duck pond and the campfire on golden evenings (the island's dusk). They drift low over the grass, glowing on and then off for a while. There are none in the daytime.
+- **The user asked whether the game can create fun things on the fly.**
+  - **Answer:** not yet; every activity is built by hand.
+  - **A child-safe way to do it:** the game mixes its own pieces into new surprises (a new challenge each day, random events), all on the device. No AI chat and nothing sent over the internet, so the safety rules hold. Offered as a next step.
+- **Tests:** new `shots-meadow`:
+  - catch one of each color
+  - a duplicate color won't go in (when the butterflies give the chance)
+  - let them go
+  - fold a boat and blow it to the flag
+  - fireflies at dusk but not by day
+
+  The full suite is now 38 tests.
+
 ## 2026-12-14: a rock pool with crabs, a campfire for toasting marshmallows, and more real-looking people (the user asked for "More fun things" and "make characters and things look more real")
 
 - **A rock pool**, further down the east beach by the water. A ring of lumpy, real-looking rocks, wet and green with weed where the water touches them, round a shallow pool. Light dances on its sandy, pebbly bottom and seaweed sways in it.

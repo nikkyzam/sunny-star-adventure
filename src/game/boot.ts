@@ -65,6 +65,7 @@ import { FetchStick } from "./petfun";
 import { Footprints } from "./footprints";
 import { LemonadeQueue } from "./customers";
 import { Toaster } from "./shorefun";
+import { Fireflies } from "./meadowfun";
 import { Npcs } from "./npcs";
 import { Jobs, JOBS, type Villager } from "./jobs";
 import { Traffic } from "./traffic";
@@ -563,6 +564,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
   /** The rock pool (all three found?) and the campfire's marshmallow on a stick (golden ones eaten). */
   let poolDone = false, golden = 0, campDone = false, crabToast = 0;
   const toaster = new Toaster(scene);
+  /** Butterflies let go together, paper boats sailed to the flag, and fireflies on golden evenings. */
+  let flutterDone = false, boatDone = false, fireflies: Fireflies | null = null;
   const ballBack = new Map<number, number>();
   const alley = new Map<World["skittleAlleys"][number], { lastFell: number; rollDown: number; byKid: boolean; told: boolean }>();
 
@@ -627,6 +630,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     golden = 0;
     campDone = false;
     toaster.stop();
+    flutterDone = false;
+    boatDone = false;
     hopNext = 0;
     hopAway = 0;
     hopDone = false;
@@ -1128,6 +1133,51 @@ export function startGame(canvas: HTMLCanvasElement): void {
         p.group.rotation.y = p.facing;
         paint.show();
       } };
+      // the butterfly meadow: catch them gently into the jar, one of each color, then let them go
+      for (const bm of world.meadows) {
+        if (Math.hypot(p.pos.x - bm.jar.x, p.pos.z - bm.jar.z) < 1.3 && bm.inJar.length >= 3) {
+          return { kid: p, icon: "🦋", label: "Let the butterflies go", gesture: "reach", at: bm.jar.clone(), go: () => {
+            bm.release();
+            audio.sfx("whee");
+            particles.burst(bm.jar.x, bm.jar.y + 0.2, bm.jar.z, 0xffe9a8, 14, 1.4, 0.6, 4);
+            if (!flutterDone) {
+              flutterDone = true;
+              earn(10);
+              hud.setCoins(bank);
+              audio.sfx("win");
+              cheerNear(bm.centre, 12);
+              hud.showToast(`🦋 Off they go, free! +10 coins "If any man be in Christ, he is a new creature: old things are passed away; behold, all things are become new." (2 Corinthians 5:17)`);
+            } else hud.showToast("🦋 Off they go, free!");
+          } };
+        }
+        const i = bm.catchable(p.pos.x, p.pos.y, p.pos.z);
+        if (i < 0) continue;
+        const kind = bm.kindOf(i);
+        return { kid: p, icon: "🦋", label: `Catch the ${kind} butterfly gently`, gesture: "reach", at: new THREE.Vector3(...(bm.where[i].at as [number, number, number])), go: () => {
+          if (!bm.catch(i)) { hud.showToast(`🦋 You have a ${kind} one already. Look for a different color!`); return; }
+          audio.sfx("pop");
+          const left = 3 - bm.inJar.length;
+          hud.showToast(left > 0 ? `🦋 Gently does it… a ${kind} butterfly in the jar! ${left} more color${left === 1 ? "" : "s"} to find.` : "🦋 Orange, blue and yellow! Now open the jar on the stump and let them go.");
+        } };
+      }
+      // paper boats on the duck pond: fold one, then blow it across to the flag
+      for (const pb of world.paperBoats) {
+        if (pb.canBlow(p.pos.x, p.pos.z)) {
+          return { kid: p, icon: "💨", label: "Blow the boat", go: () => {
+            p.facing = Math.atan2(pb.boat.x - p.pos.x, pb.boat.z - p.pos.z);
+            p.group.rotation.y = p.facing;
+            pb.blow(p.pos.x, p.pos.z);
+            audio.sfx("burner");
+          } };
+        }
+        if (!pb.afloat && Math.hypot(p.pos.x - pb.table.x, p.pos.z - pb.table.z) < 1.4) {
+          return { kid: p, icon: "⛵", label: "Fold a paper boat", gesture: "reach", at: pb.table.clone().setY(pb.table.y + 0.6), go: () => {
+            pb.fold();
+            audio.sfx("rustle");
+            hud.showToast("⛵ Fold, fold, fold… a paper boat! Blow it across to the red flag.");
+          } };
+        }
+      }
       // the campfire: toast a marshmallow on a stick, eat it when it's golden
       for (const cf of world.campfires) {
         if (p !== players[0] || !cf.near(p.pos.x, p.pos.z) || Math.abs(p.pos.y - cf.centre.y) > 1) continue;
@@ -2371,6 +2421,16 @@ export function startGame(canvas: HTMLCanvasElement): void {
     pet.setKind(profile.pet);
     pet.snapTo(world.spawn.x, world.spawn.y, world.spawn.z);
     biscuit.group.visible = world.kennels.length > 0;
+    fireflies?.dispose();
+    fireflies = null;
+    if (world.def.name === HUB && isDusk()) {
+      const spots: [number, number, number, number][] = [
+        ...world.meadows.map((m) => [m.centre.x, m.centre.y, m.centre.z, 5] as [number, number, number, number]),
+        ...world.ponds.map((pd) => [pd.centre.x, pd.centre.y, pd.centre.z, pd.r + 2] as [number, number, number, number]),
+        ...world.campfires.map((cf) => [cf.centre.x, cf.centre.y, cf.centre.z, 5] as [number, number, number, number]),
+      ];
+      if (spots.length) fireflies = new Fireflies(scene, spots);
+    }
     Pet.keepOut = world.campfires.map((cf) => ({ x: cf.centre.x, z: cf.centre.z, r: 1.0 }));
     if (lemonQueue) { scene.remove(lemonQueue.group); lemonQueue = null; }
     if (world.def.lemonade && world.lemonadeStands[0]) {
@@ -3142,6 +3202,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
       const u = useInReach();
       if (u && u.label.startsWith("Throw the stick")) { u.kid.reach(u.at ?? u.kid.lookTarget, u.gesture); u.go(); return; }
     }
+    // blowing your paper boat wins over climbing on a donkey grazing by the pond
+    {
+      const u = useInReach();
+      if (u && u.label === "Blow the boat") { u.kid.reach(u.at ?? u.kid.lookTarget, u.gesture); u.go(); return; }
+    }
     const near = rideInReach();
     if (!near) {
       const u = useInReach();
@@ -3854,6 +3919,24 @@ export function startGame(canvas: HTMLCanvasElement): void {
         if (crabToast <= 0) { crabToast = 20; hud.showToast("🦀 Scuttle, scuttle! Crabs run sideways, and dig into the sand to hide."); }
       }
     }
+    // butterflies flutter, paper boats sail, fireflies blink
+    for (const bm of world.meadows) if (Math.hypot(players[0].pos.x - bm.centre.x, players[0].pos.z - bm.centre.z) < 45) bm.update(dt);
+    for (const pb of world.paperBoats) {
+      const ev = pb.update(dt);
+      if (ev === "arrived") {
+        audio.sfx("splash");
+        particles.burst(pb.flag.x, pb.flag.y + 0.1, pb.flag.z, 0xe8f7ff, 8, 1, 0.4, 4);
+        if (!boatDone) {
+          boatDone = true;
+          earn(10);
+          hud.setCoins(bank);
+          audio.sfx("win");
+          cheerNear(pb.flag, 12);
+          hud.showToast(`⛵ Your boat reached the flag! +10 coins "What manner of man is this, that even the winds and the sea obey him!" (Matthew 8:27)`);
+        } else hud.showToast("⛵ Right to the flag! Well blown!");
+      } else if (ev === "sunk") hud.showToast("⛵ Glub… paper gets soggy! Fold another one.");
+    }
+    fireflies?.update(dt);
     // the campfire flickers and crackles; a marshmallow toasts over it
     for (const cf of world.campfires) {
       const k = players[0];
@@ -4947,6 +5030,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
         painting: { open: paint.open, first: paintedFirst },
         kennel: world.kennels.map((kn) => ({ basket: kn.basket.toArray(), door: kn.door.toArray(), stick: fetchStick.phase, lying: fetchStick.lyingAt?.toArray() ?? null, landing: fetchStick.landing.toArray(), biscuit: biscuit.group.position.toArray(), pet: pet.active ? pet.group.position.toArray() : null, fetches, done: fetchDone })),
         skipping: world.skippers.map((sk) => ({ pile: sk.pile.toArray(), dir: sk.dir, busy: sk.busy, touches: sk.touches, best: skipBest, throws: skipThrows, done: skipDone })),
+        meadow: world.meadows.map((bm) => ({ centre: bm.centre.toArray(), jar: bm.jar.toArray(), inJar: [...bm.inJar], flies: bm.where, done: flutterDone })),
+        boats: world.paperBoats.map((pb) => ({ table: pb.table.toArray(), flag: pb.flag.toArray(), afloat: pb.afloat, boat: pb.boat.toArray(), soggy: pb.soggy, done: boatDone })),
+        fireflies: fireflies?.count ?? 0,
         rockPool: world.rockPools.map((rp) => ({ centre: rp.centre.toArray(), peeks: rp.peeks.map((v) => v.toArray()), under: rp.under, found: [...rp.found], up: rp.peeks.map((_, i) => rp.isUp(i)), crabs: rp.crabs, done: poolDone })),
         campfire: world.campfires.map((cf) => ({ centre: cf.centre.toArray(), tin: cf.tin.toArray(), toasting: toaster.active, t: toaster.t, grade: toaster.grade, onFire: toaster.onFire, golden, done: campDone })),
         lemonade: world.lemonadeStands.map((ls) => ({ seller: ls.seller.toArray(), front: ls.front.toArray(), level: ls.level, waiting: lemonQueue?.waiting?.name ?? null, served: lemonQueue?.served ?? 0, kids: lemonQueue?.where ?? [], done: lemonDone })),
