@@ -61,6 +61,8 @@ export class Hud {
   private photoBtn = el("btn-photo");
   private readBtn = el("btn-read");
   private castlePill = el("hud-castle");
+  private dailyPill = el("hud-daily");
+  private daily: { list: { icon: string; text: string; need: number; have: number }[]; surprise: string; stars: number } | null = null;
   private stickerPop = el("sticker-pop");
   private stickerTimer: number | null = null;
   private stickerList: { icon: string; name: string; got: boolean }[] = [];
@@ -86,6 +88,7 @@ export class Hud {
     this.readBtn.classList.toggle("on", saved);
     try { window.speechSynthesis?.getVoices(); } catch { /* loads the voice list early */ }
     this.castlePill.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); this.openStickerBook(); });
+    this.dailyPill.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); this.openDaily(); });
     el("sticker-close").addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); el("sticker-book").style.display = "none"; });
     el("sticker-book").addEventListener("click", (e) => { if (e.target === e.currentTarget) el("sticker-book").style.display = "none"; });
     this.readBtn.addEventListener("click", (e) => {
@@ -207,6 +210,7 @@ export class Hud {
     this.photoBtn.style.display = playing ? "" : "none";
     this.readBtn.style.display = playing ? "" : "none";
     this.castlePill.style.display = playing && this.stickerList.length ? "" : "none";
+    this.dailyPill.style.display = playing && this.daily ? "" : "none";
     if (!playing) el("sticker-book").style.display = "none";
     document.body.classList.toggle("playing", playing);
     if (!playing) this.jumpHeld = false;
@@ -436,6 +440,53 @@ export class Hud {
     this.castlePill.textContent = `🏰 ${list.filter((x) => x.got).length}/${list.length}`;
   }
 
+  /** Today's challenge in the top bar (null hides it). */
+  setDaily(d: { list: { icon: string; text: string; need: number; have: number }[]; surprise: string; stars: number } | null): void {
+    this.daily = d;
+    this.dailyPill.style.display = d ? "" : "none";
+    if (!d) return;
+    const done = d.list.filter((t) => t.have >= t.need).length;
+    this.dailyPill.textContent = `📅 ${done}/${d.list.length}`;
+    this.dailyPill.classList.toggle("all", done === d.list.length);
+  }
+
+  /** The challenge card: today's three things, ticked off, and today's surprise. */
+  openDaily(): void {
+    const d = this.daily;
+    if (!d) return;
+    el("sticker-title").textContent = "📅 Today's Challenge";
+    const done = d.list.filter((t) => t.have >= t.need).length;
+    el("sticker-count").textContent = done === d.list.length ? "All done today! Come back tomorrow for a new one! ⭐" : "Three things to do on Adventure Island today. A new one every day!";
+    const ul = document.createElement("ul");
+    ul.className = "daily-list";
+    for (const t of d.list) {
+      const li = document.createElement("li");
+      const ok = t.have >= t.need;
+      li.className = ok ? "done" : "";
+      const big = document.createElement("span");
+      big.className = "big";
+      big.textContent = ok ? "✅" : t.icon;
+      const txt = document.createElement("span");
+      txt.textContent = t.text;
+      li.append(big, txt);
+      if (t.need > 1) {
+        const c = document.createElement("span");
+        c.className = "count";
+        c.textContent = `${Math.min(t.have, t.need)} / ${t.need}`;
+        li.append(c);
+      }
+      ul.append(li);
+    }
+    const sp = document.createElement("p");
+    sp.className = "daily-surprise";
+    sp.textContent = d.surprise;
+    const st = document.createElement("p");
+    st.className = "daily-stars";
+    st.textContent = d.stars ? `⭐ Daily Stars: ${d.stars}` : "Finish all three to earn a Daily Star!";
+    el("sticker-grid").replaceChildren(ul, sp, st);
+    el("sticker-book").style.display = "";
+  }
+
   /** A new sticker: a little gold badge pops up at the bottom for a few seconds. */
   popSticker(icon: string, name: string, n: number, total: number): void {
     this.stickerPop.textContent = `${icon} New castle sticker: ${name}! (${n} of ${total})`;
@@ -445,6 +496,7 @@ export class Hud {
   }
 
   private openStickerBook(): void {
+    el("sticker-title").textContent = "🏰 Sunny Castle Sticker Book";
     const got = this.stickerList.filter((x) => x.got).length;
     el("sticker-count").textContent = got === this.stickerList.length
       ? `All ${got} stickers! You're a Royal Explorer of Sunny Castle! 🏆`

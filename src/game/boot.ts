@@ -66,6 +66,8 @@ import { Footprints } from "./footprints";
 import { LemonadeQueue } from "./customers";
 import { Toaster } from "./shorefun";
 import { Fireflies } from "./meadowfun";
+import { buildBottle, type Bottle } from "./shorefun";
+import { BOTTLE_BEACHES, BOTTLE_NOTES, Daily, type DailyEvent } from "./surprises";
 import { Npcs } from "./npcs";
 import { Jobs, JOBS, type Villager } from "./jobs";
 import { Traffic } from "./traffic";
@@ -566,6 +568,55 @@ export function startGame(canvas: HTMLCanvasElement): void {
   const toaster = new Toaster(scene);
   /** Butterflies let go together, paper boats sailed to the flag, and fireflies on golden evenings. */
   let flutterDone = false, boatDone = false, fireflies: Fireflies | null = null;
+  /** Today's challenge and surprise (Adventure Island only), and the bottle if one's washed up. */
+  let daily: Daily | null = null, bottle: Bottle | null = null, dailyToldAt = -1;
+  function showDaily(): void {
+    hud.setDaily(daily ? { list: daily.card(), surprise: daily.surpriseLine(), stars: daily.stars } : null);
+  }
+  /** Where a bottle washes up near (x, z): the dry sand just above the nearest water's edge. */
+  function bottleSpot([x, z]: [number, number]): { x: number; y: number; z: number; turn: number } | null {
+    const sea = world.def.sea ?? 0;
+    let best: { x: number; y: number; z: number; turn: number } | null = null, bd = Infinity;
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
+      for (let d = 0; d < 10; d += 0.2) {
+        const g = world.groundAt(x + dx * d, z + dz * d, sea + 3);
+        if (g && g.y > sea + 0.02) continue;
+        // water: step back onto the sand
+        const bx = x + dx * (d - 0.5), bz = z + dz * (d - 0.5);
+        const gb = world.groundAt(bx, bz, sea + 3);
+        if (gb && gb.y > sea + 0.02 && d < bd) { bd = d; best = { x: bx, y: gb.y, z: bz, turn: -a }; }
+        break;
+      }
+    }
+    return best;
+  }
+  // (tests: where would a bottle wash up on each beach?)
+  (window as unknown as { __bottleSpots?: () => unknown }).__bottleSpots = () => BOTTLE_BEACHES.map((b) => bottleSpot(b));
+  /** Something happened that today's challenge might want. */
+  function dailyNote(ev: DailyEvent): void {
+    if (!daily || world.def.name !== HUB) return;
+    const r = daily.note(ev);
+    if (!r.finished.length) return;
+    showDaily();
+    const t = r.finished[0];
+    earn(5 + (r.all ? 25 : 0));
+    hud.setCoins(bank);
+    // after the activity's own message has had a moment
+    window.setTimeout(() => {
+      if (sm.state !== "playing") return;
+      const p = players[0];
+      if (r.all) {
+        audio.sfx("fireworks");
+        if (p) particles.burst(p.pos.x, p.pos.y + 1.6, p.pos.z, 0xffd93d, 40, 4, 1.2, 5);
+        hud.showToast(`📅 ✅ ${t.text}! That's all of today's challenge! +30 coins and a Daily Star ⭐ "This is the day which the LORD hath made; we will rejoice and be glad in it." (Psalm 118:24)`);
+      } else {
+        audio.sfx("checkpoint");
+        if (p) particles.burst(p.pos.x, p.pos.y + 1.6, p.pos.z, 0x7ccf6a, 16, 2.5, 0.8, 4);
+        hud.showToast(`📅 ✅ Challenge: ${t.text}! +5 coins (${daily!.done} of 3 today)`);
+      }
+    }, 2600);
+  }
   const ballBack = new Map<number, number>();
   const alley = new Map<World["skittleAlleys"][number], { lastFell: number; rollDown: number; byKid: boolean; told: boolean }>();
 
@@ -1133,6 +1184,21 @@ export function startGame(canvas: HTMLCanvasElement): void {
         p.group.rotation.y = p.facing;
         paint.show();
       } };
+      // today's surprise: a message in a bottle washed up on a beach
+      if (bottle && !bottle.opened && Math.hypot(p.pos.x - bottle.at.x, p.pos.z - bottle.at.z) < 1.4 && Math.abs(p.pos.y - bottle.at.y) < 1.2) {
+        const b = bottle;
+        return { kid: p, icon: "✉️", label: "Open the message in a bottle", gesture: "reach", at: b.at.clone(), go: () => {
+          b.open();
+          daily?.foundSurprise();
+          showDaily();
+          earn(15);
+          hud.setCoins(bank);
+          audio.sfx("chest");
+          particles.burst(b.at.x, b.at.y + 0.4, b.at.z, 0xfff1b0, 20, 2, 0.8, 4);
+          const n = BOTTLE_NOTES[daily?.plan.note ?? 0];
+          hud.showToast(`✉️ A note from a friend across the sea: "${n.note}" +15 coins "${n.verse}" (${n.ref})`);
+        } };
+      }
       // the butterfly meadow: catch them gently into the jar, one of each color, then let them go
       for (const bm of world.meadows) {
         if (Math.hypot(p.pos.x - bm.jar.x, p.pos.z - bm.jar.z) < 1.3 && bm.inJar.length >= 3) {
@@ -1153,8 +1219,20 @@ export function startGame(canvas: HTMLCanvasElement): void {
         const i = bm.catchable(p.pos.x, p.pos.y, p.pos.z);
         if (i < 0) continue;
         const kind = bm.kindOf(i);
+        if (kind === "gold") return { kid: p, icon: "✨", label: "Catch the golden butterfly gently", gesture: "reach", at: new THREE.Vector3(...(bm.where[i].at as [number, number, number])), go: () => {
+          bm.shoo(i);
+          daily?.foundSurprise();
+          showDaily();
+          earn(15);
+          hud.setCoins(bank);
+          audio.sfx("powerup");
+          const at = bm.where[i].at;
+          particles.burst(at[0], at[1] + 0.2, at[2], 0xffd93d, 26, 2.2, 0.9, 4);
+          hud.showToast("✨ The golden butterfly! It sparkles in your hands… then flutters off to visit another garden. +15 coins");
+        } };
         return { kid: p, icon: "🦋", label: `Catch the ${kind} butterfly gently`, gesture: "reach", at: new THREE.Vector3(...(bm.where[i].at as [number, number, number])), go: () => {
           if (!bm.catch(i)) { hud.showToast(`🦋 You have a ${kind} one already. Look for a different color!`); return; }
+          dailyNote({ e: "butterfly", kind });
           audio.sfx("pop");
           const left = 3 - bm.inJar.length;
           hud.showToast(left > 0 ? `🦋 Gently does it… a ${kind} butterfly in the jar! ${left} more color${left === 1 ? "" : "s"} to find.` : "🦋 Orange, blue and yellow! Now open the jar on the stump and let them go.");
@@ -1192,6 +1270,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
           audio.sfx("munch");
           if (g === "golden") {
             golden++;
+            dailyNote({ e: "golden" });
             if (golden >= 3 && !campDone) {
               campDone = true;
               earn(10);
@@ -1215,6 +1294,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         if (i < 0 || Math.abs(p.pos.y - rp.centre.y) > 1.2) continue;
         return { kid: p, icon: "🪨", label: "Peek under the rock", gesture: "reach", at: rp.peeks[i].clone(), go: () => {
           const what = rp.lift(i);
+          dailyNote({ e: "pool", find: what });
           audio.sfx(what === "crab" ? "click" : "splash");
           particles.burst(rp.peeks[i].x, rp.peeks[i].y + 0.2, rp.peeks[i].z, 0xdff6ff, 6, 1, 0.3, 4);
           const say = { crab: "🦀 A little crab! Snap, snap! He waves his claws at you.", starfish: "⭐ A starfish! It has five arms, and it can grow a new one.", snail: "🐌 A sea snail, with a swirly shell for a house." }[what];
@@ -1251,6 +1331,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
             p.group.rotation.y = p.facing;
             ls.pour();
             const name = lemonQueue!.serve();
+            dailyNote({ e: "lemonade" });
             audio.sfx("pop");
             particles.burst(ls.spout.x, ls.spout.y, ls.spout.z, 0xfff08a, 10, 1.2, 0.5, 4);
             if (lemonQueue!.served >= 3 && !lemonDone) {
@@ -2431,6 +2512,25 @@ export function startGame(canvas: HTMLCanvasElement): void {
       ];
       if (spots.length) fireflies = new Fireflies(scene, spots);
     }
+    // today's challenge and surprise, on Adventure Island
+    if (bottle) { bottle.open(); bottle = null; }
+    if (world.def.name === HUB) {
+      daily = new Daily();
+      if (!daily.surpriseFound) {
+        if (daily.plan.surprise === "golden-butterfly") world.meadows[0]?.addGolden();
+        else {
+          const spot = bottleSpot(BOTTLE_BEACHES[daily.plan.beach]);
+          if (spot) bottle = buildBottle(scene, spot.x, spot.y, spot.z, spot.turn);
+        }
+      }
+      if (daily.done < 3 && dailyToldAt !== daily.plan.day) {
+        dailyToldAt = daily.plan.day;
+        window.setTimeout(() => {
+          if (sm.state === "playing" && world.def.name === HUB) hud.showToast(`📅 Today's challenge: ${daily!.tasks.map((t) => `${t.icon} ${t.text}`).join(" · ")}. Tap 📅 to see it again!`);
+        }, onTouch() ? 9000 : 7000);
+      }
+    } else daily = null;
+    showDaily();
     Pet.keepOut = world.campfires.map((cf) => ({ x: cf.centre.x, z: cf.centre.z, r: 1.0 }));
     if (lemonQueue) { scene.remove(lemonQueue.group); lemonQueue = null; }
     if (world.def.lemonade && world.lemonadeStands[0]) {
@@ -3845,6 +3945,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (ft?.event === "picked") audio.sfx("woof");
       if (ft?.event === "brought") {
         fetches++;
+        dailyNote({ e: "fetch" });
         dog.cheer();
         audio.sfx("pet");
         const name = pet.active ? "your pet" : "Biscuit";
@@ -3896,6 +3997,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
           particles.burst(e.x, sea + 0.05, e.z, 0xe8f7ff, 12, 1.8, 0.6, 5);
           const n = sk.touches;
           skipBest = Math.max(skipBest, n);
+          dailyNote({ e: "skip", n });
           if (n >= 5 && !skipDone) {
             skipDone = true;
             earn(10);
@@ -3915,6 +4017,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       const evs = rp.update(dt, k.riding ? null : k.pos);
       crabToast -= dt;
       if (evs.includes("dash")) {
+        dailyNote({ e: "crab" });
         audio.sfx("click");
         if (crabToast <= 0) { crabToast = 20; hud.showToast("🦀 Scuttle, scuttle! Crabs run sideways, and dig into the sand to hide."); }
       }
@@ -3924,6 +4027,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     for (const pb of world.paperBoats) {
       const ev = pb.update(dt);
       if (ev === "arrived") {
+        dailyNote({ e: "boat" });
         audio.sfx("splash");
         particles.burst(pb.flag.x, pb.flag.y + 0.1, pb.flag.z, 0xe8f7ff, 8, 1, 0.4, 4);
         if (!boatDone) {
@@ -3937,6 +4041,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       } else if (ev === "sunk") hud.showToast("⛵ Glub… paper gets soggy! Fold another one.");
     }
     fireflies?.update(dt);
+    bottle?.update(dt);
     // the campfire flickers and crackles; a marshmallow toasts over it
     for (const cf of world.campfires) {
       const k = players[0];
@@ -3978,6 +4083,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (hopNext >= h.hops) {
         hopNext = 0;
         hopsDone++;
+        dailyNote({ e: "hopscotch" });
         h.sparkle();
         audio.sfx("win");
         cheerNear(h.centre, 12);
@@ -4508,6 +4614,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
           if (ballBack.has(i) || !gl.inGoal(b.pos)) return;
           ballBack.set(i, elapsed + 1.8);
           goalsScored++;
+          dailyNote({ e: "goal" });
           gl.bulge();
           audio.sfx("win");
           cheerNear(gl.mouth, 16);
@@ -5030,6 +5137,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         painting: { open: paint.open, first: paintedFirst },
         kennel: world.kennels.map((kn) => ({ basket: kn.basket.toArray(), door: kn.door.toArray(), stick: fetchStick.phase, lying: fetchStick.lyingAt?.toArray() ?? null, landing: fetchStick.landing.toArray(), biscuit: biscuit.group.position.toArray(), pet: pet.active ? pet.group.position.toArray() : null, fetches, done: fetchDone })),
         skipping: world.skippers.map((sk) => ({ pile: sk.pile.toArray(), dir: sk.dir, busy: sk.busy, touches: sk.touches, best: skipBest, throws: skipThrows, done: skipDone })),
+        daily: daily ? { day: daily.plan.day, tasks: daily.card(), surprise: daily.plan.surprise, found: daily.surpriseFound, complete: daily.complete, stars: daily.stars, bottle: bottle ? { at: bottle.at.toArray(), opened: bottle.opened } : null } : null,
         meadow: world.meadows.map((bm) => ({ centre: bm.centre.toArray(), jar: bm.jar.toArray(), inJar: [...bm.inJar], flies: bm.where, done: flutterDone })),
         boats: world.paperBoats.map((pb) => ({ table: pb.table.toArray(), flag: pb.flag.toArray(), afloat: pb.afloat, boat: pb.boat.toArray(), soggy: pb.soggy, done: boatDone })),
         fireflies: fireflies?.count ?? 0,

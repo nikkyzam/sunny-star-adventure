@@ -3,6 +3,44 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-15: daily surprises: a new challenge and a surprise every day, made up by the game itself (the user asked if the game can create fun things on the fly, then chose this)
+
+- **How it works:** every day the game mixes something new from the island's own activities, on this device.
+  - It is all made from the date: nothing is downloaded, nothing is sent anywhere, there's no AI or free text, and all the words are written ahead of time.
+  - The whole day keeps the same mix, so two children on two devices get the same one and can help each other. Tomorrow brings a new one.
+  - Progress is kept on this device for the day.
+- **Today's challenge:** three different things to do on Adventure Island, each with its own numbers. The pool:
+  - skip a stone 3–6 times in one throw
+  - eat 1–3 golden marshmallows
+  - catch an orange, blue or yellow butterfly
+  - find the crab, starfish or sea snail in the rock pool
+  - sail a paper boat to the flag
+  - pour lemonade for 1–3 friends
+  - play fetch 2–4 times
+  - hop all the way up the hopscotch
+  - make a crab scuttle sideways
+  - score 1–2 goals
+
+  The two rock-pool tasks never come on the same day.
+  - Each task done gives a cheer, green sparkles and +5 coins. The message waits a moment so the activity's own message can be read first.
+  - All three done gives +25 more coins, fireworks, a **Daily Star** and Psalm 118:24 ("This is the day which the LORD hath made"). Daily Stars add up over time on this device.
+- **The 📅 pill** in the top bar (next to the castle's) shows 0/3 to 3/3 and turns gold when done. Tapping it opens a card with the three tasks (ticked off, with counts like 1 / 2), today's surprise and the Daily Stars.
+  - A message about the day's challenge appears once a day, a few seconds after arriving on the island.
+- **Today's surprise:** one special thing each day.
+  - **A golden butterfly** visiting the butterfly meadow. It's shiny and a little bigger. Catch it gently and it sparkles in your hands, then flutters off to visit another garden: +15 coins.
+  - **A message in a bottle** washed up on one of five beaches. It's a green glass bottle with a cork and a rolled note, rocking in the wet sand at the water's edge.
+    - Open it for a kind note "from a friend across the sea" (six notes, written ahead of time, no names) with a KJV verse: +15 coins.
+    - The game finds the water's edge itself, so the bottle is always on dry sand right by the sea.
+- **Tests:** new `shots-daily`. It picks two set days with `?day=N` (a test-only switch), then:
+  - checks the pill and the card
+  - checks every beach has a bottle spot
+  - opens the bottle
+  - finishes a challenge (a crab, a boat, two golden marshmallows)
+  - checks it's kept on coming back the same day and is new the next day
+  - catches a golden butterfly on another day
+
+  The full suite is now 39 tests.
+
 ## 2026-12-14 (later): a butterfly meadow, paper boats on the duck pond, and fireflies at dusk (the user chose "More fun things")
 
 - **A butterfly meadow** on the open grass west of the maze, running up the foot of Lookout Hill. Seventy wildflowers in six colors, each on its own patch of ground so none sink into the slope.

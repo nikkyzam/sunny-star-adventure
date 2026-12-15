@@ -716,3 +716,47 @@ export class Toaster {
     return null;
   }
 }
+
+/* ---------------------------------------------------------------- a message in a bottle */
+
+export interface Bottle {
+  at: THREE.Vector3;
+  readonly opened: boolean;
+  open(): void;
+  update(dt: number): void;
+}
+
+/** A green glass bottle with a cork and a rolled-up note inside, washed up at the water's edge. */
+export function buildBottle(scene: THREE.Object3D, x: number, y: number, z: number, turn: number): Bottle {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  g.rotation.y = turn;
+  scene.add(g);
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x5fa86a, roughness: 0.08, transmission: 0.6, thickness: 0.05, transparent: true, opacity: 0.7, metalness: 0.1 });
+  const tilt = new THREE.Group();
+  tilt.rotation.z = Math.PI / 2 - 0.12;
+  tilt.position.y = 0.07;
+  g.add(tilt);
+  const pts = [[0, -0.14], [0.065, -0.14], [0.07, -0.12], [0.07, 0.04], [0.05, 0.08], [0.024, 0.1], [0.022, 0.17], [0.026, 0.18], [0, 0.18]].map(([r, h]) => new THREE.Vector2(r, h));
+  put(tilt, new THREE.LatheGeometry(pts, 18), glass, 0, 0, 0);
+  put(tilt, new THREE.CylinderGeometry(0.02, 0.018, 0.04, 10), std(0xb48a5a, 0.9), 0, 0.19, 0, false);
+  const note = put(tilt, new THREE.CylinderGeometry(0.03, 0.03, 0.13, 12), std(0xf3e6c2, 0.9), 0, -0.04, 0, false);
+  put(tilt, new THREE.TorusGeometry(0.031, 0.004, 4, 12), std(0xd2443a, 0.6), 0, -0.04, 0, false).rotation.x = Math.PI / 2;
+  void note;
+  // a little wet patch of sand round it
+  const wet = put(g, new THREE.CircleGeometry(0.35, 18), new THREE.MeshStandardMaterial({ color: 0x8a7350, roughness: 0.4, transparent: true, opacity: 0.45, depthWrite: false }), 0, 0.015, 0, false);
+  wet.rotation.x = -Math.PI / 2;
+  let opened = false, t = Math.random() * 5;
+  return {
+    at: new THREE.Vector3(x, y, z),
+    get opened() { return opened; },
+    open() { opened = true; g.visible = false; },
+    update(dt: number) {
+      if (opened) return;
+      t += dt;
+      // rolled a little by the lapping water
+      tilt.rotation.x = Math.sin(t * 1.4) * 0.12;
+      tilt.position.y = 0.07 + Math.max(0, Math.sin(t * 1.4)) * 0.01;
+    },
+  };
+}

@@ -718,3 +718,15 @@ body.touch.playing .stick-base { display: flex; }
   .paint-sizes { grid-template-columns: repeat(4, 48px); order: 3; }
   .paint-canvas { width: 86vw; height: 86vw; }
 }
+
+/* today's challenge (src/game/surprises.ts): a pill in the top bar and a card */
+.hud-pill.daily { color: #c0461b; cursor: pointer; pointer-events: auto; font-family: inherit; }
+.hud-pill.daily.all { background: linear-gradient(180deg, #fff7d1, #ffe58a); }
+.daily-list { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; gap: 8px; text-align: left; }
+.daily-list li { display: flex; align-items: center; gap: 10px; background: #fff; border: 3px dashed #f0c9a8; border-radius: 16px; padding: 8px 12px; font-weight: 800; color: #6b4a2b; font-size: 17px; }
+.daily-list li .big { font-size: 28px; }
+.daily-list li .count { margin-left: auto; color: #b27a00; white-space: nowrap; }
+.daily-list li.done { border: 3px solid #7ccf6a; background: #f0ffe9; color: #2f6b22; }
+.daily-surprise { margin: 4px 0 6px; font-weight: 800; color: #6c3fc4; }
+.daily-stars { margin: 0; color: #b27a00; font-weight: 700; }
+.sticker-grid > .daily-list, .sticker-grid > .daily-surprise, .sticker-grid > .daily-stars { grid-column: 1 / -1; }

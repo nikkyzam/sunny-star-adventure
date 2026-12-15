@@ -47,11 +47,12 @@ function sign(g: THREE.Object3D, x: number, z: number, turn: number, top: string
 
 /* ---------------------------------------------------------------- butterflies */
 
-export type Wing = "orange" | "blue" | "yellow";
+export type Wing = "orange" | "blue" | "yellow" | "gold";
 const WINGS: Record<Wing, { base: string; edge: string; spot: string }> = {
   orange: { base: "#f08a1c", edge: "#1a1410", spot: "#fff6e0" },  // like a monarch: black veins and edge, white dots
   blue: { base: "#3d8fe8", edge: "#14243f", spot: "#bfe3ff" },
   yellow: { base: "#ffd84a", edge: "#3a2a10", spot: "#fff8c8" },
+  gold: { base: "#ffc21a", edge: "#9a6400", spot: "#fffbe0" },  // the rare golden one (a daily surprise)
 };
 const wingTex = new Map<Wing, THREE.CanvasTexture>();
 
@@ -101,7 +102,8 @@ class Butterfly {
   speed = 0.9 + Math.random() * 0.3;
   constructor(readonly kind: Wing) {
     const tex = wingTexture(kind);
-    const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.7 });
+    const gold = kind === "gold";
+    const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: gold ? 0.25 : 0.7, metalness: gold ? 0.6 : 0, emissive: gold ? 0x6a4a00 : 0x000000 });
     const geo = new THREE.PlaneGeometry(0.12, 0.12);
     geo.translate(0.06, 0, 0);
     geo.rotateX(-Math.PI / 2);
@@ -137,6 +139,10 @@ export interface ButterflyMeadow {
   /** A resting butterfly in reach of (x, y, z), or -1. */
   catchable(x: number, y: number, z: number): number;
   kindOf(i: number): Wing;
+  /** Today's golden butterfly comes to visit. */
+  addGolden(): void;
+  /** Let butterfly i flutter off up into the air (the golden one, after a kid catches it). */
+  shoo(i: number): void;
   /** Catch butterfly i gently into the jar: false if that color's already in it (it flutters off). */
   catch(i: number): boolean;
   /** Open the jar: they all fly out and up, then back to the flowers. */
@@ -248,6 +254,17 @@ export function buildButterflyMeadow(w: CastleWorld, x: number, z: number, y: nu
       return best;
     },
     kindOf(i: number) { return flies[i].kind; },
+    addGolden() {
+      if (flies.some((b) => b.kind === "gold")) return;
+      const b = new Butterfly("gold");
+      b.group.scale.setScalar(1.25);
+      b.group.position.copy(pick());
+      b.state = "rest";
+      b.rest = 5;
+      w.group.add(b.group);
+      flies.push(b);
+    },
+    shoo(i: number) { flies[i].state = "free"; flies[i].rest = 3; },
     catch(i: number) {
       const b = flies[i];
       if (inJar.includes(b.kind)) { b.state = "fly"; b.to.copy(pick()); return false; }
@@ -278,7 +295,7 @@ export function buildButterflyMeadow(w: CastleWorld, x: number, z: number, y: nu
           b.wings(dt);
           continue;
         }
-        b.group.scale.setScalar(1);
+        b.group.scale.setScalar(b.kind === "gold" ? 1.25 : 1);
         if (b.state === "free") {
           // up and away, spiralling, then off to the flowers again
           b.rest -= dt;
