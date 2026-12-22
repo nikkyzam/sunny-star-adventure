@@ -440,6 +440,9 @@ export class Hud {
     this.castlePill.textContent = `🏰 ${list.filter((x) => x.got).length}/${list.length}`;
   }
 
+  /** A message is up on screen right now. */
+  get toastShowing(): boolean { return this.toast.classList.contains("show"); }
+
   /** Today's challenge in the top bar (null hides it). */
   setDaily(d: { list: { icon: string; text: string; need: number; have: number }[]; surprise: string; stars: number } | null): void {
     this.daily = d;

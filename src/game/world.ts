@@ -42,6 +42,8 @@ import { buildEasel, buildOrchard, type Easel, type Orchard } from "./artfun";
 import { buildGoal, buildSkittles, type Goal, type Skittles } from "./sportsfun";
 import { buildHopscotch, buildKennel, type Hopscotch, type Kennel } from "./petfun";
 import { buildLemonadeStand, buildStoneSkipping, type LemonadeStand, type StoneSkipping } from "./beachfun";
+import { buildPotteryHut, type PotteryHut } from "./pottery";
+import { buildApiary, type Apiary } from "./bees";
 import { buildButterflyMeadow, buildPaperBoats, type ButterflyMeadow, type PaperBoats } from "./meadowfun";
 import { buildCampfire, buildRockPool, type Campfire, type RockPool } from "./shorefun";
 import { buildCarousel, buildSnowCorner, type Carousel, type SnowCorner } from "./fairfun";
@@ -256,6 +258,10 @@ export interface LevelDef {
   butterflies?: [number, number];
   /** Paper boats to sail on the duck pond. */
   paperBoats?: boolean;
+  /** A potter's hut (x, z). */
+  pottery?: [number, number];
+  /** Beehives and a honey stand (x, z; the bees visit the butterfly meadow's flowers). */
+  apiary?: [number, number];
   /** An art corner: x, z of its easel (the canvas faces +z). */
   easel?: [number, number];
   /** An apple orchard: the trees' x, z and the cart's. */
@@ -1084,6 +1090,9 @@ const ADVENTURE_ISLAND: LevelDef = {
   // a butterfly meadow on the open grass west of the maze, and paper boats on the duck pond
   butterflies: [-15, -22],
   paperBoats: true,
+  // a potter's hut east of the playground, and beehives by the butterfly meadow
+  pottery: [19, -2.5],
+  apiary: [-9.5, -25.5],
   // an apple orchard in Pine Island's north meadow
   // (clear of the old well, which the Pebble quest cranks, and of the Christmas snow)
   orchard: { trees: [[-68.8, -70.2], [-66.5, -74.5], [-62, -72.5]], cart: [-64, -77] },
@@ -2368,6 +2377,9 @@ export class World {
   /** Butterfly meadows and paper boats (meadowfun.ts). */
   meadows: ButterflyMeadow[] = [];
   paperBoats: PaperBoats[] = [];
+  /** Potter's huts and beehives (pottery.ts, bees.ts). */
+  potteries: PotteryHut[] = [];
+  apiaries: Apiary[] = [];
   /** Easels and orchards (artfun.ts). */
   easels: Easel[] = [];
   orchards: Orchard[] = [];
@@ -2911,6 +2923,8 @@ export class World {
     this.campfires = [];
     this.meadows = [];
     this.paperBoats = [];
+    this.potteries = [];
+    this.apiaries = [];
     this.skittleAlleys = [];
     this.easels = [];
     this.orchards = [];
@@ -3411,6 +3425,8 @@ export class World {
       if (def.maze) this.mazes.push(buildHedgeMaze(cw, def.maze[0], def.maze[1], gy(def.maze[0], def.maze[1])));
       if (def.duckPond) this.ponds.push(buildDuckPond(cw, def.duckPond[0], def.duckPond[1], gy(def.duckPond[0], def.duckPond[1])));
       if (def.butterflies) this.meadows.push(buildButterflyMeadow(cw, def.butterflies[0], def.butterflies[1], gy(def.butterflies[0], def.butterflies[1]), gy));
+      if (def.pottery) this.potteries.push(buildPotteryHut(cw, def.pottery[0], def.pottery[1], Math.max(...[[-1.9, -1.6], [1.9, -1.6], [-1.9, 1.6], [1.9, 1.6], [0, 0]].map(([dx, dz]) => gy(def.pottery![0] + dx, def.pottery![1] + dz)))));
+      if (def.apiary) this.apiaries.push(buildApiary(cw, def.apiary[0], def.apiary[1], gy(def.apiary[0], def.apiary[1]), this.meadows[0]?.flowers ?? []));
       if (def.paperBoats && this.ponds[0]) { const pd = this.ponds[0]; this.paperBoats.push(buildPaperBoats(cw, pd.centre.x, pd.centre.z, pd.centre.y + 0.1, pd.r, gy(pd.centre.x + pd.r + 1, pd.centre.z))); }
       if (def.splashPad) this.splashPads.push(buildSplashPad(cw, def.splashPad[0], def.splashPad[1], gy(def.splashPad[0], def.splashPad[1])));
     }
@@ -3430,6 +3446,8 @@ export class World {
         ...this.skippers.map((sk) => [sk.pile.x, sk.pile.z, 1.6] as [number, number, number]),
         ...this.rockPools.map((rp) => [rp.centre.x, rp.centre.z, rp.r + 3] as [number, number, number]),
         ...this.meadows.map((m) => [m.centre.x - 0.4, m.centre.z, 4.6] as [number, number, number]),
+        ...this.potteries.map((h) => [h.centre.x, h.centre.z, 3.2] as [number, number, number]),
+        ...this.apiaries.map((a) => [a.hive.x + 0.3, a.hive.z + 0.6, 2.4] as [number, number, number]),
         ...this.paperBoats.map((b) => [b.table.x, b.table.z, 1.2] as [number, number, number]),
         ...this.campfires.map((cf) => [cf.centre.x, cf.centre.z, 3.2] as [number, number, number]),
         ...this.lemonadeStands.map((ls) => [(ls.seller.x + ls.front.x) / 2, (ls.seller.z + ls.front.z) / 2, 2.4] as [number, number, number]),
@@ -3449,6 +3467,8 @@ export class World {
         ...this.kennels.map((k) => [k.centre.x - 0.2, k.centre.z + 0.4, 2.4] as [number, number, number]),
         ...this.rockPools.map((rp) => [rp.centre.x, rp.centre.z, rp.r + 3.5] as [number, number, number]),
         ...this.meadows.map((m) => [m.centre.x - 0.4, m.centre.z, 5.5] as [number, number, number]),
+        ...this.potteries.map((h) => [h.centre.x, h.centre.z, 4] as [number, number, number]),
+        ...this.apiaries.map((a) => [a.hive.x + 0.3, a.hive.z + 0.6, 3] as [number, number, number]),
         ...this.paperBoats.map((b) => [b.table.x, b.table.z, 1.6] as [number, number, number]),
         ...this.campfires.map((cf) => [cf.centre.x, cf.centre.z, 4] as [number, number, number]),
         ...this.hopscotches.flatMap((h) => [-3, -1, 1, 3].map((dz) => [h.centre.x, h.centre.z + dz, 2.2] as [number, number, number])),

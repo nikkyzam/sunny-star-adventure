@@ -139,6 +139,8 @@ export interface ButterflyMeadow {
   /** A resting butterfly in reach of (x, y, z), or -1. */
   catchable(x: number, y: number, z: number): number;
   kindOf(i: number): Wing;
+  /** Where the flowers' heads are (bees visit them too). */
+  readonly flowers: THREE.Vector3[];
   /** Today's golden butterfly comes to visit. */
   addGolden(): void;
   /** Let butterfly i flutter off up into the air (the golden one, after a kid catches it). */
@@ -243,6 +245,7 @@ export function buildButterflyMeadow(w: CastleWorld, x: number, z: number, y: nu
     centre: new THREE.Vector3(x, y, z),
     jar,
     get inJar() { return inJar; },
+    flowers,
     get where() { return flies.map((b) => ({ kind: b.kind, state: b.state, at: b.group.position.toArray() })); },
     catchable(px: number, py: number, pz: number) {
       let best = -1, bd = 1.5;

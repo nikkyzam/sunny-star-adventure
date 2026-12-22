@@ -26,7 +26,9 @@ export type DailyEvent =
   | { e: "fetch" }
   | { e: "hopscotch" }
   | { e: "crab" }
-  | { e: "goal" };
+  | { e: "goal" }
+  | { e: "pot" }
+  | { e: "honey" };
 
 export interface DailyTask {
   icon: string;
@@ -52,6 +54,8 @@ const MAKERS: { id: string; make: Maker }[] = [
   { id: "fetch", make: (r) => { const n = pickOf(r, [2, 3, 4]); return { icon: "🐶", text: `Play fetch ${n} times`, need: n, counts: (ev) => ev.e === "fetch" }; } },
   { id: "hopscotch", make: () => ({ icon: "🔢", text: "Hop all the way up the hopscotch", need: 1, counts: (ev) => ev.e === "hopscotch" }) },
   { id: "crab", make: () => ({ icon: "🦀", text: "Make a crab scuttle sideways", need: 1, counts: (ev) => ev.e === "crab" }) },
+  { id: "pot", make: () => ({ icon: "🏺", text: "Make a pot on the potter's wheel", need: 1, counts: (ev) => ev.e === "pot" }) },
+  { id: "honey", make: () => ({ icon: "🍯", text: "Collect a jar of honey from the beehive", need: 1, counts: (ev) => ev.e === "honey" }) },
   { id: "goal", make: (r) => { const n = pickOf(r, [1, 2]); return { icon: "⚽", text: n === 1 ? "Score a goal" : `Score ${n} goals`, need: n, counts: (ev) => ev.e === "goal" }; } },
 ];
 
@@ -100,7 +104,9 @@ export function planFor(day: number): DailyPlan {
     if (m.id === "crab" || m.id === "pool") for (let k = pool.length - 1; k >= 0; k--) if (pool[k].id === "crab" || pool[k].id === "pool") pool.splice(k, 1);
     tasks.push({ ...m.make(r), have: 0 });
   }
-  const surprise: SurpriseKind = r() < 0.5 ? "golden-butterfly" : "bottle";
+  // the surprises take turns, so it's never the same one two days running
+  r();
+  const surprise: SurpriseKind = day % 2 === 0 ? "bottle" : "golden-butterfly";
   return { day, tasks, surprise, beach: Math.floor(r() * BOTTLE_BEACHES.length), note: Math.floor(r() * BOTTLE_NOTES.length) };
 }
 

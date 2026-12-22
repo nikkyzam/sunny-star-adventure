@@ -3,6 +3,37 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-22: a potter's hut and beehives with honey (the user chose "More fun things")
+
+- **A potter's hut**, on the open grass east of the playground. It is open-sided, with a terracotta tile roof on wooden posts and a wooden floor. Inside: a potter's wheel with a splash tray and stool, a water bucket and sponge, a bag of clay, a brick kiln with a chimney, and a shelf of pots.
+  - At the wheel, a kid makes a real pot step by step, and the clay changes shape smoothly between steps on a spinning wheel, with throwing rings round it:
+    1. Put a wobbly lump of wet clay on the wheel; centring it stops the wobble.
+    2. Open the middle.
+    3. Pull up the walls, then pull them up higher.
+    4. Shape it.
+    5. Glaze it, and it turns shiny.
+    6. Fire it in the kiln: the door glows orange and smoke rises from the chimney.
+  - The pot comes out and goes on the shelf for everyone to see.
+  - Each pot is a different shape (a bowl, a vase, then a mug with a handle) and a different glaze color.
+  - The first pot gives +10 coins and Jeremiah 18:6 ("As the clay is in the potter's hand, so are ye in mine hand").
+- **Beehives**, on the grass east of the butterfly meadow: two white wooden hives on stands, a smoker, and a honey stand with a sign.
+  - **Bees** fly out to the meadow's flowers in a bumbly, wiggly way, hover at each flower a moment, and fly home. They softly hum when a kid is near. Nothing ever stings.
+  - **Being a beekeeper:**
+    1. Puff the smoker: smoke drifts to the hive and the bees go calm and slow, with fewer flying.
+    2. Lift out a honey frame: the lid tips off and a frame of honeycomb (golden cells, some capped with wax, a drip of honey) rises up.
+    3. Pour the honey into a jar: the frame goes back, and a jar on the stand fills with golden honey and gets a lid with a red-checked cloth.
+  - The first jar gives +10 coins and Psalm 119:103 ("sweeter than honey to my mouth").
+- **Daily challenge:** two new things it can ask for: "Make a pot on the potter's wheel" and "Collect a jar of honey from the beehive".
+- **Daily surprise:** now takes turns (a bottle one day, the golden butterfly the next). By chance it could have been the same one up to seven days running.
+- **Fixed: the challenge message no longer covers other messages.** "Today's challenge…" popped up a few seconds after arriving, and could cover a message a kid was reading (the daily test caught it covering the bottle's note). It now waits for a quiet moment.
+- **Tests:** new `shots-craft`:
+  - two pots all the way through, each a different shape and color
+  - bees out at the flowers
+  - smoke, frame, a jar of honey
+
+  `shots-daily` now uses days picked from the new mix. The full suite is now 40 tests.
+- **Noticed, not fixed yet:** from behind and very close, a little skin can show between a kid's top and trousers, at the back of the waist.
+
 ## 2026-12-15: daily surprises: a new challenge and a surprise every day, made up by the game itself (the user asked if the game can create fun things on the fly, then chose this)
 
 - **How it works:** every day the game mixes something new from the island's own activities, on this device.

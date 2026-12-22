@@ -567,6 +567,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   let poolDone = false, golden = 0, campDone = false, crabToast = 0;
   const toaster = new Toaster(scene);
   /** Butterflies let go together, paper boats sailed to the flag, and fireflies on golden evenings. */
+  let potDone = false, honeyDone = false;
   let flutterDone = false, boatDone = false, fireflies: Fireflies | null = null;
   /** Today's challenge and surprise (Adventure Island only), and the bottle if one's washed up. */
   let daily: Daily | null = null, bottle: Bottle | null = null, dailyToldAt = -1;
@@ -683,6 +684,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     toaster.stop();
     flutterDone = false;
     boatDone = false;
+    potDone = false;
+    honeyDone = false;
     hopNext = 0;
     hopAway = 0;
     hopDone = false;
@@ -1184,6 +1187,41 @@ export function startGame(canvas: HTMLCanvasElement): void {
         p.group.rotation.y = p.facing;
         paint.show();
       } };
+      // the potter's wheel: make a pot step by step, glaze it, fire it
+      for (const ph of world.potteries) {
+        if (ph.busy || Math.hypot(p.pos.x - ph.seat.x, p.pos.z - ph.seat.z) > 1.0 || Math.abs(p.pos.y - ph.seat.y) > 1) continue;
+        return { kid: p, icon: "🏺", label: ph.label!, gesture: "reach", at: ph.wheel.clone(), go: () => {
+          p.facing = Math.atan2(ph.wheel.x - p.pos.x, ph.wheel.z - p.pos.z);
+          p.group.rotation.y = p.facing;
+          const s = ph.step();
+          audio.sfx(s === "fire" ? "crackle" : s === "glaze" ? "splash" : "dig");
+          if (s !== "fire" && s !== "glaze") particles.burst(ph.wheel.x, ph.wheel.y + 0.1, ph.wheel.z, 0x9c6b4a, 6, 1, 0.3, 4);
+          hud.showToast({
+            centre: "🏺 Wet hands, press down… the wobbly lump of clay goes smooth and round. It's centred!",
+            open: "🏺 Thumbs in the middle… now there's a hole!",
+            pull: "🏺 Squeeze and lift… the walls grow up!",
+            pull2: "🏺 Higher and thinner… gently!",
+            shape: `🏺 Shape it with your fingers… a ${ph.shape}!`,
+            glaze: `🎨 Dip it in ${ph.glaze} glaze. It'll be shiny!`,
+            fire: "🔥 Into the hot kiln it goes…",
+          }[s ?? "fire"]);
+        } };
+      }
+      // the beehive: puff the smoker, lift out a honey frame, pour the honey into a jar
+      for (const ap of world.apiaries) {
+        if (Math.hypot(p.pos.x - ap.hive.x, p.pos.z - ap.hive.z) > 1.5) continue;
+        return { kid: p, icon: ap.next === "smoke" ? "💨" : "🍯", label: ap.label, gesture: "reach", at: ap.hive.clone(), go: () => {
+          p.facing = Math.atan2(ap.hive.x - p.pos.x, ap.hive.z - p.pos.z);
+          p.group.rotation.y = p.facing;
+          const s = ap.step();
+          audio.sfx(s === "smoke" ? "burner" : s === "frame" ? "buzz" : "pop");
+          hud.showToast({
+            smoke: "💨 Puff, puff… the smoke makes the bees calm and sleepy. Bees are gentle when they're calm.",
+            frame: "🐝 Lift the lid… out comes a frame of honeycomb, dripping with golden honey!",
+            pour: "🍯 Pour, pour… sticky and sweet!",
+          }[s]);
+        } };
+      }
       // today's surprise: a message in a bottle washed up on a beach
       if (bottle && !bottle.opened && Math.hypot(p.pos.x - bottle.at.x, p.pos.z - bottle.at.z) < 1.4 && Math.abs(p.pos.y - bottle.at.y) < 1.2) {
         const b = bottle;
@@ -2525,9 +2563,13 @@ export function startGame(canvas: HTMLCanvasElement): void {
       }
       if (daily.done < 3 && dailyToldAt !== daily.plan.day) {
         dailyToldAt = daily.plan.day;
-        window.setTimeout(() => {
-          if (sm.state === "playing" && world.def.name === HUB) hud.showToast(`📅 Today's challenge: ${daily!.tasks.map((t) => `${t.icon} ${t.text}`).join(" · ")}. Tap 📅 to see it again!`);
-        }, onTouch() ? 9000 : 7000);
+        // (it waits for a quiet moment, so it never covers a message a kid is reading)
+        const tell = (tries: number) => window.setTimeout(() => {
+          if (sm.state !== "playing" || world.def.name !== HUB || !daily) return;
+          if (hud.toastShowing && tries > 0) { tell(tries - 1); return; }
+          if (!hud.toastShowing) hud.showToast(`📅 Today's challenge: ${daily.tasks.map((t) => `${t.icon} ${t.text}`).join(" · ")}. Tap 📅 to see it again!`);
+        }, tries === 6 ? (onTouch() ? 9000 : 7000) : 2500);
+        tell(6);
       }
     } else daily = null;
     showDaily();
@@ -4041,6 +4083,37 @@ export function startGame(canvas: HTMLCanvasElement): void {
       } else if (ev === "sunk") hud.showToast("⛵ Glub… paper gets soggy! Fold another one.");
     }
     fireflies?.update(dt);
+    for (const ph of world.potteries) {
+      if (ph.update(dt) !== "fired") continue;
+      audio.sfx("chest");
+      particles.burst(ph.wheel.x, ph.wheel.y + 0.5, ph.wheel.z, 0xffd93d, 18, 2, 0.8, 4);
+      dailyNote({ e: "pot" });
+      const last = ph.made[ph.made.length - 1];
+      if (!potDone) {
+        potDone = true;
+        earn(10);
+        hud.setCoins(bank);
+        audio.sfx("win");
+        cheerNear(ph.centre, 12);
+        hud.showToast(`🏺 Out of the kiln: your ${last.glaze} ${last.shape}, on the shelf for everyone to see! +10 coins "As the clay is in the potter's hand, so are ye in mine hand." (Jeremiah 18:6)`);
+      } else hud.showToast(`🏺 Out of the kiln: your ${last.glaze} ${last.shape}! It's on the shelf.`);
+    }
+    for (const ap of world.apiaries) {
+      const dk = Math.hypot(players[0].pos.x - ap.hive.x, players[0].pos.z - ap.hive.z);
+      if (dk > 40) continue;
+      const r = ap.update(dt);
+      if (r.buzz && dk < 7) audio.sfx("buzz");
+      if (!r.filled) continue;
+      dailyNote({ e: "honey" });
+      if (!honeyDone) {
+        honeyDone = true;
+        earn(10);
+        hud.setCoins(bank);
+        audio.sfx("win");
+        cheerNear(ap.hive, 12);
+        hud.showToast(`🍯 A jar of golden honey, with a checked cloth on the lid! +10 coins "How sweet are thy words unto my taste! yea, sweeter than honey to my mouth!" (Psalm 119:103)`);
+      } else hud.showToast(`🍯 Another jar of honey! (${ap.jars} jars)`);
+    }
     bottle?.update(dt);
     // the campfire flickers and crackles; a marshmallow toasts over it
     for (const cf of world.campfires) {
@@ -5138,6 +5211,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
         kennel: world.kennels.map((kn) => ({ basket: kn.basket.toArray(), door: kn.door.toArray(), stick: fetchStick.phase, lying: fetchStick.lyingAt?.toArray() ?? null, landing: fetchStick.landing.toArray(), biscuit: biscuit.group.position.toArray(), pet: pet.active ? pet.group.position.toArray() : null, fetches, done: fetchDone })),
         skipping: world.skippers.map((sk) => ({ pile: sk.pile.toArray(), dir: sk.dir, busy: sk.busy, touches: sk.touches, best: skipBest, throws: skipThrows, done: skipDone })),
         daily: daily ? { day: daily.plan.day, tasks: daily.card(), surprise: daily.plan.surprise, found: daily.surpriseFound, complete: daily.complete, stars: daily.stars, bottle: bottle ? { at: bottle.at.toArray(), opened: bottle.opened } : null } : null,
+        pottery: world.potteries.map((ph) => ({ seat: ph.seat.toArray(), wheel: ph.wheel.toArray(), next: ph.next, busy: ph.busy, made: ph.made, done: potDone })),
+        apiary: world.apiaries.map((ap) => ({ hive: ap.hive.toArray(), stand: ap.stand.toArray(), next: ap.next, calm: ap.calm, jars: ap.jars, bees: ap.bees, done: honeyDone })),
         meadow: world.meadows.map((bm) => ({ centre: bm.centre.toArray(), jar: bm.jar.toArray(), inJar: [...bm.inJar], flies: bm.where, done: flutterDone })),
         boats: world.paperBoats.map((pb) => ({ table: pb.table.toArray(), flag: pb.flag.toArray(), afloat: pb.afloat, boat: pb.boat.toArray(), soggy: pb.soggy, done: boatDone })),
         fireflies: fireflies?.count ?? 0,
