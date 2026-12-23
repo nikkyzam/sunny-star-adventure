@@ -3,6 +3,19 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-23: sell-ready polish, round 2 (the user chose "Sell-ready polish" again)
+
+- **Friends online now see what each other is doing.** Before, only position, stickers and stars travelled between players. A friend sitting on a throne, swing or carousel, or riding a horse, looked to everyone else like they were sitting in a **car**: the "riding" flag meant "in a car" to the other player, and every mount sets it. Fixed, and more:
+  - Each player now also sends a number for what they're sitting on or riding (horse, donkey, alpaca, dragon, balloon, throne, slide, swing, roundabout, seesaw, zip line, fire pole, carousel, Ferris wheel) and whether they're seated. It's an index into a fixed list, never text, the same rule as names and stickers.
+  - The other player sees their friend sitting (or in the riding pose) with that icon on their name tag, e.g. "👑 Bouncy Panda", instead of floating in a car.
+  - The horse, swing or throne itself still lives in each player's own game. Copying every animal and ride over the network would be a much bigger job for little gain.
+  - **Cheers:** when a player earns 10 or more coins at once (that's how every finished activity pays: the eggs, a pot, honey, Poppy, a fish...), friends on the same level see them do a 🎉 "Yay!" with a little dance and sparkles, and hear a chime if nearby. It's limited to one cheer every 4 seconds.
+- **Joining a room waits longer: 30 seconds instead of 12.** While testing, the free public matchmaking server took about 15 seconds just to answer, so joining would have failed with "Couldn't find that room" even with the right code. This is one more reason to run your own server (`VITE_PEER_HOST`, see MONETIZATION.md) before selling.
+- **Sound stops when the game is out of sight** (another tab, the home screen, a locked iPad) and carries on when the player comes back. Before, the title music kept playing in a hidden tab. Game portals require this. iPads that leave sound "interrupted" after a call also get it back on the next tap.
+- **Shirt hem tidied.** The shirt's overlap over the waistband used to hang a tongue of fabric down the middle of the back, with a hole showing the trousers. Its edge now sits higher (spine weight 0.08 instead of 0.03). Lower brings the tongue back, and much higher (0.1, 0.15) shows skin at the sides. Two tiny slits remain at the back hem; they read as seams.
+- **First load checked:** about 11.5 MB before the title screen (the game code is 1.75 MB, about 0.54 MB compressed, plus the scenery, animations and kids' models), and playable in about 5 seconds here. That's acceptable for the game portals, so I didn't take the risk of re-compressing the models. Also removed a leftover old copy of the game code from the published folder. Nothing used it, but it was still being published.
+- **Tests:** new `playtest-online-fun` (two players in a room on the castle island: the throne shows 👑 and sitting with no car, standing up clears it, a horse ride shows 🐴 with no car, a cheer arrives, no errors). `shots-polish` also checks that sound stops while hidden. Both online tests now wait up to 45 seconds to make a room, and `playtest-online` can test any build (`DIST=`). Its shared-star step now hops onto a star, because rooms start on the big island and no longer have stars straight ahead. The full suite is now 44 tests. The two online ones need the internet and say SKIPPED if the matchmaking server can't be reached.
+
 ## 2026-12-23: sell-ready polish, round 1 (the user chose "Sell-ready polish")
 
 This round shipped together with the farmyard: the farmyard's test run was still going when the user picked this, so both went out in one update.

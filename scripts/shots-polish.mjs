@@ -3,7 +3,8 @@
  *  - the game can be installed (manifest + icons) and keeps an offline copy: opened again with no
  *    internet, it still starts and plays,
  *  - the graphics button (Auto → Best → Simple) changes the drawing and is remembered,
- *  - the kids have child proportions with their feet on the ground, and no skin shows at the waist.
+ *  - the kids have child proportions with their feet on the ground, and no skin shows at the waist,
+ *  - sound stops while the game is hidden (another tab, the home screen) and comes back after.
  * Pictures: 99-polish-*.png. DIST=dist-x to test another build.
  */
 import { chromium } from "playwright";
@@ -105,6 +106,21 @@ try {
   for (let i = 0; i < 16; i++) { await page.waitForTimeout(80); d = await page.evaluate(() => window.__gameDebug()); low = Math.min(low, d.feet[0], d.feet[1]); }
   await page.keyboard.up("KeyA");
   check(low > 0.03 && low < 0.11, "walking, each step comes down on the ground", `lowest foot ${low}`);
+
+  // ---- sound goes quiet while the game is out of sight
+  const hide = (h) => page.evaluate((hh) => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => hh });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (hh ? "hidden" : "visible") });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, h);
+  const soundOn = (await page.evaluate(() => window.__gameDebug().soundOff)) === false;
+  await hide(true);
+  await page.waitForTimeout(300);
+  const offHidden = await page.evaluate(() => window.__gameDebug().soundOff);
+  await hide(false);
+  await page.waitForTimeout(300);
+  const backOn = (await page.evaluate(() => window.__gameDebug().soundOff)) === false;
+  check(soundOn && offHidden && backOn, "sound stops while the game is hidden and comes back after", `${soundOn} ${offHidden} ${backOn}`);
 
   // ---- graphics setting
   await page.keyboard.press("Escape");

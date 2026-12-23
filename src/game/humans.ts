@@ -432,8 +432,10 @@ function drape(pos: Float32Array, tris: number[], normals: Float32Array): Float3
 /** A copy of the body's triangles in `regions`, pushed out along the surface by `inflate`. */
 function shell(bk: BodyKit, src: THREE.BufferGeometry, regions: number[], inflate: number, overlap = false): THREE.BufferGeometry {
   const want = new Set(regions);
-  // a top that overlaps also takes the hips' vertices the spine moves a little (the waistband)
-  const ok = (v: number) => want.has(bk.regions[v]) || (overlap && bk.regions[v] === R_PELVIS && bk.spineW[v] >= 0.03);
+  // a top that overlaps also takes the hips' vertices the spine moves a little (the waistband).
+  // (0.08: any lower and a tongue of shirt hangs down the middle of the back; much higher and skin
+  // shows at the sides)
+  const ok = (v: number) => want.has(bk.regions[v]) || (overlap && bk.regions[v] === R_PELVIS && bk.spineW[v] >= 0.08);
   const pos = src.getAttribute("position");
   const out = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {

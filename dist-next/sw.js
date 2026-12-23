@@ -1,6 +1,6 @@
 // Shine Like Stars offline helper (made at build time by vite.config.ts)
-const CACHE = "sls-d9394cd3ef";
-const CORE = ["./","index.html","manifest.webmanifest","icons/icon.svg","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png","assets/index-BcoPRKMa.css","assets/index-C7dalf8P.js"];
+const CACHE = "sls-8404db682a";
+const CORE = ["./","index.html","manifest.webmanifest","icons/icon.svg","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png","assets/index-BcoPRKMa.css","assets/index-St7cMWkc.js"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
 });

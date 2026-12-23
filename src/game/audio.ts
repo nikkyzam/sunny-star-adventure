@@ -164,6 +164,23 @@ export class AudioSystem {
     window.addEventListener("touchend", this.unlock);
     window.addEventListener("click", this.unlock);
     window.addEventListener("keydown", this.unlock);
+    document.addEventListener("visibilitychange", this.onVisibility);
+  }
+
+  /**
+   * Quiet while the game is out of sight (another tab, the home screen, a locked tablet), and
+   * back where it left off on return. Game portals require this, and so do parents.
+   */
+  private readonly onVisibility = () => {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === "closed") return;
+    if (document.hidden) void ctx.suspend();
+    else void ctx.resume();
+  };
+
+  /** Whether sound is suspended right now (for tests). */
+  get suspended(): boolean {
+    return this.ctx !== null && this.ctx.state !== "running";
   }
 
   private detachUnlock(): void {
@@ -183,6 +200,7 @@ export class AudioSystem {
     if (this.disposed) return;
     this.disposed = true;
     this.detachUnlock();
+    document.removeEventListener("visibilitychange", this.onVisibility);
     this.stopMusic();
     this.engineStop();
     this.seaStop();
@@ -207,7 +225,8 @@ export class AudioSystem {
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
       this.noise = n;
     }
-    if (this.ctx.state === "suspended") void this.ctx.resume();
+    // (iPads can also leave it "interrupted" after a phone call or another app)
+    if (this.ctx.state !== "running" && this.ctx.state !== "closed" && !document.hidden) void this.ctx.resume();
     return this.ctx;
   }
 

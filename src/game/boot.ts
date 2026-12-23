@@ -136,6 +136,10 @@ declare global {
       onGround: boolean;
       slimes: { x: number; z: number }[];
       remotes: number;
+      levelIdx: number;
+      soundOff: boolean;
+      friends: { act: string; car: boolean; seated: boolean; cheered: boolean; tag: number }[];
+      reward: (n: number) => void;
       props: { cones: number; boxes: number };
       carSpeed: number;
       carVy: number;
@@ -191,8 +195,22 @@ interface Remote {
   car: Car | null;
   /** Which ride they are in ("" when walking). */
   rk: RideKind | "";
+  /** What they're sitting on or riding that isn't a car (an index into ACTS, 0 for nothing). */
+  a: number;
+  /** Sitting (a throne, a horse, a swing) or riding standing up (a zip line, a pole). */
+  st: boolean; sr: boolean;
+  /** The activity their name tag shows right now. */
+  shownA: number;
+  /** When they last cheered (so a quick run of rewards is one cheer). */
+  yayAt: number;
   pet: Pet;
 }
+
+/**
+ * What a friend is doing, sent as a number and shown as an icon on their name tag. Their horse,
+ * swing or carousel lives in their own game, so without this they'd look like they're floating.
+ */
+const ACTS = ["", "🐴", "🫏", "🦙", "🐉", "🎈", "👑", "🛝", "🌳", "🎠", "🧸", "🧗", "🚒", "🎠", "🎡"] as const;
 
 /** Untrusted number from the network: finite and inside the play space, else 0. */
 function num(v: unknown, lim = 500): number {
@@ -393,10 +411,16 @@ export function startGame(canvas: HTMLCanvasElement): void {
   let quitArmed = -100; // when the kid last asked their boss about an unfinished job
   let rideHintAt = -100;
 
+  let yaySent = -100;
   function earn(n: number): void {
     coinCount += n;
     bank += n;
     storage.set("bank", bank);
+    // a big reward means something was finished: friends nearby see a cheer
+    if (n >= 10 && net && elapsed - yaySent > 4) {
+      yaySent = elapsed;
+      net.send({ t: "yay", L: levelIdx });
+    }
   }
   let levelStartScore = 0;
   let hearts = 3;
@@ -3768,7 +3792,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
           p.group.add(tag);
           p.pos.set(num(m.x), num(m.y), num(m.z));
           scene.add(p.group);
-          r = { p, name, tag, bubble: new Bubble(p.group, 2.75), seen: elapsed, level: -1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: true, gl: false, r: false, f: 0, fl: false, bg: false, car: null, rk: "", pet: new Pet() };
+          r = { p, name, tag, bubble: new Bubble(p.group, 2.75), seen: elapsed, level: -1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: true, gl: false, r: false, f: 0, fl: false, bg: false, car: null, rk: "", a: 0, st: false, sr: false, shownA: 0, yayAt: -100, pet: new Pet() };
           scene.add(r.pet.group);
           remotes.set(from, r);
           if (classHost) {
@@ -3789,6 +3813,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
         r.vx = num(m.vx, 40); r.vy = num(m.vy, 40); r.vz = num(m.vz, 40);
         r.g = m.g === true; r.gl = m.gl === true; r.r = m.r === true; r.f = num(m.f, 100); r.fl = m.fl === true; r.bg = m.bg === true;
         r.rk = m.rk === "car" || m.rk === "boat" || m.rk === "heli" || m.rk === "jet" ? m.rk : "";
+        const a = num(m.a);
+        r.a = Number.isInteger(a) && a > 0 && a < ACTS.length ? a : 0;
+        r.st = m.st === true; r.sr = m.sr === true;
         r.p.setHat(safeHat(m.h));
         r.pet.setKind(safePet(m.pt));
         break;
@@ -3797,6 +3824,17 @@ export function startGame(canvas: HTMLCanvasElement): void {
         const r = remotes.get(from);
         r?.p.dance();
         r?.pet.cheer();
+        break;
+      }
+      case "yay": {
+        // a friend finished something (found the eggs, made a pot, caught a fish...): they cheer
+        const r = remotes.get(from);
+        if (!r || num(m.L) !== levelIdx || !sm.is("playing") || elapsed - r.yayAt < 4) return;
+        r.yayAt = elapsed;
+        r.bubble.show(4);
+        r.p.dance();
+        particles.burst(r.p.pos.x, r.p.pos.y + 1.6, r.p.pos.z, 0xffd93d, 12, 3, 0.7, 6);
+        if (r.p.pos.distanceToSquared(players[0].pos) < 20 * 20) audio.sfx("star");
         break;
       }
       case "hk":
@@ -3947,7 +3985,20 @@ export function startGame(canvas: HTMLCanvasElement): void {
       t: "s", L: levelIdx, n: profile.name, o: profile.outfit, bd: profile.body, sk: profile.skin, hs: profile.hair, hc: profile.hairColor, gs: profile.glasses, cs: profile.clothes, pt: profile.pet, rk: rideOf(p)?.kind ?? "",
       x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z,
       g: p.onGround, gl: p.glideActive, r: p.riding, f: p.facing, fl: p.floatT > 0, bg: p.bigT > 0, h: profile.hat,
+      a: actOf(p), st: p.seated, sr: p.standRide,
     });
+  }
+
+  /** What the kid is sitting on or riding, other than a car (see ACTS). */
+  function actOf(p: Player): number {
+    const m = mounts.get(p);
+    if (m === undefined) return 0;
+    if (typeof m === "object") return 14;
+    if (m === "animal") {
+      const k = herds.ridden(p);
+      return k === "donkey" ? 2 : k === "alpaca" ? 3 : 1;
+    }
+    return ({ dragon: 4, balloon: 5, throne: 6, slide: 7, swing: 8, roundabout: 9, seesaw: 10, zip: 11, pole: 12, carousel: 13 } as const)[m] ?? 0;
   }
 
   function updateRemotes(dt: number): void {
@@ -3958,8 +4009,19 @@ export function startGame(canvas: HTMLCanvasElement): void {
       }
       r.p.group.visible = r.level === levelIdx && sm.is("playing", "paused");
       // a driving / sailing friend gets a car or boat under them
-      const driving = r.p.group.visible && r.r;
+      // (a friend on a horse, swing or throne is "riding" too, but brings no car)
+      const driving = r.p.group.visible && r.r && r.rk !== "";
       const kind = r.rk || "car";
+      r.p.seated = r.r && r.rk === "" && r.st;
+      r.p.standRide = r.r && r.rk === "" && r.sr;
+      if (r.shownA !== r.a) {
+        r.shownA = r.a;
+        disposeSprite(r.tag);
+        r.p.group.remove(r.tag);
+        r.tag = makeTextSprite(r.a ? `${ACTS[r.a]} ${r.name}` : r.name, { bg: "rgba(108,92,231,0.88)", fg: "#ffffff", size: 44, height: 0.4 });
+        r.tag.position.y = 2.25;
+        r.p.group.add(r.tag);
+      }
       if (driving && r.car?.kind !== kind) {
         if (r.car) scene.remove(r.car.group);
         r.car = new Car(kind);
@@ -5235,6 +5297,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
   // test hook: remaining stars / portal / state name (drives the full-clear playtest)
   window.__gameDebug = () => ({
     state: sm.state,
+    levelIdx,
+    soundOff: audio.suspended,
     px: players[0].pos.x, py: players[0].pos.y, pz: players[0].pos.z,
     facing: players[0].facing,
     gfx: { pref: gfxPref, simple: gfxSimple, ratio: renderer.getPixelRatio(), shadow: sun.shadow.mapSize.x },
@@ -5254,6 +5318,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     onGround: players[0].onGround,
     slimes: slimes.items.filter((s) => s.alive).map((s) => ({ x: s.group.position.x, z: s.group.position.z })),
     remotes: remotes.size,
+    friends: [...remotes.values()].map((r) => ({ act: ACTS[r.a], car: !!r.car?.group.visible, seated: r.p.seated, cheered: r.yayAt > 0, tag: r.shownA })),
     props: { cones: props.conesKnocked, boxes: props.boxesSmashed },
     heli: heli.group.visible ? { x: heli.pos.x, y: heli.pos.y, z: heli.pos.z, occupied: heli.occupied } : null,
     rings: rings.passed,
@@ -5397,6 +5462,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
       heli.speed = 0;
       camYaw = heading + Math.PI;
     },
+    /** A finished activity's reward (online friends see a cheer). */
+    reward: (n: number) => earn(n),
     warp: (x: number, z: number, near?: number) => {
       const y = world.groundAt(x, z, near ?? 50)?.y ?? 0;
       players[0].respawn(x, y, z);

@@ -14,7 +14,7 @@ import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-const DIST = join(ROOT, "dist");
+const DIST = join(ROOT, process.env.DIST || "dist");
 if (!existsSync(join(DIST, "index.html"))) { console.error("no dist — build first"); process.exit(1); }
 
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
@@ -63,7 +63,7 @@ try {
 
   await host.page.click("[data-action=online]");
   await host.page.click("[data-action=host]");
-  await host.page.waitForFunction(() => document.getElementById("hud-room")?.textContent?.includes("🌐"), null, { timeout: 15000 });
+  await host.page.waitForFunction(() => document.getElementById("hud-room")?.textContent?.includes("🌐"), null, { timeout: 45000 });
   const room = await text(host.page, "hud-room");
   const code = room.match(/🌐 (\w+)/)?.[1] ?? "";
   check("H1 host made a room", code.length >= 4 && (await dbg(host.page)).state === "playing", room);
@@ -87,11 +87,12 @@ try {
   await guest.page.screenshot({ path: join(ROOT, "verification-shots/16-online-sticker.png") });
   check("S2 sticker sent without errors", host.errors.length === 0 && guest.errors.length === 0);
 
-  // host walks forward into the first stars (W = -Z); the guest should lose them too
+  // the host picks up a star (rooms start on the big island: hop straight onto one); the guest
+  // should lose it too
   const before = (await dbg(guest.page)).stars.length;
-  await host.page.keyboard.down("KeyW");
+  const st = (await dbg(host.page)).stars[0];
+  await host.page.evaluate(([x, z, y]) => window.__gameDebug().warp(x, z, y), [st.x, st.z, st.y]);
   await host.page.waitForTimeout(900);
-  await host.page.keyboard.up("KeyW");
   await guest.page.waitForTimeout(600);
   const hostLeft = (await dbg(host.page)).stars.length;
   const guestLeft = (await dbg(guest.page)).stars.length;

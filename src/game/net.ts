@@ -22,7 +22,8 @@ const SERVER = env.VITE_PEER_HOST
   ? { host: String(env.VITE_PEER_HOST), port: Number(env.VITE_PEER_PORT || 443), path: String(env.VITE_PEER_PATH || "/"), key: String(env.VITE_PEER_KEY || "peerjs"), secure: Number(env.VITE_PEER_PORT || 443) === 443 }
   : {};
 const WORDS = ["FROG", "BEAR", "DUCK", "STAR", "MOON", "CAKE", "FISH", "LION", "BUNNY", "PANDA", "OTTER", "TIGER"];
-const JOIN_TIMEOUT_MS = 12000;
+// (generous: the free public matchmaking server can take 15 s just to say hello on a busy day)
+const JOIN_TIMEOUT_MS = 30000;
 export const MAX_KIDS = 6;
 
 export interface NetMsg {
