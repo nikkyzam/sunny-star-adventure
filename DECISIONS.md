@@ -3,6 +3,74 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-23: sell-ready polish, round 1 (the user chose "Sell-ready polish")
+
+This round shipped together with the farmyard: the farmyard's test run was still going when the user picked this, so both went out in one update.
+
+- **Installable, with an app icon.** It now has a proper icon instead of a plain green square: a smiling gold star in a blue sky with clouds. `scripts/make-icons.mjs` draws it in every size phones, tablets and browsers ask for (192, 512, a "maskable" one for Android, and 180 for iPhone/iPad). An app manifest means it can be added to a home screen and opens full screen like an app. The page has the theme colour and Apple home-screen tags.
+- **Works offline.** A small offline helper (`sw.js`) is generated at build time in `vite.config.ts`:
+  - After the first visit it keeps the game's own files, so the game starts with no internet (church halls, car journeys).
+  - Models, music and pictures are saved the first time they're used.
+  - Each build gets its own name, so a new version replaces the old copy.
+  - Builds for game portals (Poki, CrazyGames) don't get one, because those sites host the game themselves.
+  - Tested: the game opened with the network switched off still starts and plays.
+- **A graphics setting** (✨ Graphics on the title screen) cycles through Auto, Best and Simple, and is remembered.
+  - **Simple** draws at normal pixel density instead of up to 2× on sharp screens, and uses a smaller shadow map with cheaper shadow edges.
+  - **Auto** (the default) watches how smoothly the game runs during the first 8 seconds of play, after 2 seconds of loading. Below 32 frames a second it quietly switches to Simple. It doesn't pop up a message, because a child doesn't need one.
+  - `?gfx=simple` or `?gfx=best` tries one without saving it.
+- **The children look like children.** The base bodies are grown-ups (adult proportions, a woman's figure on the girl, muscles), so they now get:
+  - **Proportions:** the head is about 20% bigger, the legs 10% shorter, the arms about 9% shorter, and the shoulders and chest narrower. This is done with bone scaling, so clothes, hair, cap and glasses all follow.
+    - The walk and run animations carried size values for every bone, which put the grown-up leg length back on every step. They're now dropped for the resized bones.
+    - Walking speeds use the shorter stride, so feet don't slide.
+    - The body is lowered so the shorter legs reach the ground. Tested: feet on the ground standing and walking.
+  - **Shape:** the body mesh itself is reshaped once, in its rest pose: a slimmer, flatter chest (most on the girl), narrower hips and a smaller bottom. The skin's muscle detail is softened by about half.
+    - Rebuilding the normals at first wrote over data the model file packs together with them (the bone weights), which broke the skeleton. The test caught it, and the normals now get their own buffer.
+- **Fixed: the girl's face looked green.** This was already in the live game. Two causes:
+  - Her model file carries vertex colours (a mask from the tools it was made in) that tinted her face. Skin now ignores them.
+  - In shade (under her cap) skin only got the sky's and grass's blue-green light. Skin now has a soft warm glow, the way light passing through real skin looks warm.
+  - Skin tone now comes from a greyed copy of the skin texture, so it's one even tone from face to feet.
+  - (The green skin choice in Dress up is still there on purpose.)
+- **Fixed: skin showing at the waist.** The strip of body where the top meets the trousers or shorts belonged to neither piece. Tops now overlap the waistband, sitting just outside the trousers. The belt that used to hide the gap is gone.
+- **The online-play server can be swapped without code changes.** Build variables `VITE_PEER_HOST` (and `VITE_PEER_PORT`, `VITE_PEER_PATH`, `VITE_PEER_KEY`) point the game at your own PeerServer instead of PeerJS's free public one. The deploy workflow passes them through from GitHub's Actions variables. See MONETIZATION.md.
+- **The parents page** now explains offline play, adding the game to a home screen, and the graphics setting.
+- **Tests:** new `shots-polish`:
+  - manifest and icons
+  - the offline helper running
+  - the game opening with no internet
+  - the graphics button cycling and being remembered
+  - kids' feet on the ground, standing and walking on flat grass (walking over a ledge always reads oddly, in the old build too)
+  - pictures of a girl and a boy
+
+  `shots-daily` now uses day 20712, which has the bottle and the crab, boat and marshmallow tasks it plays through. The full suite is now 42 tests.
+- **Still to do for selling:**
+  - **Things only the user can do:** have the privacy policy reviewed, set up a support email, check the name for trademarks, run a PeerServer and set `VITE_PEER_HOST`, apply to a portal or set up licensing, and try it with real children on real iPads and Chromebooks.
+  - **Things I can do next:** let online friends see each other at the newer activities, and tidy the ragged shirt hem (a small notch at the back).
+
+## 2026-12-23: a farmyard with hens and a goat (the user chose "More fun things")
+
+- **A hen house**, on the flat grass behind the church. It's a wooden coop on legs with a red roof, a little door and ramp, a window, and a nest box with three straw nests. Round it: a hay bale, a water trough, a grain bucket, an egg basket on a crate, and a sign. A rooster keeps watch from the roof ridge, turning his head and crowing now and then.
+  - **Five hens** (white, brown, black) have feather textures. They walk with the real chicken head-bob, peck, scratch with one foot, look about, and walk round the bale, crate, trough and bucket. If a kid runs right at one, she hurries off flapping and clucking. Nothing ever pecks a kid.
+  - **Scatter some grain** from the bucket: grain lands in front of the kid, the hens come running, and they peck it all up.
+  - **Find the eggs:** each round three eggs are hidden in random spots out of eight: the nest boxes, the hay bale, just under the front of the coop, by the trough, round the back, and so on. Some eggs are brown, some white, some pale blue-green. Each one goes into the basket. All three gives +10 coins and Psalm 91:4 ("He shall cover thee with his feathers, and under his wings shalt thou trust"). The hens lay a new round about 25 seconds later.
+  - **A chick hatches:** after a round, an egg in the nest box wobbles and peeps. "Look in the nest box" and it cracks open; a fluffy yellow chick hops out and follows its mother about. Up to three chicks.
+  - (One egg spot was first under the middle of the coop, where a kid couldn't reach it. The test caught it, and it moved to the front edge.)
+- **A goat pen**, between the zip line and the splash pad: a post-and-rail fence with a wide way in, a hay rack, a big wooden cable spool, a log and a water bucket. A sign says "POPPY 🐐".
+  - **Poppy, a kid goat:** white with brown patches, a fur texture, floppy ears, horn buds, a chin tuft, and gold eyes with a goat's sideways pupils. She wanders, nibbles, watches a kid who comes near, and sometimes does a happy bounce with all four feet off the ground.
+  - **Give her hay:** she trots to the hay rack and munches, and the hay goes down. **Brush her:** she stands still, wags her tail and tilts her head while the brush strokes along her back. **Play:** she runs to the spool, leaps on top, does a twisty jump, looks round, and hops down.
+  - All three gives +10 coins and Psalm 104:18 ("The high hills are a refuge for the wild goats").
+- **New sounds:** a hen's "bok-bok-bagawk", a chick's "peep peep", and a goat's wobbly "maa".
+- **Daily challenge:** two new things it can ask for: "Find 3 eggs in the hen yard" and "Feed, brush and play with Poppy the goat".
+- **Tests:** new `shots-farm`:
+  - grain scattered and pecked up
+  - three eggs found from wherever they're hidden
+  - a chick hatches
+  - hay, brush and play, with Poppy up on the spool
+
+  `shots-daily` uses days picked from the new mix. The debug view now includes which way the kid faces. The full suite is now 41 tests.
+- **The user asked "is this game ready to be sold?"** I answered: not yet. It's ready to show and get feedback.
+  - **Things only the user can do:** have the privacy policy reviewed, set up a support email, check the name for trademarks, choose how to sell, and watch real children play it on real iPads and Chromebooks.
+  - **Things I can do in a "Sell-ready polish" round:** run online play on its own server instead of PeerJS's free one, give the characters child-like bodies, let it be installed from the home screen, add a simple-graphics mode for older devices, let online friends see each other at the newer activities, and fix small visual things.
+
 ## 2026-12-22: a potter's hut and beehives with honey (the user chose "More fun things")
 
 - **A potter's hut**, on the open grass east of the playground. It is open-sided, with a terracotta tile roof on wooden posts and a wooden floor. Inside: a potter's wheel with a splash tray and stool, a water bucket and sponge, a bag of clay, a brick kiln with a chimney, and a shelf of pots.

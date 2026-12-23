@@ -10,6 +10,17 @@
 import Peer, { type DataConnection } from "peerjs";
 
 const PREFIX = "sunny-star-kids-v1-";
+
+/**
+ * Which matchmaking server introduces the players' devices to each other. By default it's PeerJS's
+ * free public server, which is fine for families but isn't meant for a paid product. To use your
+ * own (one small app, see MONETIZATION.md), build with VITE_PEER_HOST (and VITE_PEER_PORT,
+ * VITE_PEER_PATH, VITE_PEER_KEY if yours needs them). The game itself still goes device to device.
+ */
+const env = import.meta.env;
+const SERVER = env.VITE_PEER_HOST
+  ? { host: String(env.VITE_PEER_HOST), port: Number(env.VITE_PEER_PORT || 443), path: String(env.VITE_PEER_PATH || "/"), key: String(env.VITE_PEER_KEY || "peerjs"), secure: Number(env.VITE_PEER_PORT || 443) === 443 }
+  : {};
 const WORDS = ["FROG", "BEAR", "DUCK", "STAR", "MOON", "CAKE", "FISH", "LION", "BUNNY", "PANDA", "OTTER", "TIGER"];
 const JOIN_TIMEOUT_MS = 12000;
 export const MAX_KIDS = 6;
@@ -58,7 +69,7 @@ export class Net {
     const attempt = (tries: number): Promise<Net> =>
       new Promise<Net>((resolve, reject) => {
         const code = makeCode();
-        const peer = new Peer(PREFIX + code);
+        const peer = new Peer(PREFIX + code, SERVER);
         peer.once("open", () => {
           const net = new Net(peer, code, true);
           net.maxKids = maxKids;
@@ -82,7 +93,7 @@ export class Net {
         reject(new Error("That code looks too short."));
         return;
       }
-      const peer = new Peer();
+      const peer = new Peer(SERVER);
       let settled = false;
       const fail = (msg: string) => {
         if (settled) return;

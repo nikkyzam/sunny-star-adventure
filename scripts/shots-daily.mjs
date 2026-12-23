@@ -30,7 +30,7 @@ const check = (ok, what, info = "") => { console.log(`${ok ? "PASS" : "FAIL"}  $
 const shot = (name) => join(ROOT, `verification-shots/99-daily-${name}.png`);
 // two days picked for the test: A has a bottle and a challenge of boat + 2 golden marshmallows + a crab;
 // B has the golden butterfly
-const DAY_A = 20750, DAY_B = 20649;
+const DAY_A = 20712, DAY_B = 20573;
 
 async function game(ctx, day) {
   const page = await ctx.newPage();

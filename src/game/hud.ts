@@ -5,7 +5,7 @@
 
 export type HudAction =
   | "play" | "play2" | "continue" | "resume" | "retry" | "next" | "title" | "again" | "jump" | "mute"
-  | "online" | "host" | "join" | "back" | "reroll" | "easy" | "drive" | "car" | "honk"
+  | "online" | "host" | "join" | "back" | "reroll" | "easy" | "gfx" | "drive" | "car" | "honk"
   | "photo" | "christmas" | "dress" | "island" | "city" | "ark" | "jonah" | "david" | "resort" | "talk" | "verse-ready" | "verse-check" | "verse-peek"
   | "teach" | "gate-ok" | "class-start" | "family" | "own-add" | "book" | "book-close" | "class-link" | "travel-close";
 
@@ -388,6 +388,9 @@ export class Hud {
   }
   setEasy(on: boolean): void {
     el("btn-easy").textContent = on ? "🧸 Easy mode: ON (hearts refill)" : "🔥 Easy mode: OFF";
+  }
+  setGraphics(pref: "auto" | "best" | "simple", simple: boolean): void {
+    el("btn-gfx").textContent = pref === "auto" ? `✨ Graphics: Auto (${simple ? "simple" : "best"} on this device)` : pref === "best" ? "✨ Graphics: Best" : "🐢 Graphics: Simple (for older devices)";
   }
   setOnlineStatus(text: string): void {
     el("online-status").textContent = text;

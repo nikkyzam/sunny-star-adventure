@@ -59,7 +59,10 @@ Then upload the `dist` folder through their developer dashboard. Use their test 
 - [ ] **Set up a real contact.** The privacy policy currently points to GitHub Issues. Add a support email
       address before you launch commercially.
 - [ ] **Run your own online-play server.** Online play uses PeerJS's free public server, which isn't meant
-      for commercial traffic. Run your own PeerServer (one small app) and point `src/game/net.ts` at it.
+      for commercial traffic. Run your own PeerServer (the open-source `peer` package: one small app on any
+      host, for example `npx peerjs --port 9000`), then on GitHub add Actions variables `VITE_PEER_HOST`
+      (its address) and, if needed, `VITE_PEER_PORT`, `VITE_PEER_PATH` and `VITE_PEER_KEY`. The next push
+      uses it. No code changes are needed.
 - [ ] **Check the licenses.** Everything is fine for commercial use:
   - 3D models: Quaternius, CC0 (`public/models/LICENSE-*.txt`).
   - Music: Abstraction/Tallbeard, CC0 (`public/music/LICENSE-Abstraction.txt`). The author asks that

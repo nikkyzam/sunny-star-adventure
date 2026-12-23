@@ -28,7 +28,9 @@ export type DailyEvent =
   | { e: "crab" }
   | { e: "goal" }
   | { e: "pot" }
-  | { e: "honey" };
+  | { e: "honey" }
+  | { e: "eggs" }
+  | { e: "goat" };
 
 export interface DailyTask {
   icon: string;
@@ -56,6 +58,8 @@ const MAKERS: { id: string; make: Maker }[] = [
   { id: "crab", make: () => ({ icon: "🦀", text: "Make a crab scuttle sideways", need: 1, counts: (ev) => ev.e === "crab" }) },
   { id: "pot", make: () => ({ icon: "🏺", text: "Make a pot on the potter's wheel", need: 1, counts: (ev) => ev.e === "pot" }) },
   { id: "honey", make: () => ({ icon: "🍯", text: "Collect a jar of honey from the beehive", need: 1, counts: (ev) => ev.e === "honey" }) },
+  { id: "eggs", make: () => ({ icon: "🥚", text: "Find 3 eggs in the hen yard", need: 1, counts: (ev) => ev.e === "eggs" }) },
+  { id: "goat", make: () => ({ icon: "🐐", text: "Feed, brush and play with Poppy the goat", need: 1, counts: (ev) => ev.e === "goat" }) },
   { id: "goal", make: (r) => { const n = pickOf(r, [1, 2]); return { icon: "⚽", text: n === 1 ? "Score a goal" : `Score ${n} goals`, need: n, counts: (ev) => ev.e === "goal" }; } },
 ];
 

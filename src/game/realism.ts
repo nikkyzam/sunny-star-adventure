@@ -130,6 +130,50 @@ export function greyStrands(tex: THREE.Texture | null): { tex: THREE.Texture; av
   return out;
 }
 
+const greySkinCache = new WeakMap<THREE.Texture, { tex: THREE.Texture; lin: number } | null>();
+
+/**
+ * The body's skin texture with its own colour taken out, keeping only its light and shade (pores,
+ * creases, the shape of the lips and eyelids). Tinting this gives one even skin tone everywhere;
+ * tinting the original made some faces come out greenish, because its face is painted a different
+ * colour from its arms. `lin` is its average brightness in linear light, to scale the tint by.
+ */
+export function greySkin(tex: THREE.Texture | null): { tex: THREE.Texture; lin: number } | null {
+  if (!tex) return null;
+  if (greySkinCache.has(tex)) return greySkinCache.get(tex)!;
+  const img = tex.image as CanvasImageSource & { width: number; height: number } | undefined;
+  let out: { tex: THREE.Texture; lin: number } | null = null;
+  try {
+    if (img && img.width && img.height) {
+      const W = Math.min(1024, img.width), H = Math.min(1024, img.height);
+      const c = document.createElement("canvas");
+      c.width = W; c.height = H;
+      const x = c.getContext("2d", { willReadFrequently: true })!;
+      x.drawImage(img, 0, 0, W, H);
+      const d = x.getImageData(0, 0, W, H);
+      const lum = (i: number) => (0.3 * d.data[i] + 0.59 * d.data[i + 1] + 0.11 * d.data[i + 2]) / 255;
+      let sum = 0, n = 0;
+      for (let i = 0; i < d.data.length; i += 4) if (d.data[i + 3] > 0) { sum += lum(i); n++; }
+      const avg = n ? sum / n : 0.5;
+      let lin = 0;
+      for (let i = 0; i < d.data.length; i += 4) {
+        const v = Math.max(0, Math.min(1, 0.75 * lum(i) / avg));
+        d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.round(v * 255);
+        if (d.data[i + 3] > 0) lin += Math.pow(v, 2.2);
+      }
+      x.putImageData(d, 0, 0);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.flipY = tex.flipY;
+      t.wrapS = tex.wrapS; t.wrapT = tex.wrapT;
+      t.anisotropy = 4;
+      out = { tex: t, lin: n ? lin / n : 0.5 };
+    }
+  } catch { out = null; }
+  greySkinCache.set(tex, out);
+  return out;
+}
+
 /** Hair of a color: its strands, a little shine along them. */
 export function hairMaterial(base: THREE.MeshStandardMaterial, color: THREE.Color): THREE.MeshPhysicalMaterial {
   const p = physicalFrom(base);

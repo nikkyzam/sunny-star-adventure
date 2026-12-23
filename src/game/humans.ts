@@ -13,7 +13,7 @@
  */
 
 import * as THREE from "three";
-import { fabric, hairMaterial, softSkin } from "./realism";
+import { fabric, greySkin, hairMaterial, softSkin } from "./realism";
 import { skinSkirt, skirtMesh, type SkirtBones } from "./skirt";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
@@ -58,6 +58,8 @@ interface BodyKit {
   gltf: GLTF;
   /** Which part of the outfit each vertex belongs to (see regionOf). */
   regions: Uint8Array;
+  /** How much the spine moves each vertex (0–1): finds the waistband, where a top overlaps the bottoms. */
+  spineW: Float32Array;
   /** Smoothed, welded normals (so clothing shells have no cracks at texture seams). */
   normals: Float32Array;
   bodyMeshName: string;
@@ -165,6 +167,10 @@ export function loadHumanKit(): Promise<boolean> {
     Promise.all(HAIR_FILES.map(gl)),
     gl("anims"),
   ]).then(([bodies, hairs, anims]) => {
+    // the clips key every bone's scale at 1; dropping those keys lets a child's proportions stay put
+    // (and the bones a child's proportions resize never take a scale from a clip, even a near-1 one)
+    const resized = new Set(CHILD.map(([n]) => `${n}.scale`));
+    for (const c of anims.animations) c.tracks = c.tracks.filter((t) => !(t.name.endsWith(".scale") && (resized.has(t.name) || Array.from(t.values).every((v) => Math.abs(v - 1) < 0.02))));
     const clips = new Map(anims.animations.map((c) => [c.name, c]));
     const gaits: Gait[] = [];
     for (const [move, fallback] of [["walk", 1.4], ["jog", 3.3], ["sprint", 5.6]] as const) {
@@ -173,7 +179,7 @@ export function loadHumanKit(): Promise<boolean> {
     }
     // keep walk < jog < sprint even if a clip measures oddly
     for (let i = 1; i < gaits.length; i++) gaits[i].speed = Math.max(gaits[i].speed, gaits[i - 1].speed * 1.15);
-    kit = { bodies: bodies.map((g) => prepareBody(g)), hairs, clips, gaits };
+    kit = { bodies: bodies.map((g, i) => prepareBody(g, BODY_FILES[i] === "body_female")), hairs, clips, gaits };
     return true;
   }, (err) => {
     console.warn("human characters unavailable, using cartoon kids", err);
@@ -197,9 +203,10 @@ function regionOf(bone: string): number {
 }
 
 /** Which regions each piece covers, per style. Hips and chest are always covered. */
-const STYLE_PIECES: Record<number, { part: "top" | "bottom" | "shoes"; regions: number[]; inflate: number }[]> = {
+/** `overlap`: the top also covers the waistband, outside the bottoms (no skin showing between them). */
+const STYLE_PIECES: Record<number, { part: "top" | "bottom" | "shoes"; regions: number[]; inflate: number; overlap?: boolean }[]> = {
   0: [
-    { part: "top", regions: [R_TORSO, R_UPPERARM, R_LOWERARM], inflate: 0.021 },
+    { part: "top", regions: [R_TORSO, R_UPPERARM, R_LOWERARM], inflate: 0.024, overlap: true },
     { part: "bottom", regions: [R_PELVIS, R_THIGH, R_CALF], inflate: 0.019 },
     { part: "shoes", regions: [R_FOOT], inflate: 0.02 },
   ],
@@ -208,7 +215,7 @@ const STYLE_PIECES: Record<number, { part: "top" | "bottom" | "shoes"; regions: 
     { part: "shoes", regions: [R_FOOT], inflate: 0.02 },
   ],
   2: [
-    { part: "top", regions: [R_TORSO, R_UPPERARM], inflate: 0.021 },
+    { part: "top", regions: [R_TORSO, R_UPPERARM], inflate: 0.023, overlap: true },
     { part: "bottom", regions: [R_PELVIS, R_THIGH], inflate: 0.021 },
     { part: "shoes", regions: [R_FOOT], inflate: 0.02 },
   ],
@@ -230,24 +237,80 @@ function findBodyMesh(root: THREE.Object3D): THREE.SkinnedMesh {
   return best;
 }
 
-function prepareBody(gltf: GLTF): BodyKit {
+/**
+ * The base bodies are grown-ups. Reshape the mesh (in its rest pose) towards a child's build: a
+ * slimmer, flatter chest, narrower hips and a smaller bottom. Done once per body; every character,
+ * and every clothing shell cut from it, uses the reshaped one.
+ */
+function childShape(gltf: GLTF, mesh: THREE.SkinnedMesh, regions: Uint8Array, girl: boolean): void {
+  gltf.scene.updateMatrixWorld(true);
+  const inv = mesh.matrixWorld.clone().invert();
+  const at = (n: string) => { const b = gltf.scene.getObjectByName(n); return b ? new THREE.Vector3().setFromMatrixPosition(b.matrixWorld).applyMatrix4(inv) : null; };
+  const pelvis = at("pelvis"), neck = at("neck_01"), thighL = at("thigh_l"), thighR = at("thigh_r"), foot = at("foot_l"), ball = at("ball_l");
+  if (!pelvis || !neck || !thighL || !thighR || !foot || !ball) return;
+  // the body's own up, side and forward directions (the mesh may be turned inside its file)
+  const up = neck.clone().sub(pelvis);
+  const H = up.length();
+  up.normalize();
+  const side = thighL.clone().sub(thighR);
+  side.addScaledVector(up, -side.dot(up)).normalize();
+  const fwd = new THREE.Vector3().crossVectors(side, up);
+  if (fwd.dot(ball.clone().sub(foot)) < 0) fwd.negate();
+  const bump = (h: number, mid: number, w: number) => { const t = (h - mid) / w; return Math.abs(t) >= 1 ? 0 : 0.5 + 0.5 * Math.cos(t * Math.PI); };
+  const pos = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
+  const v = new THREE.Vector3(), rel = new THREE.Vector3();
+  const chest = girl ? 0.42 : 0.22, hips = girl ? 0.13 : 0.05, seat = girl ? 0.3 : 0.12;
+  for (let i = 0; i < pos.count; i++) {
+    const r = regions[i];
+    if (r !== R_TORSO && r !== R_PELVIS && r !== R_THIGH) continue;
+    v.fromBufferAttribute(pos, i);
+    rel.copy(v).sub(pelvis);
+    const h = rel.dot(up) / H, f = rel.dot(fwd), sd = rel.dot(side);
+    let df = 0, ds = 0;
+    // a flatter chest (the front of the ribcage and the bust), most at bust height
+    if (f > 0 && r === R_TORSO) df -= f * chest * bump(h, 0.62, 0.32);
+    // a smaller bottom
+    if (f < 0) df -= f * seat * bump(h, -0.1, 0.3);
+    // narrower hips
+    ds -= sd * hips * bump(h, -0.05, 0.32);
+    v.addScaledVector(fwd, df).addScaledVector(side, ds);
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  pos.needsUpdate = true;
+}
+
+function prepareBody(gltf: GLTF, girl: boolean): BodyKit {
   const mesh = findBodyMesh(gltf.scene);
   const geo = mesh.geometry;
   const pos = geo.getAttribute("position");
-  const nor = geo.getAttribute("normal");
+  let nor = geo.getAttribute("normal");
   const si = geo.getAttribute("skinIndex");
   const sw = geo.getAttribute("skinWeight");
   const bones = mesh.skeleton.bones;
 
   // each vertex's region = the region of the bone that moves it most
   const regions = new Uint8Array(pos.count);
+  const spineW = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
     let best = 0, bestW = -1;
     for (let k = 0; k < 4; k++) {
       const w = sw.getComponent(i, k);
       if (w > bestW) { bestW = w; best = si.getComponent(i, k); }
+      if (/^spine_0/.test(bones[si.getComponent(i, k)]?.name ?? "")) spineW[i] += w;
     }
     regions[i] = regionOf(bones[best]?.name ?? "");
+  }
+  childShape(gltf, mesh, regions, girl);
+  // fresh normals for the new shape (welded below, so texture seams don't show). The file packs
+  // normals in with other data, so they get a buffer of their own rather than being written over.
+  const old = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) { old[i * 3] = nor.getX(i); old[i * 3 + 1] = nor.getY(i); old[i * 3 + 2] = nor.getZ(i); }
+  geo.deleteAttribute("normal");
+  geo.computeVertexNormals();
+  nor = geo.getAttribute("normal");
+  // (the file's triangles may wind the other way: keep each normal facing out, as the original did)
+  for (let i = 0; i < pos.count; i++) {
+    if (nor.getX(i) * old[i * 3] + nor.getY(i) * old[i * 3 + 1] + nor.getZ(i) * old[i * 3 + 2] < 0) nor.setXYZ(i, -nor.getX(i), -nor.getY(i), -nor.getZ(i));
   }
 
   // weld normals by position so shells don't split along texture seams
@@ -263,6 +326,8 @@ function prepareBody(gltf: GLTF): BodyKit {
     const v = sums.get(key(i))!.clone().normalize();
     normals[i * 3] = v.x; normals[i * 3 + 1] = v.y; normals[i * 3 + 2] = v.z;
   }
+  // the skin uses the welded normals too
+  geo.setAttribute("normal", new THREE.BufferAttribute(normals.slice(), 3));
 
   gltf.scene.traverse((o) => {
     if (o instanceof THREE.Mesh) {
@@ -270,7 +335,7 @@ function prepareBody(gltf: GLTF): BodyKit {
       o.frustumCulled = false; // animated limbs leave the bind-pose bounds
     }
   });
-  return { gltf, regions, normals, bodyMeshName: mesh.name, outfits: new Map() };
+  return { gltf, regions, spineW, normals, bodyMeshName: mesh.name, outfits: new Map() };
 }
 
 /**
@@ -365,8 +430,10 @@ function drape(pos: Float32Array, tris: number[], normals: Float32Array): Float3
 }
 
 /** A copy of the body's triangles in `regions`, pushed out along the surface by `inflate`. */
-function shell(bk: BodyKit, src: THREE.BufferGeometry, regions: number[], inflate: number): THREE.BufferGeometry {
+function shell(bk: BodyKit, src: THREE.BufferGeometry, regions: number[], inflate: number, overlap = false): THREE.BufferGeometry {
   const want = new Set(regions);
+  // a top that overlaps also takes the hips' vertices the spine moves a little (the waistband)
+  const ok = (v: number) => want.has(bk.regions[v]) || (overlap && bk.regions[v] === R_PELVIS && bk.spineW[v] >= 0.03);
   const pos = src.getAttribute("position");
   const out = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
@@ -378,7 +445,7 @@ function shell(bk: BodyKit, src: THREE.BufferGeometry, regions: number[], inflat
   const keep: number[] = [];
   for (let t = 0; t < idx.count; t += 3) {
     const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2);
-    if (want.has(bk.regions[a]) && want.has(bk.regions[b]) && want.has(bk.regions[c])) keep.push(a, b, c);
+    if (ok(a) && ok(b) && ok(c)) keep.push(a, b, c);
   }
   const normals = drape(out, keep, bk.normals);
   const g = new THREE.BufferGeometry();
@@ -396,7 +463,7 @@ function outfitFor(bk: BodyKit, style: number) {
   let o = bk.outfits.get(style);
   if (!o) {
     const src = findBodyMesh(bk.gltf.scene).geometry;
-    o = (STYLE_PIECES[style] ?? STYLE_PIECES[0]).map((p) => ({ geo: shell(bk, src, p.regions, p.inflate), part: p.part }));
+    o = (STYLE_PIECES[style] ?? STYLE_PIECES[0]).map((p) => ({ geo: shell(bk, src, p.regions, p.inflate, p.overlap), part: p.part }));
     bk.outfits.set(style, o);
   }
   return o;
@@ -505,6 +572,16 @@ type BoneName = (typeof BONES)[number];
 /** Riding pose: speed and stride phase; `bar` = hands on a handlebar (further forward, wider, higher). */
 export interface Saddle { speed: number; phase: number; bar?: boolean }
 
+/** Bone scales that turn the grown-up base body into a child (each multiplies down its chain). */
+const CHILD_LEG = 0.9;
+const CHILD: [string, number][] = [
+  ["spine_03", 0.93],                         // narrower shoulders, a shorter chest (arms and head follow)
+  ["Head", 1.3],                              // so the head ends up about 20% bigger
+  ["upperarm_l", 0.98], ["upperarm_r", 0.98], // arms about 9% shorter
+  ["thigh_l", CHILD_LEG], ["thigh_r", CHILD_LEG],
+];
+const VC = new THREE.Vector3();
+
 export class Human {
   readonly root: THREE.Group;
   /** Accessories built for the old cartoon head (center (0, 1.5, 0), radius 0.26) go in here. */
@@ -529,7 +606,21 @@ export class Human {
     const skinMat = softSkin(body.material as THREE.MeshStandardMaterial);
     // (a little extra: the texture's shading and normal map read darker than its average color)
     const boost = 1.15;
-    skinMat.color.setRGB(want.r / SKIN_TEXTURE_AVG.r * boost, want.g / SKIN_TEXTURE_AVG.g * boost, want.b / SKIN_TEXTURE_AVG.b * boost);
+    // (the girl's model carries vertex colours, a mask from the tools it was made in, that tint
+    // her face green: skin doesn't use them)
+    skinMat.vertexColors = false;
+    const grey = greySkin(skinMat.map);
+    if (grey) {
+      // one even tone over the texture's light and shade
+      skinMat.map = grey.tex;
+      skinMat.color.setRGB(want.r / grey.lin, want.g / grey.lin, want.b / grey.lin);
+      // real skin glows a little warm in the shade (light passes through it): without this, a face
+      // shaded by a cap only gets the sky's and the grass's blue-green light and looks sickly
+      skinMat.emissive.setRGB(want.r * 0.22, want.g * 0.15, want.b * 0.12);
+      skinMat.emissiveMap = grey.tex;
+    } else skinMat.color.setRGB(want.r / SKIN_TEXTURE_AVG.r * boost, want.g / SKIN_TEXTURE_AVG.g * boost, want.b / SKIN_TEXTURE_AVG.b * boost);
+    // a child's skin is smoother: soften the grown-up base body's muscle detail
+    if (skinMat.normalMap) skinMat.normalScale.multiplyScalar(0.45);
     body.material = skinMat;
     this.owned.push(skinMat);
 
@@ -601,24 +692,7 @@ export class Human {
       hips.add(belt);
     }
 
-    // trousers and shorts: a leather belt with a little buckle, where the top meets the bottoms
-    if (!tunic && (look.style === 0 || look.style === 2) && pelvis) {
-      const hips = anchorAt(pelvis, this.root);
-      this.root.updateMatrixWorld(true);
-      const waistY = new THREE.Vector3().setFromMatrixPosition(pelvis.matrixWorld).y + 0.1;
-      const leather = new THREE.MeshStandardMaterial({ color: 0x4a3020, roughness: 0.55 });
-      const metal = new THREE.MeshStandardMaterial({ color: 0xc9b26a, roughness: 0.3, metalness: 0.8 });
-      this.owned.push(leather, metal);
-      const belt = new THREE.Mesh(new THREE.TorusGeometry(0.158, 0.016, 6, 28), leather);
-      belt.rotation.x = Math.PI / 2;
-      belt.scale.set(1, 0.82, 1.6);
-      belt.position.y = waistY;
-      belt.castShadow = true;
-      hips.add(belt);
-      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.036, 0.012), metal);
-      buckle.position.set(0, waistY, 0.158 * 0.82 + 0.012);
-      hips.add(buckle);
-    }
+    // (trousers and shorts: the top hangs over the waistband, so there's no gap to cover with a belt)
 
     // the shepherd's tunic: from the waist to just past the knee, a band at the hem, a sash
     if (tunic && pelvis) {
@@ -668,6 +742,19 @@ export class Human {
       // old eye center (0, 1.53, 0.243) lands on this character's eye center
       this.headAcc.position.set(eye.x, eye.y - 1.53 * s, eye.z - 0.243 * s);
       anchorAt(head, this.root).add(this.headAcc);
+    }
+
+    // a child's proportions: the base bodies are grown-ups, so give them a bigger head, shorter
+    // legs and arms, and narrower shoulders. (Clothes, hair and the cap all follow the bones.)
+    {
+      this.root.updateMatrixWorld(true);
+      const inv = this.root.matrixWorld.clone().invert();
+      const footY = () => { const f = bones.get("foot_l"); return f ? VC.setFromMatrixPosition(f.matrixWorld).applyMatrix4(inv).y : 0; };
+      const before = footY();
+      for (const [n, s] of CHILD) bones.get(n)?.scale.multiplyScalar(s);
+      this.root.updateMatrixWorld(true);
+      // shorter legs leave the feet in the air: the whole body comes down to meet the ground
+      this.legLift = footY() - before;
     }
 
     for (const n of BONES) {
@@ -789,6 +876,8 @@ export class Human {
   private rideT = 0;
   private footOff = [0, 0];
   private drop = 0;
+  /** How far the body is lowered so a child's shorter legs reach the ground (model units). */
+  private legLift = 0;
   private lookYaw = 0;
   private readonly guard = new BoneGuard();
   private lookPitch = 0;
@@ -813,7 +902,8 @@ export class Human {
 
   /** World units per model unit (the model sits inside a scaled kid). */
   private unit(): number {
-    return this.root.getWorldScale(V1).y;
+    // (shorter legs take shorter steps)
+    return this.root.getWorldScale(V1).y * CHILD_LEG;
   }
 
   private tick(dt: number): void {
@@ -896,7 +986,7 @@ export class Human {
     const drop = Math.max(0, -Math.min(this.footOff[0], this.footOff[1])) + (grounded ? squat : 0);
     this.drop = drop;
     const parentScale = this.root.parent ? this.root.parent.getWorldScale(V2).y : 1;
-    this.root.position.y = -drop / parentScale;
+    this.root.position.y = -drop / parentScale - this.legLift;
     if (drop < 0.004 && Math.abs(this.footOff[0]) < 0.004 && Math.abs(this.footOff[1]) < 0.004) return;
     this.root.updateMatrixWorld(true);
     for (let i = 0; i < 2; i++) {

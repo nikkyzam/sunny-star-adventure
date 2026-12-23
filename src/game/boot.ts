@@ -91,6 +91,9 @@ declare global {
     __gameDebug?: () => {
       state: string;
       px: number; py: number; pz: number;
+      /** Which way kid 1 faces. */
+      facing: number;
+      gfx: { pref: string; simple: boolean; ratio: number; shadow: number };
       p2x: number; p2y: number; p2z: number;
       players: number;
       canJump: boolean;
@@ -449,6 +452,49 @@ export function startGame(canvas: HTMLCanvasElement): void {
   hud.setBest(highScore.get());
   hud.setKidName(nameText(profile.name));
   hud.setEasy(profile.easy);
+
+  // ── Graphics: best, or simple for older tablets and school laptops ──────────────────────────
+  // Simple draws fewer pixels (no extra sharpness on high-density screens) and softer, cheaper
+  // shadows. On "auto" the game watches how smoothly it runs for the first moments of play and
+  // quietly switches to simple if it's struggling. ?gfx=simple|best tries one without saving it.
+  const gfxParam = new URLSearchParams(location.search).get("gfx");
+  let gfxPref: "auto" | "best" | "simple" = gfxParam === "simple" || gfxParam === "best" ? gfxParam : profile.graphics;
+  let gfxSimple = false;
+  const applyGraphics = (simple: boolean) => {
+    gfxSimple = simple;
+    renderer.setPixelRatio(simple ? Math.min(window.devicePixelRatio, 1) : Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    const size = simple ? 1024 : 2048;
+    if (sun.shadow.mapSize.x !== size) {
+      sun.shadow.mapSize.set(size, size);
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+    }
+    const type = simple ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    if (renderer.shadowMap.type !== type) {
+      renderer.shadowMap.type = type;
+      scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) for (const mm of Array.isArray(m) ? m : [m]) mm.needsUpdate = true; });
+    }
+    hud.setGraphics(gfxPref, gfxSimple);
+  };
+  applyGraphics(gfxPref === "simple" || (gfxPref === "auto" && softwareGl));
+  // the smoothness check: frame times over the first 8 seconds of play
+  // (the first 2 seconds of play are still loading, so only the 8 seconds after them count)
+  const gfxWatch = { warm: 0, t: 0, frames: 0, last: 0, done: false };
+  const watchGraphics = () => {
+    if (gfxWatch.done || gfxPref !== "auto" || gfxSimple || !sm.is("playing") || document.hidden) { gfxWatch.last = 0; return; }
+    const now = performance.now();
+    const dt = gfxWatch.last ? now - gfxWatch.last : 0;
+    gfxWatch.last = now;
+    if (!dt || dt > 500) return;
+    if (gfxWatch.warm < 2000) { gfxWatch.warm += dt; return; }
+    gfxWatch.t += dt;
+    gfxWatch.frames++;
+    if (gfxWatch.t > 8000) {
+      gfxWatch.done = true;
+      if (gfxWatch.frames / (gfxWatch.t / 1000) < 32) applyGraphics(true);
+    }
+  };
   setTeachButton(plan, linkPlan ? linkPlan.picks.length + linkPlan.own.length : 0);
   hud.buildOutfits(OUTFITS.map((o) => o.jacket), profile.outfit, (i) => {
     profile.outfit = i;
@@ -567,7 +613,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   let poolDone = false, golden = 0, campDone = false, crabToast = 0;
   const toaster = new Toaster(scene);
   /** Butterflies let go together, paper boats sailed to the flag, and fireflies on golden evenings. */
-  let potDone = false, honeyDone = false;
+  let potDone = false, honeyDone = false, eggsDone = false, goatDone = false;
   let flutterDone = false, boatDone = false, fireflies: Fireflies | null = null;
   /** Today's challenge and surprise (Adventure Island only), and the bottle if one's washed up. */
   let daily: Daily | null = null, bottle: Bottle | null = null, dailyToldAt = -1;
@@ -686,6 +732,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     boatDone = false;
     potDone = false;
     honeyDone = false;
+    eggsDone = false;
+    goatDone = false;
     hopNext = 0;
     hopAway = 0;
     hopDone = false;
@@ -1205,6 +1253,55 @@ export function startGame(canvas: HTMLCanvasElement): void {
             glaze: `🎨 Dip it in ${ph.glaze} glaze. It'll be shiny!`,
             fire: "🔥 Into the hot kiln it goes…",
           }[s ?? "fire"]);
+        } };
+      }
+      // the hen yard: pick up eggs, see a chick hatch, scatter grain
+      for (const hh of world.henHouses) {
+        if (Math.hypot(p.pos.x - hh.centre.x, p.pos.z - hh.centre.z) > 4.5) continue;
+        const egg = hh.eggs.find((e) => Math.hypot(p.pos.x - e.at.x, p.pos.z - e.at.z) < 1.1 && Math.abs(p.pos.y - e.at.y) < 1.3);
+        if (egg) return { kid: p, icon: "🥚", label: "Pick up the egg", gesture: "reach", at: egg.at, go: () => {
+          const n = hh.pick(egg.i);
+          audio.sfx("pop");
+          if (n < 3) hud.showToast(`🥚 An egg! Into the basket it goes. (${n} of 3)`);
+          else {
+            dailyNote({ e: "eggs" });
+            audio.sfx("win");
+            if (!eggsDone) {
+              eggsDone = true;
+              earn(10);
+              hud.setCoins(bank);
+              cheerNear(hh.centre, 12);
+              hud.showToast(`🧺 All 3 eggs found! +10 coins "He shall cover thee with his feathers, and under his wings shalt thou trust." (Psalm 91:4)${hh.hatchReady ? " Listen… peep peep! Something's in the nest box!" : ""}`);
+            } else hud.showToast(`🧺 All 3 eggs in the basket!${hh.hatchReady ? " Listen… peep peep! Something's in the nest box!" : ""}`);
+          }
+        } };
+        if (hh.hatchReady && Math.hypot(p.pos.x - hh.nest.x, p.pos.z - hh.nest.z) < 1.3) return { kid: p, icon: "🐣", label: "Look in the nest box", gesture: "reach", at: hh.nest.clone(), go: () => {
+          hh.hatch();
+          audio.sfx("peep");
+          particles.burst(hh.nest.x, hh.nest.y + 0.1, hh.nest.z, 0xffde59, 10, 1, 0.3, 3);
+          hud.showToast("🐣 Crack… crack… a fluffy little chick! It runs off to find its mother.");
+        } };
+        if (Math.hypot(p.pos.x - hh.bucket.x, p.pos.z - hh.bucket.z) < 1.2) return { kid: p, icon: "🌾", label: "Scatter some grain", gesture: "reach", at: hh.bucket.clone(), go: () => {
+          const ahead = new THREE.Vector3(p.pos.x + Math.sin(p.facing) * 1.1, p.pos.y, p.pos.z + Math.cos(p.facing) * 1.1);
+          hh.scatter(ahead);
+          audio.sfx("cluck");
+          hud.showToast("🌾 Here, chick-chick-chick! The hens come running to peck up the grain.");
+        } };
+      }
+      // the goat pen: hay, a brush, and play
+      for (const gp of world.goatPens) {
+        const gpos = gp.goat;
+        if (gp.busy || Math.hypot(p.pos.x - gpos.x, p.pos.z - gpos.z) > 1.4 || Math.abs(p.pos.y - gpos.y) > 1.2) continue;
+        return { kid: p, icon: gp.next === "hay" ? "🌾" : gp.next === "brush" ? "🪮" : "🐐", label: gp.label, gesture: "reach", at: gpos.clone().setY(gpos.y + 0.5), go: () => {
+          p.facing = Math.atan2(gpos.x - p.pos.x, gpos.z - p.pos.z);
+          p.group.rotation.y = p.facing;
+          const s = gp.give();
+          audio.sfx(s === "play" ? "boing" : "maa");
+          hud.showToast({
+            hay: "🌾 Poppy trots over to the hay rack. Munch, munch, munch!",
+            brush: "🪮 Brush, brush… Poppy shuts her eyes and wags her tail. She loves it!",
+            play: "🐐 Ready, set… Poppy leaps up onto the big spool!",
+          }[s]);
         } };
       }
       // the beehive: puff the smoker, lift out a honey frame, pour the honey into a jar
@@ -3225,6 +3322,15 @@ export function startGame(canvas: HTMLCanvasElement): void {
         hud.setKidName(nameText(profile.name));
         audio.sfx("ui");
         break;
+      case "gfx":
+        gfxPref = gfxPref === "auto" ? "best" : gfxPref === "best" ? "simple" : "auto";
+        profile.graphics = gfxPref;
+        saveProfile(profile);
+        // (back on auto, it measures again)
+        Object.assign(gfxWatch, { warm: 0, t: 0, frames: 0, last: 0, done: false });
+        applyGraphics(gfxPref === "simple" || (gfxPref === "auto" && softwareGl));
+        audio.sfx("ui");
+        break;
       case "easy":
         profile.easy = !profile.easy;
         saveProfile(profile);
@@ -4097,6 +4203,30 @@ export function startGame(canvas: HTMLCanvasElement): void {
         cheerNear(ph.centre, 12);
         hud.showToast(`🏺 Out of the kiln: your ${last.glaze} ${last.shape}, on the shelf for everyone to see! +10 coins "As the clay is in the potter's hand, so are ye in mine hand." (Jeremiah 18:6)`);
       } else hud.showToast(`🏺 Out of the kiln: your ${last.glaze} ${last.shape}! It's on the shelf.`);
+    }
+    for (const hh of world.henHouses) {
+      const dk = Math.hypot(players[0].pos.x - hh.centre.x, players[0].pos.z - hh.centre.z);
+      if (dk > 40) continue;
+      const r = hh.update(dt, players.map((k) => k.pos));
+      if (r.cluck && dk < 8) audio.sfx("cluck");
+      if (r.peep && dk < 6) audio.sfx("peep");
+      if (r.laid && dk < 12) hud.showToast("🐔 Bok bok! The hens have laid some more eggs. Can you find them?");
+    }
+    for (const gp of world.goatPens) {
+      const dk = Math.hypot(players[0].pos.x - gp.centre.x, players[0].pos.z - gp.centre.z);
+      if (dk > 40) continue;
+      const r = gp.update(dt, players.map((k) => k.pos));
+      if (r.maa && dk < 9) audio.sfx("maa");
+      if (!r.allThree) continue;
+      dailyNote({ e: "goat" });
+      if (!goatDone) {
+        goatDone = true;
+        earn(10);
+        hud.setCoins(bank);
+        audio.sfx("win");
+        cheerNear(gp.centre, 12);
+        hud.showToast(`🐐 Poppy had hay, a brush and a game. She's a happy goat! +10 coins "The high hills are a refuge for the wild goats." (Psalm 104:18)`);
+      } else hud.showToast("🐐 Poppy's happy! Maa!");
     }
     for (const ap of world.apiaries) {
       const dk = Math.hypot(players[0].pos.x - ap.hive.x, players[0].pos.z - ap.hive.z);
@@ -5034,6 +5164,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       input.clearActions(); // presses not consumed this step must not fire later elsewhere
     },
     render: () => {
+      watchGraphics();
       const film = window.__filmCam;
       if (film) {
         filmSave.pos.copy(camera.position);
@@ -5105,6 +5236,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
   window.__gameDebug = () => ({
     state: sm.state,
     px: players[0].pos.x, py: players[0].pos.y, pz: players[0].pos.z,
+    facing: players[0].facing,
+    gfx: { pref: gfxPref, simple: gfxSimple, ratio: renderer.getPixelRatio(), shadow: sun.shadow.mapSize.x },
     p2x: players[1]?.pos.x ?? 0, p2y: players[1]?.pos.y ?? 0, p2z: players[1]?.pos.z ?? 0,
     players: players.length,
     canJump: players[0].canJump,
@@ -5212,6 +5345,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
         skipping: world.skippers.map((sk) => ({ pile: sk.pile.toArray(), dir: sk.dir, busy: sk.busy, touches: sk.touches, best: skipBest, throws: skipThrows, done: skipDone })),
         daily: daily ? { day: daily.plan.day, tasks: daily.card(), surprise: daily.plan.surprise, found: daily.surpriseFound, complete: daily.complete, stars: daily.stars, bottle: bottle ? { at: bottle.at.toArray(), opened: bottle.opened } : null } : null,
         pottery: world.potteries.map((ph) => ({ seat: ph.seat.toArray(), wheel: ph.wheel.toArray(), next: ph.next, busy: ph.busy, made: ph.made, done: potDone })),
+        hens: world.henHouses.map((hh) => ({ centre: hh.centre.toArray(), bucket: hh.bucket.toArray(), nest: hh.nest.toArray(), eggs: hh.eggs.map((e) => e.at.toArray()), found: hh.found, hatchReady: hh.hatchReady, chicks: hh.chicks, grain: hh.grain, hens: hh.hens, done: eggsDone })),
+        goat: world.goatPens.map((gp) => ({ centre: gp.centre.toArray(), at: gp.goat.toArray(), next: gp.next, busy: gp.busy, had: gp.had, onTop: gp.onTop, done: goatDone })),
         apiary: world.apiaries.map((ap) => ({ hive: ap.hive.toArray(), stand: ap.stand.toArray(), next: ap.next, calm: ap.calm, jars: ap.jars, bees: ap.bees, done: honeyDone })),
         meadow: world.meadows.map((bm) => ({ centre: bm.centre.toArray(), jar: bm.jar.toArray(), inJar: [...bm.inJar], flies: bm.where, done: flutterDone })),
         boats: world.paperBoats.map((pb) => ({ table: pb.table.toArray(), flag: pb.flag.toArray(), afloat: pb.afloat, boat: pb.boat.toArray(), soggy: pb.soggy, done: boatDone })),

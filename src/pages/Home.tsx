@@ -92,6 +92,7 @@ export default function Home() {
               </div>
               <button className="mini-btn wide" data-action="dress">🎨 Dress up &amp; pick a pet</button>
               <button id="btn-easy" className="mini-btn wide" data-action="easy" />
+              <button id="btn-gfx" className="mini-btn wide" data-action="gfx" />
             </div>
             <div className="btn-col">
               <button className="big-btn primary" data-action="play">▶ Play</button>

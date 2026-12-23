@@ -53,6 +53,8 @@ export interface Profile {
   pet: number;
   name: [number, number];
   easy: boolean;
+  /** Graphics: "auto" picks simple by itself on a slow device; "simple" is lighter for older tablets and school laptops. */
+  graphics: "auto" | "best" | "simple";
 }
 
 const KEY = "profile";
@@ -130,6 +132,7 @@ export function loadProfile(): Profile {
     pet: raw?.pet === undefined ? 1 : safePet(raw.pet), // everyone starts with a puppy
     name: raw?.name ? safeName(raw.name) : randomName(),
     easy: raw?.easy ?? true, // the youngest players shouldn't meet a game-over screen by default
+    graphics: raw?.graphics === "best" || raw?.graphics === "simple" ? raw.graphics : "auto",
   };
 }
 

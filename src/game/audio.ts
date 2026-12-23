@@ -12,7 +12,7 @@
 export type SfxId =
   | "jump" | "doublejump" | "land" | "boing" | "stomp" | "star" | "hurt"
   | "portal" | "checkpoint" | "ui" | "win" | "lose" | "unlock" | "fall"
-  | "coin" | "chest" | "buddy" | "powerup" | "honk" | "splash" | "talk" | "pet" | "munch" | "baa" | "rustle" | "meow" | "coo" | "dig" | "bell" | "roar" | "whee" | "fireworks" | "burner" | "pop" | "quack" | "clatter" | "woof" | "plip" | "plop" | "crackle" | "click" | "buzz";
+  | "coin" | "chest" | "buddy" | "powerup" | "honk" | "splash" | "talk" | "pet" | "munch" | "baa" | "rustle" | "meow" | "coo" | "dig" | "bell" | "roar" | "whee" | "fireworks" | "burner" | "pop" | "quack" | "clatter" | "woof" | "plip" | "plop" | "crackle" | "click" | "buzz" | "cluck" | "peep" | "maa";
 
 export type TrackId = "meadow" | "island" | "city" | "snow";
 
@@ -431,6 +431,17 @@ export class AudioSystem {
       case "buzz":
         // bees busy at the flowers: a soft, wavering hum
         for (const [f, d] of [[220, 0], [233, 0.05], [208, 0.1]] as const) this.blip("sawtooth", f, f * 1.04, t + d, 0.7, 0.025);
+        break;
+      case "cluck":
+        // bok-bok-bok-bagawk
+        for (const [d, f] of [[0, 520], [0.13, 500], [0.26, 540], [0.42, 700]] as const) this.blip("square", f, f * 0.7, t + d, d > 0.4 ? 0.16 : 0.07, 0.035);
+        break;
+      case "peep":
+        for (const d of [0, 0.18]) this.blip("sine", 3200, 2600, t + d, 0.09, 0.05);
+        break;
+      case "maa":
+        // a little goat's "maa-a-a": a wobbly bleat
+        for (let i = 0; i < 5; i++) this.blip("sawtooth", 330 + (i % 2) * 40, 300 + (i % 2) * 40, t + i * 0.09, 0.11, 0.035);
         break;
       case "click":
         // a little crab's claws: tick-tick
