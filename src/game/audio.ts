@@ -12,7 +12,7 @@
 export type SfxId =
   | "jump" | "doublejump" | "land" | "boing" | "stomp" | "star" | "hurt"
   | "portal" | "checkpoint" | "ui" | "win" | "lose" | "unlock" | "fall"
-  | "coin" | "chest" | "buddy" | "powerup" | "honk" | "splash" | "talk" | "pet" | "munch" | "baa" | "rustle" | "meow" | "coo" | "dig" | "bell" | "roar" | "whee" | "fireworks" | "burner" | "pop" | "quack" | "clatter" | "woof" | "plip" | "plop" | "crackle" | "click" | "buzz" | "cluck" | "peep" | "maa";
+  | "coin" | "chest" | "buddy" | "powerup" | "honk" | "splash" | "talk" | "pet" | "munch" | "baa" | "rustle" | "meow" | "coo" | "dig" | "bell" | "roar" | "whee" | "fireworks" | "burner" | "pop" | "quack" | "clatter" | "woof" | "plip" | "plop" | "crackle" | "click" | "buzz" | "cluck" | "peep" | "maa" | "whistle" | "chuff";
 
 export type TrackId = "meadow" | "island" | "city" | "snow";
 
@@ -457,6 +457,20 @@ export class AudioSystem {
         break;
       case "peep":
         for (const d of [0, 0.18]) this.blip("sine", 3200, 2600, t + d, 0.09, 0.05);
+        break;
+      case "whistle":
+        // a little steam whistle: two notes sounding together, "toot-toooot"
+        for (const [d, len] of [[0, 0.22], [0.3, 0.75]] as const) {
+          this.blip("triangle", 880, 870, t + d, len, 0.09);
+          this.blip("triangle", 1108, 1095, t + d, len, 0.07);
+          this.blip("sine", 1320, 1310, t + d, len, 0.03);
+          this.hiss("bandpass", 2600, 2400, t + d, len, 0.035);
+        }
+        break;
+      case "chuff":
+        // one puff of the engine: a soft steamy "chff"
+        this.hiss("bandpass", 900, 500, t, 0.12, 0.07);
+        this.hiss("lowpass", 400, 200, t, 0.08, 0.05);
         break;
       case "maa":
         // a little goat's "maa-a-a": a wobbly bleat

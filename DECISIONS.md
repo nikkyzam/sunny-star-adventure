@@ -3,6 +3,43 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-23: the Sunset Line, a little steam train over the sea (the user chose "More fun things")
+
+- **What it is:** a miniature railway, the kind found in a park, in `src/game/train.ts`:
+  - A green steam engine (brass bands and dome, a tall chimney, red wheels with moving coupling rods, a cowcatcher and a lamp) pulls two open carriages, one yellow and one pink, each with striped canopies and two benches.
+  - It runs from **Seaside Halt** on the main island's east beach, past the little sandbar, over a wooden trestle bridge to **Sunset Island** station. It goes round Sunset Island's west meadow and comes back over a second bridge, so it always runs forwards.
+  - The bridges have piers, side beams and railings.
+  - The stations have brick platforms with paving and a white edge line, a striped canopy, a bench, a blue name board and a brass bell on a post.
+  - The engine puffs steam with every half turn of its wheels, with a lazy puff while it stands. It toots as it leaves and as it comes in, with a "chff" sound when you're close.
+- **Why a train, and why there:** the main island is now full, but the sea between the east beach and Sunset Island was empty. Sunset Island could only be reached by boat, so most children never saw it. Now there's a fun way there that small children can manage. Fisher Finn moved off the bridge's landing to stand by the new station, and he and Captain Coral now mention the train.
+- **It runs to a timetable worked out from the clock**, not from when the level loaded. It stands 11 seconds at each station, and one round trip is about 53 seconds. So:
+  - friends playing online see the same train in the same place, and can sit in it together (riding shows 🚂 on their name tag);
+  - the station bell can say exactly when the next train comes.
+
+  Because of this, ringing the bell doesn't make the train leave sooner.
+- **Playing:**
+  - **Getting on:** wait on the platform. When the train is in, the button says "🚂 Hop in", which puts you on the nearest free bench. There are 4 seats, enough for both local players.
+  - **On the move:** the button reads "Toot toot!" and blows the whistle, so a child can't fall off over the sea.
+  - **At a station:** the button reads "Hop off", and so does pushing the stick or a move key.
+  - **First ride across:** riding all the way to Sunset Island the first time gives +10 coins and Psalm 121:8 ("The LORD shall preserve thy going out and thy coming in…").
+  - **The bell:** "Ring the station bell" says "All aboard! It leaves in N seconds" or "The train will be here in N seconds".
+  - **Safety:** a child standing on the rails gets nudged aside by the train, never run over.
+  - **Daily challenge:** a new task, "Ride the train to the other station".
+- **Tests:** new `shots-train`:
+  - two stations
+  - the train standing at Seaside Halt, and getting on
+  - sitting at carriage height
+  - pulling out, and the whistle on the move without falling off
+  - the button saying "Toot toot!"
+  - riding over the sea
+  - arriving at Sunset Island with the coins and verse
+  - hopping off onto the platform
+  - the bell saying when the train comes
+  - a child on the track being nudged off
+  - no errors
+
+  Pictures 99-train-*: halt, engine, aboard, bridge, sunset, and the whole line from above. The daily test's days still fit with the train in the mix. The full suite is now 45 tests.
+
 ## 2026-12-23: sell-ready polish, round 2 (the user chose "Sell-ready polish" again)
 
 - **Friends online now see what each other is doing.** Before, only position, stickers and stars travelled between players. A friend sitting on a throne, swing or carousel, or riding a horse, looked to everyone else like they were sitting in a **car**: the "riding" flag meant "in a car" to the other player, and every mount sets it. Fixed, and more:

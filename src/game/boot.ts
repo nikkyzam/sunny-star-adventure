@@ -210,7 +210,7 @@ interface Remote {
  * What a friend is doing, sent as a number and shown as an icon on their name tag. Their horse,
  * swing or carousel lives in their own game, so without this they'd look like they're floating.
  */
-const ACTS = ["", "🐴", "🫏", "🦙", "🐉", "🎈", "👑", "🛝", "🌳", "🎠", "🧸", "🧗", "🚒", "🎠", "🎡"] as const;
+const ACTS = ["", "🐴", "🫏", "🦙", "🐉", "🎈", "👑", "🛝", "🌳", "🎠", "🧸", "🧗", "🚒", "🎠", "🎡", "🚂"] as const;
 
 /** Untrusted number from the network: finite and inside the play space, else 0. */
 function num(v: unknown, lim = 500): number {
@@ -599,7 +599,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
   // ── Animal and Ferris-wheel rides ────────────────────────────────────────
   /** Kids on an animal's back or in a Ferris-wheel gondola (the Car rides keep their own seats). */
-  const mounts = new Map<Player, "animal" | "dragon" | "balloon" | "throne" | "slide" | "swing" | "roundabout" | "seesaw" | "zip" | "pole" | "carousel" | { cab: number; turned: number; down: boolean }>();
+  const mounts = new Map<Player, "animal" | "dragon" | "balloon" | "throne" | "slide" | "swing" | "roundabout" | "seesaw" | "zip" | "pole" | "carousel" | "train" | { cab: number; turned: number; down: boolean }>();
   /** Kids wearing the throne's crown: the hat they had before (it comes back when they leave the castle). */
   const crowned = new Map<Player, { hat: number; x: number; z: number }>();
   /** Kids whooshing down a helter-skelter: how far along (metres) and how fast. */
@@ -620,6 +620,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
   const played = new Set<number>();
   let bandDone = false, treeTopFirst = false;
   /** Kids on a carousel horse: which carousel and horse, how long on, and how far it's turned since. */
+  /** Kids on the train: which seat, which station they got on at. */
+  const trainRiding = new Map<Player, { seat: number; from: number; t: number }>();
+  let trainDone = false, trainTooted = false;
+  const TRAIN_SEAT = new THREE.Vector3();
   const carouseling = new Map<Player, { cs: World["carousels"][number]; h: number; t: number; was: number; laps: number }>();
   /** The carousel's music box: which note of "Twinkle, Twinkle" next, and when. */
   let musicBox = { i: 0, next: 0 };
@@ -734,6 +738,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     poling.clear();
     for (const p of carouseling.keys()) { p.riding = false; p.saddle = null; }
     carouseling.clear();
+    trainRiding.clear();
+    trainDone = false;
     carouselFirst = false;
     goalsScored = 0;
     applesCarried = 0;
@@ -781,7 +787,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   }
 
   /** What a walking kid could climb on right now: an animal or the Ferris wheel. */
-  function mountInReach(): { kid: Player; what: "animal" | "ferris" | "dragon" | "balloon" | "throne" | "slide" | "swing" | "roundabout" | "seesaw" | "zip" | "pole" | "carousel"; icon: string } | null {
+  function mountInReach(): { kid: Player; what: "animal" | "ferris" | "dragon" | "balloon" | "throne" | "slide" | "swing" | "roundabout" | "seesaw" | "zip" | "pole" | "carousel" | "train"; icon: string } | null {
     const gate = world.ferrisGate;
     for (const p of players) {
       if (p.riding) continue;
@@ -803,9 +809,47 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (csN && carouselFree(csN, p) >= 0) return { kid: p, what: "carousel", icon: "🎠" };
       const ssN = seesawNear(p);
       if (ssN && !ssN.ride) return { kid: p, what: "seesaw", icon: "🧸" };
+      if (trainSeatFor(p) >= 0) return { kid: p, what: "train", icon: "🚂" };
       if (gate && Math.hypot(p.pos.x - gate.x, p.pos.z - gate.z) < 3 && Math.abs(p.pos.y - gate.y) < 2) return { kid: p, what: "ferris", icon: "🎡" };
     }
     return null;
+  }
+
+  /** A free seat for a kid on the platform while the train is in (-1 if not). */
+  function trainSeatFor(p: Player): number {
+    const tr = world.trains[0];
+    if (!tr) return -1;
+    const at = tr.stoppedAt();
+    if (at < 0 || tr.leavesIn() < 0.8) return -1;
+    const st = tr.stations[at];
+    if (Math.abs(p.pos.x - st.platform.x) > 3.2 || Math.abs(p.pos.z - st.platform.z) > 1.6 || Math.abs(p.pos.y - st.platform.y) > 0.9) return -1;
+    const taken = new Set([...trainRiding.values()].map((v) => v.seat));
+    let best = -1, bd = Infinity;
+    for (let i = 0; i < tr.seats; i++) {
+      if (taken.has(i)) continue;
+      tr.seat(i, TRAIN_SEAT);
+      const d = TRAIN_SEAT.distanceToSquared(p.pos);
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  }
+
+  /** Off the train onto the platform it's standing at. */
+  function trainOff(p: Player): void {
+    const tr = world.trains[0];
+    const st = trainRiding.get(p);
+    trainRiding.delete(p);
+    mounts.delete(p);
+    p.riding = false;
+    p.seated = false;
+    const at = tr?.stoppedAt() ?? -1;
+    if (!tr || !st || at < 0) return;
+    const b = tr.stations[at].board;
+    p.pos.set(b.x + (st.seat - 1.5) * 0.7, b.y + 0.05, b.z - 0.1);
+    p.vel.set(0, 0, 0);
+    p.facing = Math.PI; // facing away from the track
+    p.group.rotation.y = p.facing;
+    audio.sfx("jump");
   }
 
   function throneNear(p: Player) {
@@ -923,7 +967,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     return world.slides.find((sl) => Math.hypot(p.pos.x - sl.board.x, p.pos.z - sl.board.z) < 1.6 && Math.abs(p.pos.y - sl.board.y - 0.15) < 1) ?? null;
   }
 
-  function mountUp(m: { kid: Player; what: "animal" | "ferris" | "dragon" | "balloon" | "throne" | "slide" | "swing" | "roundabout" | "seesaw" | "zip" | "pole" | "carousel" }): void {
+  function mountUp(m: { kid: Player; what: "animal" | "ferris" | "dragon" | "balloon" | "throne" | "slide" | "swing" | "roundabout" | "seesaw" | "zip" | "pole" | "carousel" | "train" }): void {
     const p = m.kid;
     p.invuln = 0;
     p.group.visible = true;
@@ -1004,6 +1048,22 @@ export function startGame(canvas: HTMLCanvasElement): void {
       spinning.set(p, { rb, h, t: 0, laps: 0, was: rb.angle });
       audio.sfx("whee");
       playHello("🎠 Hold on tight! Round and round we go… push the stick (or a move key) to hop off.");
+      return;
+    }
+    if (m.what === "train") {
+      const tr = world.trains[0];
+      const seat = trainSeatFor(p);
+      if (!tr || seat < 0) return;
+      p.riding = true;
+      p.seated = true;
+      p.vel.set(0, 0, 0);
+      mounts.set(p, "train");
+      trainRiding.set(p, { seat, from: tr.stoppedAt(), t: 0 });
+      audio.sfx("jump");
+      const next = tr.stations[(tr.stoppedAt() + 1) % tr.stations.length];
+      hud.showToast(onTouch()
+        ? `🚂 All aboard for ${next.name}! Tap 🚂 to blow the whistle · push the stick to hop off at a station`
+        : `🚂 All aboard for ${next.name}! E blows the whistle · a move key hops off at a station`);
       return;
     }
     if (m.what === "carousel") {
@@ -1108,6 +1168,15 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if (!m) return false;
     if (m === "throne") {
       standUp(p);
+      return true;
+    }
+    if (m === "train") {
+      // standing at a station: hop off; on the move: toot toot!
+      const tr = world.trains[0];
+      if (tr && tr.stoppedAt() >= 0) { trainOff(p); return true; }
+      tr?.toot();
+      audio.sfx("whistle");
+      if (!trainTooted) { trainTooted = true; hud.showToast("🚂 Toot toot! Everyone waves at the train!"); }
       return true;
     }
     if (m === "slide") return true; // no getting off halfway down!
@@ -1277,6 +1346,20 @@ export function startGame(canvas: HTMLCanvasElement): void {
             glaze: `🎨 Dip it in ${ph.glaze} glaze. It'll be shiny!`,
             fire: "🔥 Into the hot kiln it goes…",
           }[s ?? "fire"]);
+        } };
+      }
+      // the station bells
+      for (const tr of world.trains) {
+        const bi = tr.stations.findIndex((st) => Math.hypot(p.pos.x - st.bell.x, p.pos.z - st.bell.z) < 1.1 && Math.abs(p.pos.y - st.bell.y) < 1);
+        if (bi < 0) continue;
+        const st = tr.stations[bi];
+        return { kid: p, icon: "🔔", label: "Ring the station bell", gesture: "reach", at: st.bell.clone().setY(st.bell.y + 1.3), go: () => {
+          tr.ringBell(bi);
+          audio.sfx("bell");
+          const due = Math.ceil(tr.dueIn(bi));
+          hud.showToast(tr.stoppedAt() === bi
+            ? `🔔 Ding ding! All aboard! The train leaves in ${Math.max(1, Math.ceil(tr.leavesIn()))} seconds.`
+            : `🔔 Ding ding! The train will be here in ${due} seconds. Wait on the platform!`);
         } };
       }
       // the hen yard: pick up eggs, see a chick hatch, scatter grain
@@ -2323,6 +2406,18 @@ export function startGame(canvas: HTMLCanvasElement): void {
         p.facing = st.ss.facing;
         p.group.rotation.y = p.facing;
         if (st.ups === 4) { st.ups++; hud.showToast("🧸 Up and down with Teddy! \"A friend loves at all times.\" (Proverbs 17:17)"); }
+        continue;
+      }
+      if (m === "train") {
+        const st = trainRiding.get(p);
+        const tr = world.trains[0];
+        if (!st || !tr) { p.riding = false; p.seated = false; mounts.delete(p); continue; }
+        st.t += dt;
+        const a = axes(i);
+        if (st.t > 0.8 && tr.stoppedAt() >= 0 && Math.hypot(a.wishX, a.wishZ) > 0.3) { trainOff(p); continue; }
+        p.facing = tr.seat(st.seat, p.pos);
+        p.group.rotation.y = p.facing;
+        p.vel.set(0, 0, 0);
         continue;
       }
       if (m === "throne") {
@@ -3998,7 +4093,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       const k = herds.ridden(p);
       return k === "donkey" ? 2 : k === "alpaca" ? 3 : 1;
     }
-    return ({ dragon: 4, balloon: 5, throne: 6, slide: 7, swing: 8, roundabout: 9, seesaw: 10, zip: 11, pole: 12, carousel: 13 } as const)[m] ?? 0;
+    return ({ dragon: 4, balloon: 5, throne: 6, slide: 7, swing: 8, roundabout: 9, seesaw: 10, zip: 11, pole: 12, carousel: 13, train: 15 } as const)[m] ?? 0;
   }
 
   function updateRemotes(dt: number): void {
@@ -4273,6 +4368,29 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (r.cluck && dk < 8) audio.sfx("cluck");
       if (r.peep && dk < 6) audio.sfx("peep");
       if (r.laid && dk < 12) hud.showToast("🐔 Bok bok! The hens have laid some more eggs. Can you find them?");
+    }
+    for (const tr of world.trains) {
+      const ev = tr.update(dt);
+      const dk = players[0].pos.distanceTo(tr.engine);
+      if (ev.whistle && dk < 40) audio.sfx("whistle");
+      if (ev.chuff && dk < 16) audio.sfx("chuff");
+      // nobody gets run over: the train nudges walking kids off the track
+      for (const k of players) if (!k.riding && tr.pushOut(k.pos)) k.vel.set(0, k.vel.y, 0);
+      if (ev.arrived >= 0) {
+        const aboard = [...trainRiding.entries()];
+        if (aboard.length && ev.arrived !== aboard[0][1].from) {
+          const st = tr.stations[ev.arrived];
+          for (const [, r] of aboard) r.from = ev.arrived;
+          dailyNote({ e: "train" });
+          if (ev.arrived === 1 && !trainDone) {
+            trainDone = true;
+            earn(10);
+            hud.setCoins(bank);
+            audio.sfx("win");
+            hud.showToast(`🌅 ${st.name}! You rode the train all the way over the sea! +10 coins "The LORD shall preserve thy going out and thy coming in from this time forth, and even for evermore." (Psalm 121:8)`);
+          } else hud.showToast(`${st.icon} ${st.name}! Hop off here, or stay on for the ride back.`);
+        }
+      }
     }
     for (const gp of world.goatPens) {
       const dk = Math.hypot(players[0].pos.x - gp.centre.x, players[0].pos.z - gp.centre.z);
@@ -4753,7 +4871,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if (launchT >= 0) hud.setCarUi(null);
     else if (ride) hud.setCarUi(inRide ? "out" : "in", RIDE_ICON[ride.kind]);
     else if (mounted === "slide" || mounted === "zip" || mounted === "pole") hud.setCarUi(null);
-    else if (mounted) hud.setCarUi("out", mounted === "animal" ? "🐴" : mounted === "dragon" ? "🐉" : mounted === "balloon" ? "🎈" : mounted === "throne" ? "👑" : mounted === "swing" ? (swinging.get(players[0])?.sw.play ? "😄" : "🌳") : mounted === "roundabout" ? "🎠" : mounted === "seesaw" ? "🧸" : mounted === "carousel" ? "🎠" : "🎡");
+    else if (mounted === "train") {
+      // on the move the button blows the whistle; at a station it hops off
+      const moving = (world.trains[0]?.stoppedAt() ?? -1) < 0;
+      hud.setCarUi("out", moving ? "🚂" : "🚪", moving ? "Toot toot!" : "Hop off");
+    } else if (mounted) hud.setCarUi("out", mounted === "animal" ? "🐴" : mounted === "dragon" ? "🐉" : mounted === "balloon" ? "🎈" : mounted === "throne" ? "👑" : mounted === "swing" ? (swinging.get(players[0])?.sw.play ? "😄" : "🌳") : mounted === "roundabout" ? "🎠" : mounted === "seesaw" ? "🧸" : mounted === "carousel" ? "🎠" : "🎡");
     else if (canMount && canMount.what !== "ferris") hud.setCarUi("in", canMount.icon);
     else if (useNow) hud.setCarUi("in", useNow.icon, useNow.label);
     else if (canMount) hud.setCarUi("in", canMount.icon);
@@ -5410,6 +5532,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         skipping: world.skippers.map((sk) => ({ pile: sk.pile.toArray(), dir: sk.dir, busy: sk.busy, touches: sk.touches, best: skipBest, throws: skipThrows, done: skipDone })),
         daily: daily ? { day: daily.plan.day, tasks: daily.card(), surprise: daily.plan.surprise, found: daily.surpriseFound, complete: daily.complete, stars: daily.stars, bottle: bottle ? { at: bottle.at.toArray(), opened: bottle.opened } : null } : null,
         pottery: world.potteries.map((ph) => ({ seat: ph.seat.toArray(), wheel: ph.wheel.toArray(), next: ph.next, busy: ph.busy, made: ph.made, done: potDone })),
+        train: world.trains.map((tr) => ({ stations: tr.stations.map((st) => ({ name: st.name, platform: st.platform.toArray(), board: st.board.toArray(), bell: st.bell.toArray() })), at: tr.stoppedAt(), engine: tr.engine.toArray(), phase: tr.phase(), cycle: tr.cycle, standing: tr.standing, riding: [...trainRiding.values()].map((v) => v.seat), done: trainDone, shift: (sec: number) => { tr.shift += sec; } }))[0] ?? null,
         hens: world.henHouses.map((hh) => ({ centre: hh.centre.toArray(), bucket: hh.bucket.toArray(), nest: hh.nest.toArray(), eggs: hh.eggs.map((e) => e.at.toArray()), found: hh.found, hatchReady: hh.hatchReady, chicks: hh.chicks, grain: hh.grain, hens: hh.hens, done: eggsDone })),
         goat: world.goatPens.map((gp) => ({ centre: gp.centre.toArray(), at: gp.goat.toArray(), next: gp.next, busy: gp.busy, had: gp.had, onTop: gp.onTop, done: goatDone })),
         apiary: world.apiaries.map((ap) => ({ hive: ap.hive.toArray(), stand: ap.stand.toArray(), next: ap.next, calm: ap.calm, jars: ap.jars, bees: ap.bees, done: honeyDone })),

@@ -45,6 +45,7 @@ import { buildLemonadeStand, buildStoneSkipping, type LemonadeStand, type StoneS
 import { buildPotteryHut, type PotteryHut } from "./pottery";
 import { buildApiary, type Apiary } from "./bees";
 import { buildHenHouse, buildGoatPen, type HenHouse, type GoatPen } from "./farm";
+import { buildTrain, trainClearance, type Train } from "./train";
 import { buildButterflyMeadow, buildPaperBoats, type ButterflyMeadow, type PaperBoats } from "./meadowfun";
 import { buildCampfire, buildRockPool, type Campfire, type RockPool } from "./shorefun";
 import { buildCarousel, buildSnowCorner, type Carousel, type SnowCorner } from "./fairfun";
@@ -263,6 +264,8 @@ export interface LevelDef {
   pottery?: [number, number];
   /** A hen house (x, z): hens to feed, eggs to find. */
   henHouse?: [number, number];
+  /** The Sunset Line: a little steam railway from the east beach over the sea to Sunset Island. */
+  train?: boolean;
   /** A goat pen (x, z). */
   goatPen?: [number, number];
   /** Beehives and a honey stand (x, z; the bees visit the butterfly meadow's flowers). */
@@ -1036,7 +1039,7 @@ const SAND = 0xffe6a7;
  * Adventure Island: the middle of the main island is (0, -20); its beach ring is 28–36 from it.
  * Coconut Cove is a second island to the north-east, middle (46, -66), joined by a sandy causeway.
  * Pine Island is the big one to the north-west, middle (-70, -62), also joined by a causeway.
- * Sunset Island lies to the south-east, middle (62, 22), and can only be reached by boat.
+ * Sunset Island lies to the south-east, middle (62, 22), reached by boat or by the little train.
  */
 const ADVENTURE_ISLAND: LevelDef = {
   name: "Adventure Island",
@@ -1100,6 +1103,8 @@ const ADVENTURE_ISLAND: LevelDef = {
   apiary: [-9.5, -25.5],
   // a farmyard: hens on the flat grass behind the church, and a goat pen by the splash pad
   henHouse: [0.2, -41],
+  // a little steam railway from the east beach, over the sea, to Sunset Island and back
+  train: true,
   goatPen: [-14, -15.5],
   // an apple orchard in Pine Island's north meadow
   // (clear of the old well, which the Pebble quest cranks, and of the Christmas snow)
@@ -1289,7 +1294,7 @@ const ADVENTURE_ISLAND: LevelDef = {
         "Ahoy! That's my sailboat by the dock. Hop in and sail away!",
         "Pirate ships are sailing out there! Point my boat at one and press JUMP to fire the cannon.",
         "Sail west to Treasure Rock. I hear there are chests full of treasure!",
-        "Sunset Island is east of my dock. You can only get there by boat!",
+        "Sunset Island is east of my dock. Sail there, or ride the little train from Seaside Halt on the beach!",
         "The lighthouse is far to the north. Sail all the way around Coconut Cove to reach it!",
       ],
     },
@@ -1408,9 +1413,10 @@ const ADVENTURE_ISLAND: LevelDef = {
       ],
     },
     {
-      name: "Fisher Finn", x: 46.5, y: 0, z: 20, outfit: 1, hat: 0, skin: 4,
+      name: "Fisher Finn", x: 47.4, y: 0, z: 16.3, outfit: 1, hat: 0, skin: 4,
       lines: [
-        "Ahoy, sailor! Welcome to Sunset Island. Nobody can drive here, only boats!",
+        "Ahoy! Welcome to Sunset Island. No cars here: you come by boat, or on the little train!",
+        "Ring the bell on the platform: it tells you when the next train is coming!",
         "Stars hide on every beach of this island. Walk all the way around!",
       ],
     },
@@ -2390,6 +2396,7 @@ export class World {
   apiaries: Apiary[] = [];
   /** The farmyard (farm.ts). */
   henHouses: HenHouse[] = [];
+  trains: Train[] = [];
   goatPens: GoatPen[] = [];
   /** Easels and orchards (artfun.ts). */
   easels: Easel[] = [];
@@ -2937,6 +2944,7 @@ export class World {
     this.potteries = [];
     this.apiaries = [];
     this.henHouses = [];
+    this.trains = [];
     this.goatPens = [];
     this.skittleAlleys = [];
     this.easels = [];
@@ -3441,6 +3449,10 @@ export class World {
       if (def.pottery) this.potteries.push(buildPotteryHut(cw, def.pottery[0], def.pottery[1], Math.max(...[[-1.9, -1.6], [1.9, -1.6], [-1.9, 1.6], [1.9, 1.6], [0, 0]].map(([dx, dz]) => gy(def.pottery![0] + dx, def.pottery![1] + dz)))));
       if (def.apiary) this.apiaries.push(buildApiary(cw, def.apiary[0], def.apiary[1], gy(def.apiary[0], def.apiary[1]), this.meadows[0]?.flowers ?? []));
       if (def.henHouse) this.henHouses.push(buildHenHouse(cw, def.henHouse[0], def.henHouse[1], gy(def.henHouse[0], def.henHouse[1]), gy));
+      if (def.train) {
+        const sea = def.sea ?? -0.5;
+        this.trains.push(buildTrain(cw, (x, z) => { const g = this.groundAt(x, z, sea + 2); return g && g.y >= sea ? g.y : null; }, sea));
+      }
       if (def.goatPen) this.goatPens.push(buildGoatPen(cw, def.goatPen[0], def.goatPen[1], gy(def.goatPen[0], def.goatPen[1])));
       if (def.paperBoats && this.ponds[0]) { const pd = this.ponds[0]; this.paperBoats.push(buildPaperBoats(cw, pd.centre.x, pd.centre.z, pd.centre.y + 0.1, pd.r, gy(pd.centre.x + pd.r + 1, pd.centre.z))); }
       if (def.splashPad) this.splashPads.push(buildSplashPad(cw, def.splashPad[0], def.splashPad[1], gy(def.splashPad[0], def.splashPad[1])));
@@ -3465,6 +3477,8 @@ export class World {
         ...this.apiaries.map((a) => [a.hive.x + 0.3, a.hive.z + 0.6, 2.4] as [number, number, number]),
         ...this.henHouses.map((h) => [h.centre.x, h.centre.z + 0.4, 3.0] as [number, number, number]),
         ...this.goatPens.map((p) => [p.centre.x, p.centre.z, 2.7] as [number, number, number]),
+        ...(this.trains.length ? trainClearance().map(([x, z]) => [x, z, 1.1] as [number, number, number]) : []),
+        ...this.trains.flatMap((t) => t.stations.map((st) => [st.platform.x, st.platform.z, 3.2] as [number, number, number])),
         ...this.paperBoats.map((b) => [b.table.x, b.table.z, 1.2] as [number, number, number]),
         ...this.campfires.map((cf) => [cf.centre.x, cf.centre.z, 3.2] as [number, number, number]),
         ...this.lemonadeStands.map((ls) => [(ls.seller.x + ls.front.x) / 2, (ls.seller.z + ls.front.z) / 2, 2.4] as [number, number, number]),
@@ -3488,6 +3502,8 @@ export class World {
         ...this.apiaries.map((a) => [a.hive.x + 0.3, a.hive.z + 0.6, 3] as [number, number, number]),
         ...this.henHouses.map((h) => [h.centre.x, h.centre.z + 0.4, 3.4] as [number, number, number]),
         ...this.goatPens.map((p) => [p.centre.x, p.centre.z, 3.2] as [number, number, number]),
+        ...(this.trains.length ? trainClearance().map(([x, z]) => [x, z, 1.8] as [number, number, number]) : []),
+        ...this.trains.flatMap((t) => t.stations.map((st) => [st.platform.x, st.platform.z, 3.6] as [number, number, number])),
         ...this.paperBoats.map((b) => [b.table.x, b.table.z, 1.6] as [number, number, number]),
         ...this.campfires.map((cf) => [cf.centre.x, cf.centre.z, 4] as [number, number, number]),
         ...this.hopscotches.flatMap((h) => [-3, -1, 1, 3].map((dz) => [h.centre.x, h.centre.z + dz, 2.2] as [number, number, number])),
