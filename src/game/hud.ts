@@ -425,7 +425,12 @@ export class Hud {
     el("win-best").textContent = `${best}`;
   }
 
+  /** The last few messages shown (newest last), for tests. */
+  readonly toastLog: string[] = [];
+
   showToast(text: string): void {
+    this.toastLog.push(text);
+    if (this.toastLog.length > 20) this.toastLog.shift();
     this.toast.textContent = text;
     if (this.reading) this.say(text);
     this.toast.classList.add("show");

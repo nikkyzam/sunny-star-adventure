@@ -3,6 +3,29 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-24: baby sea turtles and dolphins on Sunset Island (the user chose "More fun things")
+
+- **Why here:** the new train takes children to Sunset Island, so the island needs something to do. Sea life fits a beach island, and it's gentle and real.
+- **The turtles' nest** (`src/game/turtles.ts`) is on the east beach: a low sandy mound ringed with pebbles, with a little sign ("🐢 Turtle nest · Shh! Babies!").
+  - **Uncovering it:** "Brush the sand away gently", three times. The second brush shows the eggs, and after the third they wiggle and hatch.
+  - **Six hatchlings** with patterned shells and paddling flippers crawl one after another, straight down the beach to the sea.
+  - **Helping:** the middle two get stuck behind a short piece of driftwood ("Lift the turtle over the log"), and two others topple onto their backs and wave their flippers ("Turn the baby turtle over"). That's four small helps per nest. The log was shorter after a first try where it trapped all six, which felt like a chore.
+  - **The seagull:** it circles overhead and comes down beside a turtle that has no child nearby. That turtle tucks in and waits, and walking over sends the gull flapping away with a squawk. Nothing bad ever happens to a turtle; this is a kids' game.
+  - **Reaching the sea:** each turtle splashes in and swims off. When all six are safe it's +10 coins (the first time) and Matthew 18:14 ("It is not the will of your Father which is in heaven, that one of these little ones should perish"). Forty seconds later there's a new mound to uncover.
+- **Dolphins:** a pod of three swims round Sunset Island just offshore, which takes them under the train bridge too, so children on the train see them.
+  - They're smooth grey-blue with pale tummies, fins and moving tails. Each leaps out in a big arc every few seconds, with splashes and happy clicks and whistles.
+  - The first time one leaps near a child, it's +5 coins and Psalm 104:25 ("So is this great and wide sea, wherein are things creeping innumerable, both small and great beasts").
+- **New sounds:** a seagull's "kee-ow" and a dolphin's clicks and whistle, both made in code like the others.
+- **Daily challenge:** a new task, "Help the baby turtles reach the sea".
+- **Tests:** new `shots-turtles`:
+  - the nest, three brushes, and the hatching
+  - the seagull landing by a lonely turtle, the turtle hiding, and the gull flapping off when a child walks over
+  - every toppled and stuck turtle helped, and all six reaching the sea with the coins and verse
+  - three dolphins, a leap nearby, and the message with Psalm 104:25
+  - no errors
+
+  The game now keeps its last 20 messages for tests (`toasts` in the debug view), because messages replace each other quickly. Pictures 99-turtles-*: nest, eggs, hatchlings, gull, stuck, flipped, dolphin. `shots-daily` now plays day 20048, since the new task changed the old day's mix. The full suite is now 46 tests.
+
 ## 2026-12-23: the Sunset Line, a little steam train over the sea (the user chose "More fun things")
 
 - **What it is:** a miniature railway, the kind found in a park, in `src/game/train.ts`:

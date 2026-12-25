@@ -46,6 +46,7 @@ import { buildPotteryHut, type PotteryHut } from "./pottery";
 import { buildApiary, type Apiary } from "./bees";
 import { buildHenHouse, buildGoatPen, type HenHouse, type GoatPen } from "./farm";
 import { buildTrain, trainClearance, type Train } from "./train";
+import { buildTurtleNest, buildDolphins, type TurtleNest, type DolphinPod } from "./turtles";
 import { buildButterflyMeadow, buildPaperBoats, type ButterflyMeadow, type PaperBoats } from "./meadowfun";
 import { buildCampfire, buildRockPool, type Campfire, type RockPool } from "./shorefun";
 import { buildCarousel, buildSnowCorner, type Carousel, type SnowCorner } from "./fairfun";
@@ -266,6 +267,10 @@ export interface LevelDef {
   henHouse?: [number, number];
   /** The Sunset Line: a little steam railway from the east beach over the sea to Sunset Island. */
   train?: boolean;
+  /** A sea turtles' nest on a beach (x, z), the little ones heading away from (fromX, fromZ). */
+  turtles?: [number, number, number, number];
+  /** A pod of dolphins swimming round (x, z) at a distance r. */
+  dolphins?: [number, number, number];
   /** A goat pen (x, z). */
   goatPen?: [number, number];
   /** Beehives and a honey stand (x, z; the bees visit the butterfly meadow's flowers). */
@@ -1105,6 +1110,9 @@ const ADVENTURE_ISLAND: LevelDef = {
   henHouse: [0.2, -41],
   // a little steam railway from the east beach, over the sea, to Sunset Island and back
   train: true,
+  // sea life on Sunset Island: a turtles' nest on the east beach, and dolphins round the island
+  turtles: [76.2, 15.6, 62, 22],
+  dolphins: [62, 22, 23.5],
   goatPen: [-14, -15.5],
   // an apple orchard in Pine Island's north meadow
   // (clear of the old well, which the Pebble quest cranks, and of the Christmas snow)
@@ -2397,6 +2405,8 @@ export class World {
   /** The farmyard (farm.ts). */
   henHouses: HenHouse[] = [];
   trains: Train[] = [];
+  turtleNests: TurtleNest[] = [];
+  dolphinPods: DolphinPod[] = [];
   goatPens: GoatPen[] = [];
   /** Easels and orchards (artfun.ts). */
   easels: Easel[] = [];
@@ -2945,6 +2955,8 @@ export class World {
     this.apiaries = [];
     this.henHouses = [];
     this.trains = [];
+    this.turtleNests = [];
+    this.dolphinPods = [];
     this.goatPens = [];
     this.skittleAlleys = [];
     this.easels = [];
@@ -3453,6 +3465,12 @@ export class World {
         const sea = def.sea ?? -0.5;
         this.trains.push(buildTrain(cw, (x, z) => { const g = this.groundAt(x, z, sea + 2); return g && g.y >= sea ? g.y : null; }, sea));
       }
+      if (def.turtles || def.dolphins) {
+        const sea = def.sea ?? -0.5;
+        const land = (x: number, z: number) => { const g = this.groundAt(x, z, sea + 2); return g && g.y >= sea ? g.y : null; };
+        if (def.turtles) this.turtleNests.push(buildTurtleNest(cw, def.turtles[0], def.turtles[1], land, sea, [def.turtles[2], def.turtles[3]]));
+        if (def.dolphins) this.dolphinPods.push(buildDolphins(cw, def.dolphins[0], def.dolphins[1], def.dolphins[2], sea));
+      }
       if (def.goatPen) this.goatPens.push(buildGoatPen(cw, def.goatPen[0], def.goatPen[1], gy(def.goatPen[0], def.goatPen[1])));
       if (def.paperBoats && this.ponds[0]) { const pd = this.ponds[0]; this.paperBoats.push(buildPaperBoats(cw, pd.centre.x, pd.centre.z, pd.centre.y + 0.1, pd.r, gy(pd.centre.x + pd.r + 1, pd.centre.z))); }
       if (def.splashPad) this.splashPads.push(buildSplashPad(cw, def.splashPad[0], def.splashPad[1], gy(def.splashPad[0], def.splashPad[1])));
@@ -3478,6 +3496,7 @@ export class World {
         ...this.henHouses.map((h) => [h.centre.x, h.centre.z + 0.4, 3.0] as [number, number, number]),
         ...this.goatPens.map((p) => [p.centre.x, p.centre.z, 2.7] as [number, number, number]),
         ...(this.trains.length ? trainClearance().map(([x, z]) => [x, z, 1.1] as [number, number, number]) : []),
+        ...this.turtleNests.map((n) => [n.centre.x, n.centre.z, 3.2] as [number, number, number]),
         ...this.trains.flatMap((t) => t.stations.map((st) => [st.platform.x, st.platform.z, 3.2] as [number, number, number])),
         ...this.paperBoats.map((b) => [b.table.x, b.table.z, 1.2] as [number, number, number]),
         ...this.campfires.map((cf) => [cf.centre.x, cf.centre.z, 3.2] as [number, number, number]),
@@ -3503,6 +3522,7 @@ export class World {
         ...this.henHouses.map((h) => [h.centre.x, h.centre.z + 0.4, 3.4] as [number, number, number]),
         ...this.goatPens.map((p) => [p.centre.x, p.centre.z, 3.2] as [number, number, number]),
         ...(this.trains.length ? trainClearance().map(([x, z]) => [x, z, 1.8] as [number, number, number]) : []),
+        ...this.turtleNests.map((n) => [n.centre.x, n.centre.z, 3.5] as [number, number, number]),
         ...this.trains.flatMap((t) => t.stations.map((st) => [st.platform.x, st.platform.z, 3.6] as [number, number, number])),
         ...this.paperBoats.map((b) => [b.table.x, b.table.z, 1.6] as [number, number, number]),
         ...this.campfires.map((cf) => [cf.centre.x, cf.centre.z, 4] as [number, number, number]),

@@ -12,7 +12,7 @@
 export type SfxId =
   | "jump" | "doublejump" | "land" | "boing" | "stomp" | "star" | "hurt"
   | "portal" | "checkpoint" | "ui" | "win" | "lose" | "unlock" | "fall"
-  | "coin" | "chest" | "buddy" | "powerup" | "honk" | "splash" | "talk" | "pet" | "munch" | "baa" | "rustle" | "meow" | "coo" | "dig" | "bell" | "roar" | "whee" | "fireworks" | "burner" | "pop" | "quack" | "clatter" | "woof" | "plip" | "plop" | "crackle" | "click" | "buzz" | "cluck" | "peep" | "maa" | "whistle" | "chuff";
+  | "coin" | "chest" | "buddy" | "powerup" | "honk" | "splash" | "talk" | "pet" | "munch" | "baa" | "rustle" | "meow" | "coo" | "dig" | "bell" | "roar" | "whee" | "fireworks" | "burner" | "pop" | "quack" | "clatter" | "woof" | "plip" | "plop" | "crackle" | "click" | "buzz" | "cluck" | "peep" | "maa" | "whistle" | "chuff" | "squawk" | "dolphin";
 
 export type TrackId = "meadow" | "island" | "city" | "snow";
 
@@ -457,6 +457,18 @@ export class AudioSystem {
         break;
       case "peep":
         for (const d of [0, 0.18]) this.blip("sine", 3200, 2600, t + d, 0.09, 0.05);
+        break;
+      case "squawk":
+        // a seagull: "kee-ow"
+        this.blip("sawtooth", 1500, 900, t, 0.22, 0.05);
+        this.blip("square", 1300, 800, t + 0.02, 0.18, 0.025);
+        this.blip("sawtooth", 1400, 1000, t + 0.3, 0.12, 0.035);
+        break;
+      case "dolphin":
+        // a dolphin's happy clicks and squeaky whistle
+        for (let k = 0; k < 5; k++) this.blip("square", 3000, 2600, t + k * 0.035, 0.012, 0.03);
+        this.blip("sine", 2200, 3600, t + 0.22, 0.18, 0.05);
+        this.blip("sine", 3400, 2400, t + 0.42, 0.14, 0.04);
         break;
       case "whistle":
         // a little steam whistle: two notes sounding together, "toot-toooot"

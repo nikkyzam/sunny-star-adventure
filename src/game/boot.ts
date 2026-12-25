@@ -137,6 +137,7 @@ declare global {
       slimes: { x: number; z: number }[];
       remotes: number;
       levelIdx: number;
+      toasts: string[];
       soundOff: boolean;
       friends: { act: string; car: boolean; seated: boolean; cheered: boolean; tag: number }[];
       reward: (n: number) => void;
@@ -623,6 +624,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   /** Kids on the train: which seat, which station they got on at. */
   const trainRiding = new Map<Player, { seat: number; from: number; t: number }>();
   let trainDone = false, trainTooted = false;
+  let turtlesDone = false, gullTold = false, dolphinsSeen = false;
   const TRAIN_SEAT = new THREE.Vector3();
   const carouseling = new Map<Player, { cs: World["carousels"][number]; h: number; t: number; was: number; laps: number }>();
   /** The carousel's music box: which note of "Twinkle, Twinkle" next, and when. */
@@ -740,6 +742,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     carouseling.clear();
     trainRiding.clear();
     trainDone = false;
+    turtlesDone = false;
+    dolphinsSeen = false;
     carouselFirst = false;
     goalsScored = 0;
     applesCarried = 0;
@@ -1346,6 +1350,22 @@ export function startGame(canvas: HTMLCanvasElement): void {
             glaze: `🎨 Dip it in ${ph.glaze} glaze. It'll be shiny!`,
             fire: "🔥 Into the hot kiln it goes…",
           }[s ?? "fire"]);
+        } };
+      }
+      // the turtles' nest: uncover the eggs, then give the little ones a hand
+      for (const tn of world.turtleNests) {
+        if (Math.hypot(p.pos.x - tn.centre.x, p.pos.z - tn.centre.z) > 6) continue;
+        const need = tn.needsHelp(p.pos, 0.9);
+        if (need) return { kid: p, icon: "🐢", label: need.kind === "flip" ? "Turn the baby turtle over" : "Lift the turtle over the log", gesture: "reach", at: need.at.clone().setY(need.at.y + 0.1), go: () => {
+          tn.help(need.i);
+          audio.sfx("pop");
+          hud.showToast(need.kind === "flip" ? "🐢 Oops-a-daisy! Right way up again. Off you go, little one!" : "🐢 Up and over the log… gently down on the other side. Keep going!");
+        } };
+        if (tn.stage === "mound" && Math.hypot(p.pos.x - tn.centre.x, p.pos.z - tn.centre.z) < 1.3) return { kid: p, icon: "🖐️", label: "Brush the sand away gently", gesture: "reach", at: tn.centre.clone(), go: () => {
+          const n = tn.brush();
+          audio.sfx("dig");
+          particles.burst(tn.centre.x, tn.centre.y + 0.1, tn.centre.z, 0xe6cf98, 8, 1.2, 0.4, 4);
+          hud.showToast(n === 1 ? "🖐️ Gently… gently… brush the sand away." : n === 2 ? "🥚 Look! Little round eggs under the sand! One more brush…" : "🥚 The eggs are wiggling! Stand back and watch…");
         } };
       }
       // the station bells
@@ -4369,6 +4389,50 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (r.peep && dk < 6) audio.sfx("peep");
       if (r.laid && dk < 12) hud.showToast("🐔 Bok bok! The hens have laid some more eggs. Can you find them?");
     }
+    for (const tn of world.turtleNests) {
+      const dk = Math.hypot(players[0].pos.x - tn.centre.x, players[0].pos.z - tn.centre.z);
+      if (dk > 60) continue;
+      const ev = tn.update(dt, players.map((k) => k.pos));
+      if (ev.hatched) {
+        audio.sfx("peep");
+        hud.showToast(`🐢 Crack, crack! ${tn.total} baby turtles! They're heading for the sea. Help any that get stuck!`);
+      }
+      if (ev.splash) {
+        particles.burst(ev.splash.x, ev.splash.y + 0.05, ev.splash.z, 0xcdefff, 8, 1.2, 0.4, 4);
+        if (dk < 12) audio.sfx("plip");
+      }
+      if (ev.gull && dk < 14) audio.sfx("squawk");
+      if (ev.gull === "land" && !gullTold && dk < 14) { gullTold = true; hud.showToast("🐦 A seagull is watching a little turtle! Walk over and it'll fly away."); }
+      if (ev.allSafe) {
+        dailyNote({ e: "turtles" });
+        audio.sfx("win");
+        if (!turtlesDone) {
+          turtlesDone = true;
+          earn(10);
+          hud.setCoins(bank);
+          cheerNear(tn.centre, 12);
+          hud.showToast(`🌊 All ${tn.total} baby turtles made it to the sea! +10 coins "It is not the will of your Father which is in heaven, that one of these little ones should perish." (Matthew 18:14)`);
+        } else hud.showToast(`🌊 All ${tn.total} baby turtles are swimming in the sea!`);
+      }
+    }
+    for (const dp of world.dolphinPods) {
+      const ev = dp.update(dt);
+      for (const sp of ev.splash) {
+        const d = Math.hypot(players[0].pos.x - sp.x, players[0].pos.z - sp.z);
+        if (d < 45) particles.burst(sp.x, sp.y + 0.1, sp.z, 0xe6f7ff, 14, 2.2, 0.6, 5);
+      }
+      if (ev.leapAt) {
+        const d = Math.hypot(players[0].pos.x - ev.leapAt.x, players[0].pos.z - ev.leapAt.z);
+        if (d < 24) audio.sfx("dolphin");
+        if (d < 22 && !dolphinsSeen && sm.is("playing")) {
+          dolphinsSeen = true;
+          dailyNote({ e: "dolphins" });
+          earn(5);
+          hud.setCoins(bank);
+          hud.showToast(`🐬 Look! Dolphins jumping out of the sea! +5 coins "So is this great and wide sea, wherein are things creeping innumerable, both small and great beasts." (Psalm 104:25)`);
+        }
+      }
+    }
     for (const tr of world.trains) {
       const ev = tr.update(dt);
       const dk = players[0].pos.distanceTo(tr.engine);
@@ -5420,6 +5484,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   window.__gameDebug = () => ({
     state: sm.state,
     levelIdx,
+    toasts: hud.toastLog.slice(),
     soundOff: audio.suspended,
     px: players[0].pos.x, py: players[0].pos.y, pz: players[0].pos.z,
     facing: players[0].facing,
@@ -5532,6 +5597,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
         skipping: world.skippers.map((sk) => ({ pile: sk.pile.toArray(), dir: sk.dir, busy: sk.busy, touches: sk.touches, best: skipBest, throws: skipThrows, done: skipDone })),
         daily: daily ? { day: daily.plan.day, tasks: daily.card(), surprise: daily.plan.surprise, found: daily.surpriseFound, complete: daily.complete, stars: daily.stars, bottle: bottle ? { at: bottle.at.toArray(), opened: bottle.opened } : null } : null,
         pottery: world.potteries.map((ph) => ({ seat: ph.seat.toArray(), wheel: ph.wheel.toArray(), next: ph.next, busy: ph.busy, made: ph.made, done: potDone })),
+        turtles: world.turtleNests.map((tn) => ({ centre: tn.centre.toArray(), stage: tn.stage, brushed: tn.brushed, saved: tn.saved, total: tn.total, log: tn.log.toArray(), gull: tn.gull.toArray(), turtles: tn.turtles().map((t) => ({ at: t.at.toArray(), state: t.state })), done: turtlesDone }))[0] ?? null,
+        dolphins: world.dolphinPods.map((dp) => ({ list: dp.dolphins.map((d) => ({ at: d.at.toArray(), leaping: d.leaping })), seen: dolphinsSeen }))[0] ?? null,
         train: world.trains.map((tr) => ({ stations: tr.stations.map((st) => ({ name: st.name, platform: st.platform.toArray(), board: st.board.toArray(), bell: st.bell.toArray() })), at: tr.stoppedAt(), engine: tr.engine.toArray(), phase: tr.phase(), cycle: tr.cycle, standing: tr.standing, riding: [...trainRiding.values()].map((v) => v.seat), done: trainDone, shift: (sec: number) => { tr.shift += sec; } }))[0] ?? null,
         hens: world.henHouses.map((hh) => ({ centre: hh.centre.toArray(), bucket: hh.bucket.toArray(), nest: hh.nest.toArray(), eggs: hh.eggs.map((e) => e.at.toArray()), found: hh.found, hatchReady: hh.hatchReady, chicks: hh.chicks, grain: hh.grain, hens: hh.hens, done: eggsDone })),
         goat: world.goatPens.map((gp) => ({ centre: gp.centre.toArray(), at: gp.goat.toArray(), next: gp.next, busy: gp.busy, had: gp.had, onTop: gp.onTop, done: goatDone })),
