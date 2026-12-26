@@ -64,6 +64,7 @@ import { Pet } from "./pets";
 import { Shine, TRAILS, GIFTS, LIGHT_VERSES, type Gift, type GiftKind, type LevelUp } from "./shine";
 import { ShineUi, type ShineView } from "./shineui";
 import { Trail } from "./trails";
+import { PLANTS, GARDEN_VERSES, STAGE_NAMES, gardenNews, gardenClock, soon } from "./garden";
 import { FetchStick } from "./petfun";
 import { Footprints } from "./footprints";
 import { LemonadeQueue } from "./customers";
@@ -741,6 +742,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
   const trainRiding = new Map<Player, { seat: number; from: number; t: number }>();
   let trainDone = false, trainTooted = false;
   let turtlesDone = false, gullTold = false, dolphinsSeen = false;
+  /** The garden: picks (for the verses), the first watering, and the welcome back. */
+  let gardenPicks = 0, wateredOnce = false, gardenNewsAt = 0, titleGardenT = 0;
   const TRAIN_SEAT = new THREE.Vector3();
   const carouseling = new Map<Player, { cs: World["carousels"][number]; h: number; t: number; was: number; laps: number }>();
   /** The carousel's music box: which note of "Twinkle, Twinkle" next, and when. */
@@ -1466,6 +1469,59 @@ export function startGame(canvas: HTMLCanvasElement): void {
             glaze: `🎨 Dip it in ${ph.glaze} glaze. It'll be shiny!`,
             fire: "🔥 Into the hot kiln it goes…",
           }[s ?? "fire"]);
+        } };
+      }
+      // My Little Garden: plant a seed, water it, look at it, pick it
+      for (const gd of world.plots) {
+        const i = gd.bedNear(p.pos);
+        if (i < 0) continue;
+        const inf = gd.info(i);
+        const bed = gd.beds[i];
+        const face = () => { p.facing = Math.atan2(bed.x - p.pos.x, bed.z - p.pos.z); p.group.rotation.y = p.facing; };
+        if (inf.kind === null) return { kid: p, icon: "🌱", label: "Plant a seed", gesture: "reach", at: bed.clone(), go: () => {
+          face();
+          const k = gd.plant(i);
+          audio.sfx("dig");
+          particles.burst(bed.x, bed.y + 0.05, bed.z, 0x6b4a30, 10, 1.1, 0.45, 4);
+          hud.showToast(`🌱 You planted ${PLANTS[k].seed}! Give it some water, and come back to watch ${PLANTS[k].plural ? "them" : "it"} grow.`);
+        } };
+        const pl = PLANTS[inf.kind];
+        if (inf.stage >= 4) return { kid: p, icon: pl.icon, label: pl.pick, gesture: "reach", at: bed.clone().setY(bed.y + 0.3), go: () => {
+          face();
+          const got = gd.pick(i);
+          if (!got) return;
+          gardenPicks++;
+          earn(10);
+          hud.setCoins(bank);
+          audio.sfx("win");
+          particles.burst(bed.x, bed.y + 0.4, bed.z, 0xffd93d, 18, 2, 0.8, 3);
+          particles.burst(bed.x, bed.y + 0.4, bed.z, 0xff9ecf, 10, 1.6, 0.8, 3);
+          const n = gd.kindsGrown;
+          const book = got.first ? ` New in your garden book: ${n} of ${PLANTS.length} kinds grown!` : "";
+          hud.showToast(`${pl.icon} ${got.kind === 5 ? "What a big pumpkin!" : got.kind === 2 ? "Sweet red strawberries!" : `Beautiful ${pl.name}!`} +10 coins.${book} ${GARDEN_VERSES[gardenPicks % GARDEN_VERSES.length]}`);
+          if (got.first && n === PLANTS.length) {
+            earn(25);
+            hud.setCoins(bank);
+            window.setTimeout(() => hud.showToast("🏆 You've grown every kind: sunflowers, tulips, strawberries, roses, daisies and a pumpkin! +25 coins. What a gardener!"), 6500);
+          }
+        } };
+        if (inf.canWater) return { kid: p, icon: "💧", label: `Water the ${pl.name}`, gesture: "reach", at: bed.clone(), go: () => {
+          face();
+          gd.water(i);
+          audio.sfx("splash");
+          particles.burst(bed.x, bed.y + 0.5, bed.z, 0x7fd0ff, 16, 1.2, 0.6, 6);
+          const after = gd.info(i);
+          const next = STAGE_NAMES[Math.min(4, after.stage + 1)];
+          const when = after.nextIn < 45_000 ? "any moment now" : soon(after.nextIn);
+          const first = !wateredOnce;
+          wateredOnce = true;
+          hud.showToast(`💧 Splish, splash! ${after.stage === 3 ? `${pl.plural ? "They'll" : "It'll"} bloom ${when}.` : `${pl.plural ? "They'll" : "It'll"} be a ${next} ${when}.`}${first ? ` "I have planted, Apollos watered; but God gave the increase." (1 Corinthians 3:6)` : ""}`);
+        } };
+        return { kid: p, icon: "👀", label: `Look at the ${pl.name}`, go: () => {
+          face();
+          const what = inf.stage === 0 ? "just a seed under the soil" : `a ${STAGE_NAMES[inf.stage]}`;
+          const next = inf.stage === 3 ? "in bloom" : `a ${STAGE_NAMES[inf.stage + 1]}`;
+          hud.showToast(`👀 Your ${pl.name} ${pl.plural ? "are" : "is"} ${what} now. ${pl.plural ? "They'll" : "It'll"} be ${next} ${soon(inf.nextIn)}. Plants grow even when you're not playing!`);
         } };
       }
       // the turtles' nest: uncover the eggs, then give the little ones a hand
@@ -2969,6 +3025,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     audio.sfx("ui");
     if (onTouch()) hud.showToast("👈 Left thumb moves · JUMP is on the right 👉");
     dailyGift();
+    // the garden grew while they were away: say so once they've settled in
+    { const gn = gardenNews(); if (gn && (gn.blooming || gn.grewSince)) gardenNewsAt = elapsed + 7; }
     // a kid who was playing before Shine Levels came: they start at the level their coins reach
     if (shine.fresh && shine.level > 1 && !shineWelcomed) {
       shineWelcomed = true;
@@ -4517,6 +4575,38 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (r.peep && dk < 6) audio.sfx("peep");
       if (r.laid && dk < 12) hud.showToast("🐔 Bok bok! The hens have laid some more eggs. Can you find them?");
     }
+    for (const gd of world.plots) {
+      const grew = gd.update(dt);
+      const near = Math.hypot(players[0].pos.x - gd.centre.x, players[0].pos.z - gd.centre.z) < 9 && sm.is("playing");
+      if (near) gd.saw();
+      for (const i of grew) {
+        const b = gd.beds[i], inf = gd.info(i);
+        particles.burst(b.x, b.y + 0.3, b.z, 0x9fe07a, 12, 1.4, 0.7, 2);
+        if (!near || inf.kind === null) continue;
+        const pl = PLANTS[inf.kind];
+        audio.sfx("pop");
+        hud.showToast([
+          "", `🌱 Look! Your ${pl.name} sprouted!`,
+          `🌿 Your ${pl.name} ${pl.plural ? "are" : "is"} growing bigger!`,
+          `🌷 A bud! Your ${pl.name} will ${inf.kind === 2 ? "flower and fruit" : "open"} ${soon(inf.nextIn)}.`,
+          `✨ Your ${pl.name} ${pl.plural ? "are" : "is"} ready! Go and pick ${pl.plural ? "them" : "it"}!`,
+        ][inf.stage] || "🌱 Your garden is growing!");
+      }
+    }
+    if (gardenNewsAt && elapsed > gardenNewsAt && sm.is("playing")) {
+      gardenNewsAt = 0;
+      const gn = gardenNews();
+      if (gn && world.plots.length) {
+        hud.showToast(gn.blooming
+          ? `🌻 Welcome back! ${gn.blooming === 1 ? "Something is" : `${gn.blooming} things are`} ready to pick in your garden by the house. Go and see!`
+          : "🌱 Welcome back! Your garden grew while you were away. Go and see!");
+      }
+    }
+    if (sm.is("title") && (titleGardenT -= dt) <= 0) {
+      titleGardenT = 2;
+      const gn = gardenNews();
+      hud.titleGarden(gn ? (gn.blooming ? `🌻 ${gn.blooming === 1 ? "Something is" : `${gn.blooming} things are`} ready to pick in your garden!` : `🌱 Your garden is growing (${gn.growing} planted)`) : "");
+    }
     for (const tn of world.turtleNests) {
       const dk = Math.hypot(players[0].pos.x - tn.centre.x, players[0].pos.z - tn.centre.z);
       if (dk > 60) continue;
@@ -5612,8 +5702,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
   window.__gameDebug = () => ({
     state: sm.state,
     shine: { points: shine.points, level: shine.level, hat: profile.hat, pet: profile.pet, trail: trail.current, sparkles: trail.alive, book: shineUi.isOpen, petAt: pet.group.position.toArray() },
+    garden: () => world.plots[0] ? { centre: world.plots[0].centre.toArray(), kinds: world.plots[0].kindsGrown, beds: world.plots[0].beds.map((b, i) => ({ at: b.toArray(), ...world.plots[0].info(i) })) } : null,
+    gardenSkip: (ms: number) => { gardenClock.skew += ms; },
     wear: (kind: GiftKind, i: number) => wearGift(shine.gift(kind, i) ?? { kind, index: i, icon: "", name: "" }),
-    eyes: { me: players[0].debugEyesShut(), villagers: npcs.items.slice(0, 12).map((n) => ({ name: n.def.name, x: n.p.pos.x, z: n.p.pos.z, shut: n.p.debugEyesShut() })) },
+    eyes: { me: players[0].debugEyesShut(), myBlinks: players[0].debugBlinks(), villagers: npcs.items.slice(0, 12).map((n) => ({ name: n.def.name, x: n.p.pos.x, z: n.p.pos.z, shut: n.p.debugEyesShut(), blinks: n.p.debugBlinks() })) },
     levelIdx,
     toasts: hud.toastLog.slice(),
     soundOff: audio.suspended,

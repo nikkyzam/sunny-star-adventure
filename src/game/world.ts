@@ -45,6 +45,7 @@ import { buildLemonadeStand, buildStoneSkipping, type LemonadeStand, type StoneS
 import { buildPotteryHut, type PotteryHut } from "./pottery";
 import { buildApiary, type Apiary } from "./bees";
 import { buildHenHouse, buildGoatPen, type HenHouse, type GoatPen } from "./farm";
+import { buildGarden, type GardenPlot } from "./garden";
 import { buildTrain, trainClearance, type Train } from "./train";
 import { buildTurtleNest, buildDolphins, type TurtleNest, type DolphinPod } from "./turtles";
 import { buildButterflyMeadow, buildPaperBoats, type ButterflyMeadow, type PaperBoats } from "./meadowfun";
@@ -273,6 +274,8 @@ export interface LevelDef {
   dolphins?: [number, number, number];
   /** A goat pen (x, z). */
   goatPen?: [number, number];
+  /** My Little Garden: four raised beds that grow in real time (garden.ts). */
+  garden?: [number, number];
   /** Beehives and a honey stand (x, z; the bees visit the butterfly meadow's flowers). */
   apiary?: [number, number];
   /** An art corner: x, z of its easel (the canvas faces +z). */
@@ -1114,6 +1117,8 @@ const ADVENTURE_ISLAND: LevelDef = {
   turtles: [76.2, 15.6, 62, 22],
   dolphins: [62, 22, 23.5],
   goatPen: [-14, -15.5],
+  // My Little Garden: on the grass by the house near the start, where every child passes
+  garden: [-16.5, 8.3],
   // an apple orchard in Pine Island's north meadow
   // (clear of the old well, which the Pebble quest cranks, and of the Christmas snow)
   orchard: { trees: [[-68.8, -70.2], [-66.5, -74.5], [-62, -72.5]], cart: [-64, -77] },
@@ -2408,6 +2413,8 @@ export class World {
   turtleNests: TurtleNest[] = [];
   dolphinPods: DolphinPod[] = [];
   goatPens: GoatPen[] = [];
+  /** My Little Garden (garden.ts). */
+  plots: GardenPlot[] = [];
   /** Easels and orchards (artfun.ts). */
   easels: Easel[] = [];
   orchards: Orchard[] = [];
@@ -2958,6 +2965,7 @@ export class World {
     this.turtleNests = [];
     this.dolphinPods = [];
     this.goatPens = [];
+    this.plots = [];
     this.skittleAlleys = [];
     this.easels = [];
     this.orchards = [];
@@ -3472,6 +3480,7 @@ export class World {
         if (def.dolphins) this.dolphinPods.push(buildDolphins(cw, def.dolphins[0], def.dolphins[1], def.dolphins[2], sea));
       }
       if (def.goatPen) this.goatPens.push(buildGoatPen(cw, def.goatPen[0], def.goatPen[1], gy(def.goatPen[0], def.goatPen[1])));
+      if (def.garden) this.plots.push(buildGarden(cw, def.garden[0], def.garden[1], Math.max(...[[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2], [0, 0]].map(([dx, dz]) => gy(def.garden![0] + dx, def.garden![1] + dz)))));
       if (def.paperBoats && this.ponds[0]) { const pd = this.ponds[0]; this.paperBoats.push(buildPaperBoats(cw, pd.centre.x, pd.centre.z, pd.centre.y + 0.1, pd.r, gy(pd.centre.x + pd.r + 1, pd.centre.z))); }
       if (def.splashPad) this.splashPads.push(buildSplashPad(cw, def.splashPad[0], def.splashPad[1], gy(def.splashPad[0], def.splashPad[1])));
     }
@@ -3495,6 +3504,7 @@ export class World {
         ...this.apiaries.map((a) => [a.hive.x + 0.3, a.hive.z + 0.6, 2.4] as [number, number, number]),
         ...this.henHouses.map((h) => [h.centre.x, h.centre.z + 0.4, 3.0] as [number, number, number]),
         ...this.goatPens.map((p) => [p.centre.x, p.centre.z, 2.7] as [number, number, number]),
+        ...this.plots.map((gd) => [gd.centre.x, gd.centre.z, 2.6] as [number, number, number]),
         ...(this.trains.length ? trainClearance().map(([x, z]) => [x, z, 1.1] as [number, number, number]) : []),
         ...this.turtleNests.map((n) => [n.centre.x, n.centre.z, 3.2] as [number, number, number]),
         ...this.trains.flatMap((t) => t.stations.map((st) => [st.platform.x, st.platform.z, 3.2] as [number, number, number])),
@@ -3521,6 +3531,7 @@ export class World {
         ...this.apiaries.map((a) => [a.hive.x + 0.3, a.hive.z + 0.6, 3] as [number, number, number]),
         ...this.henHouses.map((h) => [h.centre.x, h.centre.z + 0.4, 3.4] as [number, number, number]),
         ...this.goatPens.map((p) => [p.centre.x, p.centre.z, 3.2] as [number, number, number]),
+        ...this.plots.map((gd) => [gd.centre.x, gd.centre.z, 3.0] as [number, number, number]),
         ...(this.trains.length ? trainClearance().map(([x, z]) => [x, z, 1.8] as [number, number, number]) : []),
         ...this.turtleNests.map((n) => [n.centre.x, n.centre.z, 3.5] as [number, number, number]),
         ...this.trains.flatMap((t) => t.stations.map((st) => [st.platform.x, st.platform.z, 3.6] as [number, number, number])),

@@ -108,6 +108,7 @@ export default function Home() {
               </div>
               <button className="mini-btn wide" data-action="dress">🎨 Dress up &amp; pick a pet</button>
               <button id="title-shine" className="mini-btn wide shine-btn">✨ Shine Level 1</button>
+              <p id="title-garden" className="title-garden" style={{ display: 'none' }} />
               <button id="btn-easy" className="mini-btn wide" data-action="easy" />
               <button id="btn-gfx" className="mini-btn wide" data-action="gfx" />
             </div>

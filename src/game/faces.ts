@@ -255,13 +255,24 @@ export class BlinkClock {
   private next = 0.5 + Math.random() * 4;
   private twice = false;
   private readonly LEN = 0.17;
+  /** This blink has been on screen for at least one frame. */
+  private shown = false;
+  /** Blinks so far (for tests). */
+  blinks = 0;
 
   step(dt: number): number {
     this.t += dt;
     if (this.t < this.next) return 0;
     const p = (this.t - this.next) / this.LEN;
+    if (!this.shown) {
+      this.shown = true;
+      this.blinks++;
+      // on a slow device one frame can be longer than a whole blink: show it shut for that frame
+      if (p >= 1) return 1;
+    }
     if (p >= 1) {
       this.t = 0;
+      this.shown = false;
       this.twice = !this.twice && Math.random() < 0.18;
       this.next = this.twice ? 0.12 : 2 + Math.random() * 4;
       return 0;
@@ -327,6 +338,8 @@ export class KidEyes {
   private readonly tint = new THREE.Color();
   private readonly white = new THREE.Color(1, 1, 1);
   shut = 0;
+  /** Blinks so far (for tests). */
+  get blinks(): number { return this.clock.blinks; }
 
   constructor(root: THREE.Object3D, skin: THREE.Color, owned: THREE.Material[]) {
     let eyes: THREE.SkinnedMesh | null = null;
@@ -383,6 +396,8 @@ export class AdultEyes {
   private readonly clock = new BlinkClock();
   private mesh: THREE.Mesh | null = null;
   shut = 0;
+  /** Blinks so far (for tests). */
+  get blinks(): number { return this.clock.blinks; }
 
   constructor(body: THREE.Object3D) {
     body.updateMatrixWorld(true);

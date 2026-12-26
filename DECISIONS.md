@@ -3,6 +3,28 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-26: My Little Garden, which grows in real time (keeping players coming back, kindly)
+
+- **Why:** the best reason to come back tomorrow is something you made that has grown while you were away. It's gentle, true to life, and needs no pressure: plants never wilt or die, so nothing is lost by staying away.
+- **Where:** on the grass by the house near the start of Adventure Island, so every child passes it. It has four raised wooden beds inside a white picket fence, with a way in, a sign ("🌱 My Garden · Plant · Water · Grow") and a watering can (`src/game/garden.ts`).
+- **Growing:** "Plant a seed" puts in the next kind not grown yet: a sunflower, tulips, strawberries, roses, daisies or a big pumpkin.
+  - It grows in real time, even when the game is closed: a sprout after a minute, a little plant after 10 minutes, a bud after 45 minutes, and in bloom after 3 hours. Each stage is its own model, swaying gently.
+  - "Water the…" moves it halfway to its next stage straight away, once a stage. The first watering gives 1 Corinthians 3:6 ("I have planted, Apollos watered; but God gave the increase").
+  - "Look at the…" says, in a child's words, when the next stage comes ("in about 12 minutes", "in a few hours", "tomorrow").
+  - A 💧 floats over a thirsty bed and a ✨ over one ready to pick. Children near the garden hear when something sprouts, buds or blooms.
+- **Picking:** +10 coins (which also fill the Shine bar) and a garden verse: Matthew 6:28, Ecclesiastes 3:11, Song of Solomon 2:12, Genesis 8:22, Ecclesiastes 3:1–2 or Genesis 1:12. Each new kind goes in the garden book ("3 of 6 kinds grown"), and growing all six earns +25 coins.
+- **Coming back:** the title screen says what's waiting ("🌻 2 things are ready to pick in your garden!"). Soon after play starts on Adventure Island, there's a welcome back: "Your garden grew while you were away. Go and see!"
+- **Slow devices:** a blink shorter than one frame used to be skipped completely, so on a slow tablet children never blinked. A blink now always shows for at least one frame. The faces test counts blinks rather than watching for them.
+- **Tests:** new `shots-garden`:
+  - four empty beds, planting, and watering (half the wait)
+  - a sprout a minute later, with its message
+  - each bed getting a different kind
+  - the stages and the bloom, by moving the garden's clock on
+  - picking (coins, the book, a verse)
+  - the title line and the welcome back after time away
+  - all six kinds with the bonus
+  - pictures of every kind and stage (99-garden-*)
+
 ## 2026-12-26: Shine Levels, gifts, sparkle trails and the Treasure Shop (the user asked for "ideas that will draw and keep players on")
 
 - **Why:** coins only bought two houses, so after a while there was nothing to save up for and no sense of growing. Children come back for a goal they can see and a gift at the end of it. This round adds that, kept kind: no real money, no timers, no "come back or lose it", nothing random to gamble on.

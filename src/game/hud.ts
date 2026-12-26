@@ -380,6 +380,13 @@ export class Hud {
     });
   }
 
+  /** The garden line on the title screen ("" hides it). */
+  titleGarden(text: string): void {
+    const e = el("title-garden");
+    e.textContent = text;
+    e.style.display = text ? "" : "none";
+  }
+
   /** A line on the dress-up screen (how to get a locked gift). */
   dressTip(text: string): void {
     el("dress-tip").textContent = text;

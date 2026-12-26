@@ -336,6 +336,11 @@ export class Adult {
     return this.eyes.shut;
   }
 
+  /** Blinks so far (for tests). */
+  get blinks(): number {
+    return this.eyes.blinks;
+  }
+
   /** Where the head is (world space): eating brings the hand up to it. */
   headPos(): THREE.Vector3 | null {
     return this.head ? this.head.getWorldPosition(new THREE.Vector3()) : null;

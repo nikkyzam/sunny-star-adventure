@@ -71,16 +71,18 @@ try {
   const page = await game(ctx, { skin: 1, body: 0, clothes: 0, hair: 1 });
 
   // blinking: watch the eyes for 9 s
+  // (counted, not just watched: on a busy computer a quick blink can fall between two looks)
   const watch = await page.evaluate(async () => {
     const seen = [];
+    const b0 = window.__gameDebug().eyes.myBlinks;
     const t0 = performance.now();
     while (performance.now() - t0 < 9000) {
       seen.push(window.__gameDebug().eyes.me);
       await new Promise((r) => setTimeout(r, 25));
     }
-    return { max: Math.max(...seen), shutShare: seen.filter((x) => x > 0.5).length / seen.length, n: seen.length };
+    return { blinks: window.__gameDebug().eyes.myBlinks - b0, max: Math.max(...seen), shutShare: seen.filter((x) => x > 0.5).length / seen.length, n: seen.length };
   });
-  check(watch.max > 0.8 && watch.shutShare < 0.15, "the kid blinks (and the eyes are open most of the time)", JSON.stringify(watch));
+  check(watch.blinks >= 1 && watch.shutShare < 0.15, "the kid blinks (and the eyes are open most of the time)", JSON.stringify(watch));
 
   await film(page, "kid", 0.75, 0.03, 0.02);
   await page.waitForTimeout(400);
@@ -110,13 +112,9 @@ try {
   // grown-up villagers blink too (those whose eyes are their own part: every man, and women in
   // dresses; the other women's eyes are painted on)
   const blinkers = await page.evaluate(async () => {
-    const max = new Map();
-    const t0 = performance.now();
-    while (performance.now() - t0 < 9000) {
-      for (const v of window.__gameDebug().eyes.villagers) max.set(v.name, Math.max(max.get(v.name) ?? 0, v.shut));
-      await new Promise((r) => setTimeout(r, 25));
-    }
-    return [...max].filter(([, m]) => m > 0.8).map(([n]) => n);
+    const start = new Map(window.__gameDebug().eyes.villagers.map((v) => [v.name, v.blinks]));
+    await new Promise((r) => setTimeout(r, 9000));
+    return window.__gameDebug().eyes.villagers.filter((v) => v.blinks > (start.get(v.name) ?? 0)).map((v) => v.name);
   });
   check(blinkers.length >= 2, "villagers blink too", blinkers.join(", "));
   const vs = await page.evaluate(() => window.__gameDebug().eyes.villagers);

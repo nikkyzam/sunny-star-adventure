@@ -1293,6 +1293,11 @@ export class Human {
     return this.eyes?.shut ?? 0;
   }
 
+  /** Blinks so far (for tests). */
+  get blinks(): number {
+    return this.eyes?.blinks ?? 0;
+  }
+
   /** Where the head is (world space): eating brings the hand up to it. */
   headPos(): THREE.Vector3 | null {
     return this.bone.Head ? this.bone.Head.getWorldPosition(new THREE.Vector3()) : null;

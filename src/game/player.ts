@@ -823,6 +823,11 @@ export class Player {
     return this.human?.eyesShut ?? 0;
   }
 
+  /** Blinks so far (for tests). */
+  debugBlinks(): number {
+    return this.human?.blinks ?? 0;
+  }
+
   /** How far the head is turned from the body (for tests). */
   debugHeadYaw(): number {
     return this.human?.headYaw() ?? 0;
