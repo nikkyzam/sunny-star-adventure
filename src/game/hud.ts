@@ -365,6 +365,31 @@ export class Hud {
   }
 
   /** Highlight the chosen swatch in a choice row ("outfits" / "skins" / "hats" / "pets"). */
+  /** Gifts that aren't theirs yet: a little badge with the Shine Level or the price (null: theirs). */
+  setLocks(boxId: string, badge: (i: number) => string | null): void {
+    el(boxId).querySelectorAll<HTMLElement>(".swatch").forEach((b, i) => {
+      if (!b.querySelector(".ic")) {
+        const ic = document.createElement("span");
+        ic.className = "ic";
+        ic.textContent = b.textContent;
+        b.replaceChildren(ic);
+      }
+      const t = badge(i);
+      b.classList.toggle("locked", !!t);
+      if (t) b.dataset.lock = t; else delete b.dataset.lock;
+    });
+  }
+
+  /** A line on the dress-up screen (how to get a locked gift). */
+  dressTip(text: string): void {
+    el("dress-tip").textContent = text;
+  }
+
+  /** Read a message out loud, if Read to me is on. */
+  readAloud(text: string): void {
+    if (this.reading) this.say(text);
+  }
+
   setChoice(boxId: string, selected: number): void {
     el(boxId).querySelectorAll(".swatch").forEach((b, i) => b.classList.toggle("on", i === selected));
   }

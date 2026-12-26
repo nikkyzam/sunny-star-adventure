@@ -117,11 +117,105 @@ function makeHat(i: number): THREE.Group | null {
       f.rotation.x = -0.4 - k * 0.3;
       g.add(f);
     }
+  } else if (i === 6) {
+    // a straw sun hat with a pink ribbon and a daisy
+    const straw = new THREE.MeshStandardMaterial({ color: 0xf0d08a, roughness: 0.9 });
+    add(g, new THREE.CylinderGeometry(0.5, 0.52, 0.025, 28), straw, 0, 1.73, 0);
+    add(g, new THREE.CylinderGeometry(0.235, 0.27, 0.19, 20), straw, 0, 1.83, 0);
+    add(g, new THREE.SphereGeometry(0.235, 18, 6, 0, Math.PI * 2, 0, Math.PI / 2), straw, 0, 1.92, 0).scale.y = 0.35;
+    add(g, new THREE.CylinderGeometry(0.272, 0.276, 0.06, 20, 1, true), mat(0xff6b9d), 0, 1.77, 0);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      add(g, new THREE.SphereGeometry(0.035, 8, 6), mat(0xffffff), 0.2 + Math.cos(a) * 0.045, 1.8 + Math.sin(a) * 0.045, 0.17).scale.z = 0.5;
+    }
+    add(g, new THREE.SphereGeometry(0.03, 8, 6), mat(0xffd93d), 0.2, 1.8, 0.19);
+    g.rotation.x = -0.08;
+  } else if (i === 7) {
+    // a big pink bow on top
+    const bow = mat(0xff5fa2), knot = mat(0xe8438a);
+    for (const sx of [-1, 1]) {
+      const loop = add(g, new THREE.SphereGeometry(0.15, 12, 8), bow, 0.14 * sx, 1.9, -0.02);
+      loop.scale.set(1, 0.7, 0.38);
+      loop.rotation.z = 0.35 * sx;
+      const tail = add(g, new THREE.BoxGeometry(0.06, 0.16, 0.025), knot, 0.05 * sx, 1.79, 0.02);
+      tail.rotation.z = 0.4 * sx;
+    }
+    add(g, new THREE.SphereGeometry(0.065, 10, 8), knot, 0, 1.89, 0).scale.set(1, 1, 0.7);
+  } else if (i === 8) {
+    // a star crown: a gold band with little stars, and a big shining star at the front
+    const gold = new THREE.MeshStandardMaterial({ color: 0xffd54a, emissive: 0xffb300, emissiveIntensity: 0.55, metalness: 0.4, roughness: 0.3 });
+    const glow = new THREE.MeshStandardMaterial({ color: 0xfff3b0, emissive: 0xffe066, emissiveIntensity: 1.4, roughness: 0.3 });
+    const starShape = (r: number) => {
+      const sh = new THREE.Shape();
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2 + Math.PI / 2, rr = k % 2 ? r * 0.45 : r;
+        if (k === 0) sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); else sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      return new THREE.ExtrudeGeometry(sh, { depth: 0.025, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.008, bevelSegments: 1 }).center();
+    };
+    const band = add(g, new THREE.CylinderGeometry(0.21, 0.23, 0.09, 20, 1, true), gold, 0, 1.84, 0);
+    (band.material as THREE.Material).side = THREE.DoubleSide;
+    for (let k = 1; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const st = add(g, starShape(0.045), gold, Math.sin(a) * 0.225, 1.92, Math.cos(a) * 0.225);
+      st.rotation.y = a;
+    }
+    add(g, starShape(0.1), glow, 0, 1.96, 0.24);
+  } else if (i === 9) {
+    // a cowboy hat: a brim that curls up at the sides, a dented crown and a dark band
+    const felt = new THREE.MeshStandardMaterial({ color: 0xa8703a, roughness: 0.85 });
+    const pts: THREE.Vector2[] = [];
+    for (let k = 0; k <= 8; k++) { const r = 0.22 + (k / 8) * 0.26; pts.push(new THREE.Vector2(r, Math.pow(k / 8, 2.4) * 0.07)); }
+    const brimGeo = new THREE.LatheGeometry(pts, 28);
+    const brim = add(g, brimGeo, felt, 0, 1.75, 0);
+    brim.scale.set(1, 1, 1.15);
+    (brim.material as THREE.Material).side = THREE.DoubleSide;
+    // curl the sides up more than the front and back
+    const p = brimGeo.attributes.position;
+    for (let k = 0; k < p.count; k++) {
+      const x = p.getX(k), z = p.getZ(k), r = Math.hypot(x, z);
+      p.setY(k, p.getY(k) + Math.max(0, r - 0.26) * 0.55 * (x * x) / (r * r + 1e-6));
+    }
+    brimGeo.computeVertexNormals();
+    add(g, new THREE.CylinderGeometry(0.2, 0.25, 0.25, 20), felt, 0, 1.87, 0).scale.z = 1.1;
+    add(g, new THREE.BoxGeometry(0.06, 0.04, 0.3), new THREE.MeshStandardMaterial({ color: 0x8d5a2b, roughness: 0.9 }), 0, 1.99, 0);
+    add(g, new THREE.CylinderGeometry(0.253, 0.256, 0.05, 20, 1, true), mat(0x4a2f1b), 0, 1.78, 0).scale.z = 1.1;
+  } else if (i === 10) {
+    // a big sunflower tucked on the side of the cap
+    const petal = mat(0xffc81a);
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      const pm = add(g, new THREE.SphereGeometry(0.05, 8, 6), petal, 0.25 + Math.cos(a) * 0.1, 1.75 + Math.sin(a) * 0.1, 0.05);
+      pm.scale.set(1.6, 0.6, 0.35);
+      pm.rotation.z = a;
+    }
+    add(g, new THREE.CylinderGeometry(0.075, 0.075, 0.04, 14), mat(0x5a3a1a), 0.25, 1.75, 0.07).rotation.x = Math.PI / 2;
+  } else if (i === 11) {
+    // a white sailor's hat with a rolled-up brim and a navy stripe
+    const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
+    add(g, new THREE.CylinderGeometry(0.25, 0.27, 0.16, 20), white, 0, 1.8, 0);
+    add(g, new THREE.TorusGeometry(0.28, 0.04, 8, 24).rotateX(Math.PI / 2), white, 0, 1.73, 0);
+    add(g, new THREE.CylinderGeometry(0.266, 0.27, 0.035, 20, 1, true), mat(0x274b8f), 0, 1.79, 0);
+    add(g, new THREE.CylinderGeometry(0.25, 0.25, 0.01, 20), white, 0, 1.885, 0);
+  } else if (i === 12) {
+    // a tall top hat with a red band
+    const black = new THREE.MeshStandardMaterial({ color: 0x22222a, roughness: 0.45 });
+    add(g, new THREE.CylinderGeometry(0.36, 0.36, 0.025, 24), black, 0, 1.75, 0).scale.z = 1.08;
+    add(g, new THREE.CylinderGeometry(0.22, 0.21, 0.38, 22), black, 0, 1.95, 0);
+    add(g, new THREE.CylinderGeometry(0.213, 0.215, 0.07, 22, 1, true), mat(0xd6334a), 0, 1.8, 0);
+    g.rotation.z = -0.06;
   } else {
     return null;
   }
   g.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = true; });
   return g;
+}
+
+function add(g: THREE.Group, geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh {
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.position.set(x, y, z);
+  g.add(mesh);
+  return mesh;
 }
 
 /** Glasses in the cartoon head's coordinates (0 = none, 1 round, 2 sunglasses, 3 red). */
@@ -507,7 +601,7 @@ export class Player {
     this.hat = makeHat(i);
     if (this.hat) this.headParent.add(this.hat);
     // the cap comes off for a crown, wizard hat or bunny ears; a flower tucks onto it
-    this.cap.visible = !this.noCap && (i === 0 || i === 4);
+    this.cap.visible = !this.noCap && (i === 0 || i === 4 || i === 10);
   }
 
   /** Grab a balloon: rise gently for a few seconds. */
@@ -722,6 +816,11 @@ export class Player {
   rideTick(dt: number): void {
     this.vel.set(0, 0, 0);
     this.animate(dt);
+  }
+
+  /** How closed the eyes are right now (0 open, 1 shut: blinking; for tests). */
+  debugEyesShut(): number {
+    return this.human?.eyesShut ?? 0;
   }
 
   /** How far the head is turned from the body (for tests). */

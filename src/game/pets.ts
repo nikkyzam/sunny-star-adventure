@@ -1,5 +1,7 @@
 /**
- * pets.ts — a pet that follows its kid everywhere: puppy, kitten, duckling or baby dragon.
+ * pets.ts — a pet that follows its kid everywhere: puppy, kitten, duckling or baby dragon, and the
+ * Shine Level gifts and Treasure Shop treats (shine.ts): a lamb, fox, bunny, fawn, dove, pony,
+ * turtle, penguin and alpaca.
  * Pets are chosen on the dress-up screen, show up for friends online, hop along behind you,
  * and do a happy spin when you dance or send a heart.
  */
@@ -8,7 +10,13 @@ import * as THREE from "three";
 import { loadAnimal, makeAnimal, type AnimalKind, type AnimalModel } from "./critters";
 
 /** Pets that have a real animated model (shown once it has loaded; the blocky one until then). */
-const REAL: Partial<Record<number, AnimalKind>> = { 1: "shibainu", 5: "husky" };
+const REAL: Partial<Record<number, AnimalKind>> = { 1: "shibainu", 5: "husky", 7: "fox", 9: "deer", 11: "horse_white", 14: "alpaca" };
+/** How big each real one is next to its grown-up size (the fawn, pony and alpaca are babies). */
+const REAL_SCALE: Partial<Record<number, number>> = { 1: 0.9, 5: 0.85, 7: 1, 9: 0.42, 11: 0.42, 14: 0.4 };
+/** The blocky stand-in's fur until the real one has loaded. */
+const STAND_IN: Partial<Record<number, [number, number]>> = {
+  1: [0xd9a066, 0x8a5a33], 5: [0xb8bec9, 0x4a4f5c], 7: [0xe07a2e, 0x3a2a22], 9: [0xc8925a, 0x8a5a33], 11: [0xf2efe8, 0xb8b0a0], 14: [0xf3e3c8, 0xd8c4a0],
+};
 
 function mat(color: number): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color, flatShading: false, roughness: 0.8 });
@@ -29,9 +37,9 @@ function makePet(kind: number): THREE.Group | null {
   const eyes = (y: number, z: number, dx: number) => {
     for (const sx of [-1, 1]) part(g, new THREE.SphereGeometry(0.035, 6, 6), dark, dx * sx, y, z);
   };
-  if (kind === 1 || kind === 5) {
-    // puppy (5: a grey husky puppy)
-    const fur = mat(kind === 5 ? 0xb8bec9 : 0xd9a066), ear = mat(kind === 5 ? 0x4a4f5c : 0x8a5a33);
+  if (STAND_IN[kind]) {
+    // puppy (5: a grey husky puppy; and the stand-in for the other real animals while they load)
+    const fur = mat(STAND_IN[kind]![0]), ear = mat(STAND_IN[kind]![1]);
     part(g, new THREE.CapsuleGeometry(0.17, 0.3, 4, 8), fur, 0, 0.3, 0).rotation.x = Math.PI / 2;
     part(g, new THREE.SphereGeometry(0.19, 10, 8), fur, 0, 0.5, 0.3);
     part(g, new THREE.SphereGeometry(0.09, 8, 6), mat(0xfff1dc), 0, 0.45, 0.46);
@@ -84,6 +92,99 @@ function makePet(kind: number): THREE.Group | null {
     part(g, new THREE.ConeGeometry(0.08, 0.4, 6), green, 0, 0.22, -0.36).rotation.x = -1.9;
     for (let i = 0; i < 3; i++) part(g, new THREE.ConeGeometry(0.035, 0.09, 4), wing, 0, 0.56 - i * 0.07, -0.1 - i * 0.09);
     eyes(0.66, 0.34, 0.085);
+  } else if (kind === 6) {
+    // a little lamb: a cloud of wool, a soft cream face and dark legs
+    const wool = new THREE.MeshStandardMaterial({ color: 0xfbf8f2, roughness: 1 });
+    const face = mat(0xf2dccb), hoof = mat(0x3b3030), pink = mat(0xffb3c6);
+    const puffs: [number, number, number, number][] = [
+      [0, 0.34, 0, 0.17], [0.1, 0.38, 0.1, 0.12], [-0.1, 0.38, 0.1, 0.12], [0.11, 0.36, -0.1, 0.12], [-0.11, 0.36, -0.1, 0.12],
+      [0, 0.45, 0, 0.13], [0, 0.32, 0.16, 0.12], [0, 0.33, -0.17, 0.12], [0.13, 0.28, 0, 0.11], [-0.13, 0.28, 0, 0.11],
+    ];
+    for (const [x, y, z, r] of puffs) part(g, new THREE.SphereGeometry(r, 10, 8), wool, x, y, z);
+    part(g, new THREE.SphereGeometry(0.11, 10, 8), face, 0, 0.47, 0.25).scale.set(0.95, 1, 1.15);
+    part(g, new THREE.SphereGeometry(0.075, 8, 6), wool, 0, 0.57, 0.22); // a tuft on top
+    part(g, new THREE.SphereGeometry(0.02, 6, 6), pink, 0, 0.45, 0.37);
+    for (const sx of [-1, 1]) {
+      const e = part(g, new THREE.SphereGeometry(0.05, 8, 6), face, 0.12 * sx, 0.5, 0.22);
+      e.scale.set(1.5, 0.55, 0.8);
+      e.rotation.z = -0.4 * sx;
+      part(g, new THREE.CylinderGeometry(0.03, 0.028, 0.2, 6), hoof, 0.09 * sx, 0.1, 0.11);
+      part(g, new THREE.CylinderGeometry(0.03, 0.028, 0.2, 6), hoof, 0.09 * sx, 0.1, -0.11);
+    }
+    part(g, new THREE.SphereGeometry(0.05, 8, 6), wool, 0, 0.38, -0.27);
+    eyes(0.5, 0.33, 0.055);
+  } else if (kind === 8) {
+    // a bunny: long ears, a pink nose and a cotton tail
+    const fur = mat(0xe9dccb), white = mat(0xffffff), pink = mat(0xffb3c6);
+    part(g, new THREE.SphereGeometry(0.17, 10, 8), fur, 0, 0.2, -0.02).scale.set(1, 0.95, 1.2);
+    part(g, new THREE.SphereGeometry(0.13, 10, 8), fur, 0, 0.38, 0.16);
+    part(g, new THREE.SphereGeometry(0.06, 8, 6), white, 0, 0.34, 0.26).scale.set(1.3, 0.8, 0.8);
+    part(g, new THREE.SphereGeometry(0.022, 6, 6), pink, 0, 0.37, 0.29);
+    part(g, new THREE.SphereGeometry(0.065, 8, 6), white, 0, 0.24, -0.22);
+    for (const sx of [-1, 1]) {
+      const ear = part(g, new THREE.CapsuleGeometry(0.04, 0.2, 4, 8), fur, 0.05 * sx, 0.6, 0.11);
+      ear.rotation.z = -0.2 * sx; ear.rotation.x = -0.25;
+      const inner = part(g, new THREE.CapsuleGeometry(0.022, 0.15, 4, 6), pink, 0.05 * sx, 0.6, 0.135);
+      inner.rotation.z = -0.2 * sx; inner.rotation.x = -0.25;
+      part(g, new THREE.SphereGeometry(0.06, 8, 6), fur, 0.09 * sx, 0.05, 0.1).scale.set(0.8, 0.6, 1.3);
+      part(g, new THREE.SphereGeometry(0.08, 8, 6), fur, 0.12 * sx, 0.1, -0.08).scale.set(0.7, 0.9, 1.3);
+    }
+    eyes(0.42, 0.25, 0.06);
+  } else if (kind === 10) {
+    // a white dove that flies along at the kid's shoulder
+    const white = mat(0xfafafa), grey = mat(0xdfe3ea), beak = mat(0xf0a868);
+    const bird = new THREE.Group();
+    g.add(bird);
+    part(bird, new THREE.SphereGeometry(0.1, 10, 8), white, 0, 0, 0).scale.set(0.9, 0.85, 1.5);
+    part(bird, new THREE.SphereGeometry(0.07, 10, 8), white, 0, 0.06, 0.13);
+    part(bird, new THREE.ConeGeometry(0.02, 0.06, 6), beak, 0, 0.05, 0.21).rotation.x = Math.PI / 2;
+    const tail = part(bird, new THREE.BoxGeometry(0.12, 0.015, 0.12), grey, 0, 0.01, -0.17);
+    tail.rotation.x = 0.25;
+    const wings: THREE.Object3D[] = [];
+    for (const sx of [-1, 1]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(0.06 * sx, 0.04, 0.01);
+      bird.add(pivot);
+      const w = part(pivot, new THREE.BoxGeometry(0.22, 0.012, 0.13), white, 0.11 * sx, 0, 0);
+      w.rotation.y = 0.15 * sx;
+      part(pivot, new THREE.BoxGeometry(0.1, 0.01, 0.09), grey, 0.2 * sx, 0, -0.02);
+      wings.push(pivot);
+    }
+    for (const sx of [-1, 1]) part(bird, new THREE.SphereGeometry(0.014, 6, 6), dark, 0.04 * sx, 0.09, 0.17);
+    g.userData.fly = { bird, wings };
+  } else if (kind === 12) {
+    // a little turtle: a domed shell, a head that peeks out, four flippers; it waddles, never hops
+    const shell = mat(0x4f8a3c), skin = mat(0x9fcf7a), rim = mat(0x3a6b2c);
+    part(g, new THREE.SphereGeometry(0.2, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), shell, 0, 0.08, 0).scale.set(1, 0.75, 1.15);
+    part(g, new THREE.CylinderGeometry(0.205, 0.2, 0.04, 14), rim, 0, 0.08, 0).scale.set(1, 1, 1.15);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      part(g, new THREE.CylinderGeometry(0.05, 0.05, 0.01, 6), rim, Math.cos(a) * 0.09, 0.22 - 0.02, Math.sin(a) * 0.1).rotation.x = 0.2 * Math.sin(a);
+    }
+    part(g, new THREE.SphereGeometry(0.075, 10, 8), skin, 0, 0.12, 0.26).scale.set(1, 0.9, 1.15);
+    for (const sx of [-1, 1]) {
+      part(g, new THREE.SphereGeometry(0.06, 8, 6), skin, 0.17 * sx, 0.05, 0.13).scale.set(1.4, 0.4, 0.9);
+      part(g, new THREE.SphereGeometry(0.05, 8, 6), skin, 0.15 * sx, 0.05, -0.15).scale.set(1.3, 0.4, 0.9);
+    }
+    part(g, new THREE.ConeGeometry(0.03, 0.08, 6), skin, 0, 0.07, -0.25).rotation.x = -Math.PI / 2;
+    eyes(0.15, 0.32, 0.04);
+    g.userData.waddle = 0.12;
+  } else if (kind === 13) {
+    // a penguin chick: black and white, orange feet and beak, little flippers; it waddles
+    const black = mat(0x2b2d38), white = mat(0xffffff), orange = mat(0xffa23a);
+    part(g, new THREE.CapsuleGeometry(0.14, 0.18, 6, 10), black, 0, 0.27, 0);
+    part(g, new THREE.SphereGeometry(0.125, 10, 8), white, 0, 0.24, 0.05).scale.set(0.95, 1.35, 0.8);
+    part(g, new THREE.SphereGeometry(0.12, 10, 8), black, 0, 0.5, 0.01);
+    for (const sx of [-1, 1]) part(g, new THREE.SphereGeometry(0.045, 8, 6), white, 0.05 * sx, 0.52, 0.09);
+    part(g, new THREE.ConeGeometry(0.03, 0.08, 6), orange, 0, 0.48, 0.15).rotation.x = Math.PI / 2;
+    for (const sx of [-1, 1]) {
+      const f = part(g, new THREE.SphereGeometry(0.06, 8, 6), black, 0.15 * sx, 0.3, 0);
+      f.scale.set(0.3, 1.2, 0.7);
+      f.rotation.z = 0.3 * sx;
+      part(g, new THREE.BoxGeometry(0.07, 0.02, 0.1), orange, 0.06 * sx, 0.01, 0.04);
+    }
+    for (const sx of [-1, 1]) part(g, new THREE.SphereGeometry(0.02, 6, 6), dark, 0.05 * sx, 0.54, 0.115);
+    g.userData.waddle = 0.22;
   } else {
     return null;
   }
@@ -132,7 +233,7 @@ export class Pet {
           if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); }
         });
         this.group.remove(this.mesh);
-        const m = makeAnimal(kit, kind === 5 ? 0.85 : 0.9);
+        const m = makeAnimal(kit, REAL_SCALE[kind] ?? 0.9);
         m.play("Idle", 0);
         m.root.userData.shared = true;
         this.mesh = m.root;
@@ -186,8 +287,22 @@ export class Pet {
     }
     this.lastX = p.x;
     this.lastZ = p.z;
-    const hop = this.real ? 0 : dist > reach + 0.2 ? Math.abs(Math.sin(t * 8 + this.phase)) * 0.22 : 0;
+    const going = dist > reach + 0.2;
+    const fly = this.mesh.userData.fly as { bird: THREE.Object3D; wings: THREE.Object3D[] } | undefined;
+    const waddle = this.mesh.userData.waddle as number | undefined;
+    const hop = this.real || fly || waddle ? 0 : going ? Math.abs(Math.sin(t * 8 + this.phase)) * 0.22 : 0;
     this.mesh.position.y = hop;
+    if (fly) {
+      // the dove flies at shoulder height: quick wingbeats on the move, slow and gliding when the kid stops
+      fly.bird.position.y = 1.45 + Math.sin(t * 2.2 + this.phase) * 0.08;
+      fly.bird.rotation.x = going ? 0.15 : 0;
+      const flap = Math.sin(t * (going ? 18 : 7) + this.phase) * (going ? 0.75 : 0.35);
+      fly.wings[0].rotation.z = flap;
+      fly.wings[1].rotation.z = -flap;
+    } else if (waddle) {
+      // a turtle and a penguin rock side to side as they toddle along
+      this.mesh.rotation.z = going ? Math.sin(t * 10 + this.phase) * waddle : 0;
+    }
     if (this.happyT > 0) {
       this.happyT = Math.max(0, this.happyT - dt);
       this.mesh.rotation.y = this.happyT * 10;

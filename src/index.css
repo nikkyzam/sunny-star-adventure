@@ -396,7 +396,7 @@ body.touch.playing .stick-base { display: flex; }
   font-weight: 800;
   color: #5b4a86;
 }
-.dress-panel .outfits { gap: 6px; flex-wrap: wrap; max-width: 250px; }
+.dress-panel .outfits { gap: 6px; flex-wrap: wrap; max-width: 292px; }
 .choice-row > span { width: 62px; text-align: right; font-weight: 800; color: #6b6390; font-size: 15px; }
 .big-btn.island {
   background: linear-gradient(180deg, #9af0c0, #3fbf6b);
@@ -730,3 +730,44 @@ body.touch.playing .stick-base { display: flex; }
 .daily-surprise { margin: 4px 0 6px; font-weight: 800; color: #6c3fc4; }
 .daily-stars { margin: 0; color: #b27a00; font-weight: 700; }
 .sticker-grid > .daily-list, .sticker-grid > .daily-surprise, .sticker-grid > .daily-stars { grid-column: 1 / -1; }
+
+/* Shine Levels (src/game/shine.ts): the pill fills up like a little bar */
+.hud-pill.shine {
+  color: #8a5a00; cursor: pointer; pointer-events: auto; font-family: inherit;
+  background: linear-gradient(90deg, #ffe58a var(--p, 0%), #fffdf4 var(--p, 0%));
+}
+.shine-btn { background: linear-gradient(90deg, #ffe9a0 var(--p, 0%), #fffaf0 var(--p, 0%)); color: #7a4a00; font-weight: 800; }
+.shine-pop {
+  position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%) scale(0.5); z-index: 25;
+  background: radial-gradient(circle at 50% 0%, #fffbe0, #ffe27a); border: 4px solid #f5b400; border-radius: 24px;
+  padding: 14px 22px; width: min(460px, 90vw); box-sizing: border-box; text-align: center; color: #6b4300;
+  font-family: inherit; opacity: 0; pointer-events: none; cursor: pointer;
+  box-shadow: 0 0 0 6px rgba(255, 236, 150, 0.5), 0 10px 30px rgba(120, 70, 0, 0.35);
+  transition: opacity 0.3s, transform 0.45s cubic-bezier(.2, 1.6, .5, 1);
+}
+.shine-pop.show { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
+.shine-pop-title { font-size: 24px; font-weight: 900; color: #b35c00; }
+.shine-pop-gift { margin-top: 6px; font-size: 20px; font-weight: 800; color: #6c3fc4; }
+.shine-pop-verse { margin-top: 8px; font-size: 14px; font-weight: 700; color: #7a5a20; }
+.shine-bar { position: relative; height: 26px; margin: 6px 8px 8px; border-radius: 14px; background: #f3e9d2; border: 3px solid #ffd93d; overflow: hidden; }
+.shine-fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ffd23f, #ffb000); border-radius: 10px; transition: width 0.6s; }
+.shine-bar span { position: relative; font-weight: 900; color: #6b4300; line-height: 20px; }
+.shine-h { margin: 12px 0 8px; color: #6c3fc4; font-size: 18px; }
+.shine-h span { color: #b27a00; font-size: 15px; }
+.shine-gift { cursor: pointer; font-family: inherit; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.shine-gift .shine-name { color: inherit; }
+.shine-gift .shine-tag { font-size: 12px; color: #9a7a40; }
+.shine-gift.got .shine-tag { color: #3f8f2a; }
+.shine-gift.wearing { border-color: #7ccf6a; background: #f0ffe9; box-shadow: 0 0 0 3px #c8f0bb; }
+.shine-gift.afford .big { filter: none; }
+.shine-gift.afford { border-style: solid; border-color: #ffd93d; color: #4a3b6b; }
+.shine-gift.armed { border-color: #ff6b9d; background: #fff0f6; transform: scale(1.04); }
+.shine-verse { margin: 12px 4px 0; font-weight: 700; color: #b27a00; font-size: 14px; }
+/* locked gifts on the dress-up screen: a little badge with the level or the price */
+.swatch.locked { position: relative; }
+.swatch.locked .ic { filter: grayscale(0.75) opacity(0.55); }
+.swatch.locked::after {
+  content: attr(data-lock); position: absolute; right: -8px; bottom: -7px; background: #fff7d1; border: 1.5px solid #f5b400;
+  border-radius: 8px; font-size: 8px; font-weight: 900; padding: 0 2px; color: #6b4300; line-height: 11px; white-space: nowrap;
+}
+.dress-tip { min-height: 20px; margin: 4px 0; font-weight: 800; color: #6c3fc4; font-size: 14px; }

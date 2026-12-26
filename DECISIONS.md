@@ -3,6 +3,54 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-26: Shine Levels, gifts, sparkle trails and the Treasure Shop (the user asked for "ideas that will draw and keep players on")
+
+- **Why:** coins only bought two houses, so after a while there was nothing to save up for and no sense of growing. Children come back for a goal they can see and a gift at the end of it. This round adds that, kept kind: no real money, no timers, no "come back or lose it", nothing random to gamble on.
+- **Shine Levels** (`src/game/shine.ts`):
+  - Every coin a child earns also fills their Shine bar, and spending coins never empties it.
+  - Level 2 takes 30 coins (a few minutes of play), then a little more each time (70, 120, 180...), so the first gifts come fast and later ones take a few visits. Levels carry on past 16.
+  - Each level has a name about light, from "Little Light" up to "Shine Like Stars" (the game's name), and a KJV verse about light (Matthew 5:16, Psalm 119:105, Proverbs 4:18 and others).
+  - Children who were already playing start at the level their saved coins reach. The first time they play, a welcome card says so.
+- **Fifteen gifts**, one for each level from 2 to 16: five hats, five pets and five sparkle trails, taking turns.
+  - **New pets:** a little lamb, bunny and dove (the dove flies at the child's shoulder) are built in code. The fox, fawn and pony are the game's real animated animals, the fawn and pony made small like babies.
+  - **New hats:** sun hat, big bow, a glowing star crown and a cowboy hat.
+  - **Sparkle trails** (`src/game/trails.ts`): sparkles, hearts, stars, a rainbow or falling petals follow a child as they run, and twinkle gently when they stand still. Friends playing online see each other's trails.
+- **The celebration:** a new level brings fireworks, a burst of sparkles and a dance. A card shows the level, the gift and the verse, and tapping it puts the gift on. Read to me reads it aloud. If a big reward jumps several levels at once, there's one card.
+- **The Shine book:** tap the ✨ pill in the top bar (it fills up like a little bar) or the Shine line on the title screen, which always names the next gift ("50 more coins to 🦊 Fox"). It shows every gift (got, wearing, or the level it comes at); tap one to wear it.
+- **The Treasure Shop**, in the same book: eight more treats bought with coins earned by playing. They are a sunflower, a sailor hat, a top hat, music-note and snowflake trails, a turtle, a penguin (both waddle) and an alpaca, priced from 40 to 150 coins.
+  - The first tap on a treat asks "Tap again: buy for ◉ 80", so nothing is bought by accident. A treat that costs more than the child has says how many more coins they need.
+- **Dress up:** gifts that aren't theirs yet are shown greyed with a small badge (🔒 and the level, or the price). Tapping one says how to get it, and a shop treat opens the shop. There's a new Trail row. A saved look can't wear something not yet earned.
+- **Tests:** new `shots-shine`:
+  - the bar filling, level 2 at 30 coins with its card, gift and verse, and tapping the card putting the trail on
+  - sparkles following a running child
+  - the book with 15 gifts and 8 treats
+  - a treat that costs too much not being bought, and the top hat bought with two taps
+  - a big reward jumping to level 9 with one card
+  - the welcome for a child with coins saved
+  - the badges and tips on the dress-up screen
+  - pictures of every new hat, pet and trail (99-shine-*)
+
+## 2026-12-26: children who look and move like children (the user asked to "make characters more real")
+
+- **Faces** (`src/game/faces.ts`): the kids' body model is a grown-up's, shrunk. Its face is now reshaped once when it loads, as a child's face:
+  - bigger eyes set wider across the face
+  - a shorter chin and a smaller nose
+  - fuller cheeks
+  - thinner, lighter eyebrows, made flatter so they no longer stand off the skin like little slabs
+  - a slightly thicker neck
+- **Proportions:** a bigger head on a shorter neck, a narrower chest, slimmer arms and legs, and a flatter chest for girls.
+- **Grown-up make-up removed:** the skin picture had grey-blue eye shadow painted round the eyes. It's now blended into the skin around it when the game starts.
+- **Warm skin in the shade:** under a cap, faces were lit only by blue sky and green grass, which made skin look olive and made the whites of eyes and the undersides of eyebrows green. Light from the sky and ground now keeps most of its brightness but little of its colour on skin, eyes and hair, a little warmer on skin, as real skin looks. Sunlight is unchanged.
+- **Blinking:** kids blink every 2 to 6 seconds, sometimes twice. Each blink is the eye squashed to a line, with skin-coloured lids, so it reads as a real blink, not a dark slit. Grown-up villagers whose eyes are their own part (all the men, and women in dresses) blink too.
+- **Relaxed hands:** fingers curl softly toward the palm instead of sticking out stiff and flat.
+- **Clothes:** the shirt's bottom edge and the ends of sleeves and shorts used to follow the body model's big triangles, so they were zig-zag. They're now cut straight, and the shirt flares a little at the waist.
+- **Tests:** new `shots-faces`:
+  - the kid blinks, and their eyes are open more than 85% of the time
+  - a blink caught on camera
+  - at least two villagers blink
+  - no errors
+  - pictures of a girl and a boy, close up and from the side, hands, hems and a villager (99-faces-*)
+
 ## 2026-12-24: baby sea turtles and dolphins on Sunset Island (the user chose "More fun things")
 
 - **Why here:** the new train takes children to Sunset Island, so the island needs something to do. Sea life fits a beach island, and it's gentle and real.

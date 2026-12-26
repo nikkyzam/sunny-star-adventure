@@ -58,9 +58,12 @@ import { royalCertificate } from "./certificate";
 import { isDusk } from "./seasons";
 import {
   OUTFITS, HATS, SKINS, PETS, HAIR_COLORS, HAIR_STYLES, GLASSES, CLOTHES, BODIES, loadProfile, saveProfile, rerollName, nameText,
-  lookOf, safeLook, safeName, safeHat, safePet,
+  lookOf, safeLook, safeName, safeHat, safePet, safeTrail,
 } from "./profile";
 import { Pet } from "./pets";
+import { Shine, TRAILS, GIFTS, LIGHT_VERSES, type Gift, type GiftKind, type LevelUp } from "./shine";
+import { ShineUi, type ShineView } from "./shineui";
+import { Trail } from "./trails";
 import { FetchStick } from "./petfun";
 import { Footprints } from "./footprints";
 import { LemonadeQueue } from "./customers";
@@ -205,6 +208,7 @@ interface Remote {
   /** When they last cheered (so a quick run of rewards is one cheer). */
   yayAt: number;
   pet: Pet;
+  trail: Trail;
 }
 
 /**
@@ -321,6 +325,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
   const scrolls = new Scrolls();
   const scrollsFound = new Set<string>(storage.get<string[]>("scrolls", []));
   const pet = new Pet();
+  /** The sparkle trail behind the kid (a Shine Level gift: shine.ts). */
+  const trail = new Trail();
   /** Biscuit, the kennel puppy who plays fetch with kids who have no pet of their own. */
   const biscuit = new Pet();
   /** Shoe prints and paw prints in the sand. */
@@ -399,7 +405,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   scene.add(...spareCars.map((c) => c.group));
   scene.add(...scooters.map((c) => c.group));
   scene.add(...bikes.map((c) => c.group));
-  scene.add(stars.group, slimes.group, birds.group, hedgehogs.group, pickups.group, chests.group, buddies.group, car.group, boat.group, heli.group, jet.group, rocket, rings.group, foods.group, kites.group, soap.group, fleet.group, props.group, npcs.group, pet.group, biscuit.group, prints.mesh, particles.points, dust.group);
+  scene.add(stars.group, slimes.group, birds.group, hedgehogs.group, pickups.group, chests.group, buddies.group, car.group, boat.group, heli.group, jet.group, rocket, rings.group, foods.group, kites.group, soap.group, fleet.group, props.group, npcs.group, pet.group, biscuit.group, prints.mesh, particles.points, dust.group, trail.points);
 
   // ── Run state ────────────────────────────────────────────────────────────
   let levelIdx = 0;
@@ -407,6 +413,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
   let coinCount = 0;
   // the piggy bank: every coin ever earned, saved in this browser, spent on things like the mansion
   let bank = Math.max(0, Math.floor(storage.get<number>("bank", 0)) || 0);
+  // Shine Levels: every coin earned also fills the Shine bar, and each level brings a gift
+  const shine = new Shine(bank);
+  const shineUi = new ShineUi(() => shineView(), (g) => wearGift(g), (g) => buyGift(g));
+  shineUi.set(shine.progress());
   const owned = new Set<string>(storage.get<string[]>("owned", []));
   let jobsDone = Math.max(0, Math.floor(storage.get<number>("jobsDone", 0)) || 0);
   let quitArmed = -100; // when the kid last asked their boss about an unfinished job
@@ -417,6 +427,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
     coinCount += n;
     bank += n;
     storage.set("bank", bank);
+    const ups = shine.add(n);
+    if (ups.length) shineUp(ups);
+    shineUi.set(shine.progress());
     // a big reward means something was finished: friends nearby see a cheer
     if (n >= 10 && net && elapsed - yaySent > 4) {
       yaySent = elapsed;
@@ -441,6 +454,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
   let leashTimer = 0;
   let disposed = false;
   const profile = loadProfile();
+  // gifts and treats only once they're really theirs
+  if (!shine.has("hat", profile.hat)) profile.hat = 0;
+  if (!shine.has("pet", profile.pet)) profile.pet = 1;
+  if (!shine.has("trail", profile.trail)) profile.trail = 0;
+  trail.setKind(profile.trail);
   let net: Net | null = null;
   let connecting = false;
   let onlineMenuOpen = false;
@@ -528,7 +546,24 @@ export function startGame(canvas: HTMLCanvasElement): void {
     previewKid();
     audio.sfx("ui");
   });
+  /** A gift that isn't theirs yet, tapped on the dress-up screen: say how to get it. */
+  const lockedTip = (kind: GiftKind, i: number): boolean => {
+    if (shine.has(kind, i)) { hud.dressTip(""); return false; }
+    const g = shine.gift(kind, i);
+    audio.sfx("ui");
+    if (g?.price) {
+      hud.dressTip(`🛍️ ${g.icon} ${g.name} is in the Treasure Shop for ◉ ${g.price}.`);
+      shineUi.open();
+    } else hud.dressTip(`🔒 ${g?.icon ?? ""} ${g?.name ?? "This one"} is a gift at ✨ Shine Level ${g?.level ?? "?"}. Earn coins to get there!`);
+    return true;
+  };
+  const markLocks = () => {
+    hud.setLocks("hats", (i) => shine.badge("hat", i));
+    hud.setLocks("pets", (i) => shine.badge("pet", i));
+    hud.setLocks("trails", (i) => shine.badge("trail", i));
+  };
   hud.buildHats(HATS, profile.hat, (i) => {
+    if (lockedTip("hat", i)) return;
     profile.hat = i;
     saveProfile(profile);
     hud.setChoice("hats", i);
@@ -556,6 +591,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   hud.buildColors("haircolors", HAIR_COLORS, profile.hairColor, wardrobe("haircolors", "hairColor"));
   hud.buildLabels("glasses", GLASSES, profile.glasses, wardrobe("glasses", "glasses"));
   hud.buildPets(PETS, profile.pet, (i) => {
+    if (lockedTip("pet", i)) return;
     profile.pet = i;
     saveProfile(profile);
     hud.setChoice("pets", i);
@@ -565,6 +601,86 @@ export function startGame(canvas: HTMLCanvasElement): void {
     pet.cheer();
     audio.sfx(i === 0 ? "ui" : "pet");
   });
+  hud.buildLabels("trails", TRAILS, profile.trail, (i) => {
+    if (lockedTip("trail", i)) return;
+    profile.trail = i;
+    saveProfile(profile);
+    hud.setChoice("trails", i);
+    trail.setKind(i);
+    const k = players[0];
+    if (k) trail.burst(k.pos.x, k.pos.y, k.pos.z);
+    audio.sfx("ui");
+  });
+  markLocks();
+
+  /** What the Shine book shows. */
+  function shineView(): ShineView {
+    const p = shine.progress();
+    const wearing = (g: Gift) => (g.kind === "hat" ? profile.hat : g.kind === "pet" ? profile.pet : profile.trail) === g.index;
+    return {
+      ...p, coins: bank,
+      gifts: GIFTS.map((g) => ({ gift: g, has: shine.has(g.kind, g.index), wearing: wearing(g) })),
+      verse: LIGHT_VERSES[Math.max(0, p.level - 2) % LIGHT_VERSES.length],
+    };
+  }
+
+  /** Put on a gift (or bring a pet along), from the celebration card or the Shine book. */
+  function wearGift(g: Gift): void {
+    if (!shine.has(g.kind, g.index)) return;
+    const k = players[0];
+    if (g.kind === "hat") {
+      profile.hat = g.index;
+      k?.setHat(g.index);
+      hud.setChoice("hats", g.index);
+    } else if (g.kind === "pet") {
+      profile.pet = g.index;
+      fetchStick.drop();
+      pet.setKind(g.index);
+      if (k) pet.snapTo(k.pos.x, k.pos.y, k.pos.z);
+      pet.cheer();
+      hud.setChoice("pets", g.index);
+    } else {
+      profile.trail = g.index;
+      trail.setKind(g.index);
+      hud.setChoice("trails", g.index);
+      if (k) trail.burst(k.pos.x, k.pos.y, k.pos.z);
+    }
+    saveProfile(profile);
+    audio.sfx(g.kind === "pet" ? "pet" : "unlock");
+    hud.showToast(g.kind === "pet" ? `${g.icon} Your ${g.name.toLowerCase()} is with you now!` : g.kind === "trail" ? `${g.icon} Your ${g.name.toLowerCase()} is on! Run and see!` : `${g.icon} You're wearing the ${g.name.toLowerCase()}!`);
+  }
+
+  /** The Treasure Shop: coins earned by playing buy a treat (never real money). */
+  function buyGift(g: Gift): boolean {
+    const price = g.price ?? 0;
+    if (!price || shine.has(g.kind, g.index) || bank < price) return false;
+    bank -= price;
+    storage.set("bank", bank);
+    hud.setCoins(bank);
+    shine.buy(g.kind, g.index);
+    markLocks();
+    audio.sfx("chest");
+    wearGift(g);
+    hud.showToast(`🛍️ You bought the ${g.icon} ${g.name}! Thank you for shopping at the Treasure Shop!`);
+    return true;
+  }
+
+  /** A new Shine Level: fireworks, the gift, and a verse about light. */
+  function shineUp(ups: LevelUp[]): void {
+    const up = ups[ups.length - 1];
+    markLocks();
+    shineUi.celebrate(up);
+    hud.readAloud(`Shine Level ${up.level}! ${up.gift ? `You got the ${up.gift.name}! Tap to wear it.` : ""} ${up.verse}`);
+    audio.sfx("fireworks");
+    const k = players[0];
+    if (k) {
+      particles.burst(k.pos.x, k.pos.y + 1.3, k.pos.z, 0xffe066, 34, 3.6, 1.1, 2.5);
+      particles.burst(k.pos.x, k.pos.y + 1.3, k.pos.z, 0xffffff, 18, 2.6, 1.0, 2.5);
+      trail.burst(k.pos.x, k.pos.y, k.pos.z, 30);
+      k.dance();
+    }
+    pet.cheer();
+  }
   // the last button in the sticker bar is the dance move
   hud.buildStickers([...STICKERS.map((st) => st.emoji), "💃"], (i) => (i < STICKERS.length ? sendSticker(i) : danceNow()));
 
@@ -2853,7 +2969,14 @@ export function startGame(canvas: HTMLCanvasElement): void {
     audio.sfx("ui");
     if (onTouch()) hud.showToast("👈 Left thumb moves · JUMP is on the right 👉");
     dailyGift();
+    // a kid who was playing before Shine Levels came: they start at the level their coins reach
+    if (shine.fresh && shine.level > 1 && !shineWelcomed) {
+      shineWelcomed = true;
+      const p = shine.progress();
+      shineUi.celebrate({ level: p.level, title: p.title, gift: undefined, verse: "New: Shine Levels! Your coins already made you shine. Tap ✨ at the top to see your gifts!" });
+    }
   }
+  let shineWelcomed = false;
 
   /** A sight photographed: a stamp in the sightseeing passport (coins the first time). */
   function sawSight(name: string): void {
@@ -3866,6 +3989,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     r.bubble.clear();
     if (r.car) scene.remove(r.car.group);
     scene.remove(r.pet.group);
+    scene.remove(r.trail.points);
+    r.trail.dispose();
     scene.remove(r.p.group);
     remotes.delete(id);
     const row = board.get(id);
@@ -3907,8 +4032,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
           p.group.add(tag);
           p.pos.set(num(m.x), num(m.y), num(m.z));
           scene.add(p.group);
-          r = { p, name, tag, bubble: new Bubble(p.group, 2.75), seen: elapsed, level: -1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: true, gl: false, r: false, f: 0, fl: false, bg: false, car: null, rk: "", a: 0, st: false, sr: false, shownA: 0, yayAt: -100, pet: new Pet() };
-          scene.add(r.pet.group);
+          r = { p, name, tag, bubble: new Bubble(p.group, 2.75), seen: elapsed, level: -1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: true, gl: false, r: false, f: 0, fl: false, bg: false, car: null, rk: "", a: 0, st: false, sr: false, shownA: 0, yayAt: -100, pet: new Pet(), trail: new Trail() };
+          scene.add(r.pet.group, r.trail.points);
           remotes.set(from, r);
           if (classHost) {
             // the teacher's scoreboard gets a row for every kid, even before their first verse
@@ -3933,6 +4058,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         r.st = m.st === true; r.sr = m.sr === true;
         r.p.setHat(safeHat(m.h));
         r.pet.setKind(safePet(m.pt));
+        r.trail.setKind(safeTrail(m.tr));
         break;
       }
       case "d": {
@@ -4097,7 +4223,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if (!net) return;
     const p = players[0];
     net.send({
-      t: "s", L: levelIdx, n: profile.name, o: profile.outfit, bd: profile.body, sk: profile.skin, hs: profile.hair, hc: profile.hairColor, gs: profile.glasses, cs: profile.clothes, pt: profile.pet, rk: rideOf(p)?.kind ?? "",
+      t: "s", L: levelIdx, n: profile.name, o: profile.outfit, bd: profile.body, sk: profile.skin, hs: profile.hair, hc: profile.hairColor, gs: profile.glasses, cs: profile.clothes, pt: profile.pet, tr: profile.trail, rk: rideOf(p)?.kind ?? "",
       x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z,
       g: p.onGround, gl: p.glideActive, r: p.riding, f: p.facing, fl: p.floatT > 0, bg: p.bigT > 0, h: profile.hat,
       a: actOf(p), st: p.seated, sr: p.standRide,
@@ -4155,6 +4281,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (r.pet.group.visible) {
         r.pet.update(dt, elapsed, r.p.pos.x, petGroundY(r.pet.group.position.x, r.pet.group.position.z, r.p.pos.y), r.p.pos.z);
       }
+      r.trail.update(dt, r.p.pos.x, r.p.pos.y, r.p.pos.z, r.p.group.visible);
       r.p.near = r.p.pos.distanceToSquared(players[0].pos) < 45 * 45; // far-away friends animate less often
       if (r.p.group.visible) r.p.applyRemote(dt, r.x, r.y, r.z, r.vx, r.vy, r.vz, r.g, r.gl, r.r, r.f, r.fl, r.bg);
       r.bubble.update(dt);
@@ -4285,6 +4412,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         else hud.showToast(`🐶 Good dog! Fetch number ${fetches}!`);
       }
       const mine = ft && dog === pet;
+      trail.update(dt, k.pos.x, k.pos.y, k.pos.z, k.group.visible);
       pet.update(dt, elapsed, mine ? ft.x : k.pos.x, petGroundY(pet.group.position.x, pet.group.position.z, k.pos.y), mine ? ft.z : k.pos.z, mine ? ft.reach : undefined);
       const kn = world.kennels[0];
       if (kn) {
@@ -5483,6 +5611,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
   // test hook: remaining stars / portal / state name (drives the full-clear playtest)
   window.__gameDebug = () => ({
     state: sm.state,
+    shine: { points: shine.points, level: shine.level, hat: profile.hat, pet: profile.pet, trail: trail.current, sparkles: trail.alive, book: shineUi.isOpen, petAt: pet.group.position.toArray() },
+    wear: (kind: GiftKind, i: number) => wearGift(shine.gift(kind, i) ?? { kind, index: i, icon: "", name: "" }),
+    eyes: { me: players[0].debugEyesShut(), villagers: npcs.items.slice(0, 12).map((n) => ({ name: n.def.name, x: n.p.pos.x, z: n.p.pos.z, shut: n.p.debugEyesShut() })) },
     levelIdx,
     toasts: hud.toastLog.slice(),
     soundOff: audio.suspended,
@@ -5747,6 +5878,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
       input.dispose();
       audio.dispose();
       hud.dispose();
+      shineUi.dispose();
+      trail.dispose();
       particles.dispose();
       stars.dispose();
       pickups.dispose();

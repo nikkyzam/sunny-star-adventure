@@ -18,7 +18,8 @@ export const OUTFITS: KidPalette[] = [
 ];
 
 /** Hat choices shown on the title screen; index matches makeHat() in player.ts. */
-export const HATS = ["🧢", "👑", "🐰", "🧙", "🌸", "🛡️"];
+// (from 6 on they're Shine Level gifts and Treasure Shop treats: shine.ts)
+export const HATS = ["🧢", "👑", "🐰", "🧙", "🌸", "🛡️", "👒", "🎀", "🌟", "🤠", "🌻", "⚓", "🎩"];
 
 // the last one is alien green (the Moon's villagers wear it; kids can too)
 export const SKINS = [0xffd9b3, 0xf2c39a, 0xd9a273, 0xb07a50, 0x7d5236, 0x8fe07a];
@@ -30,7 +31,11 @@ export const GLASSES = ["🚫", "👓", "🕶️", "❤️"];
 export const CLOTHES = ["🧥", "👗", "🩳", "👖"];
 
 /** Pets that follow you everywhere; index matches makePet() in pets.ts (0 = no pet). */
-export const PETS = ["🚫", "🐶", "🐱", "🐥", "🐲", "🐺"];
+// (from 6 on they're Shine Level gifts and Treasure Shop treats: shine.ts)
+export const PETS = ["🚫", "🐶", "🐱", "🐥", "🐲", "🐺", "🐑", "🦊", "🐰", "🦌", "🕊️", "🐴", "🐢", "🐧", "🦙"];
+
+/** Sparkle trails (index matches trails.ts; 0 = none): all of them are gifts (shine.ts). */
+export const TRAIL_COUNT = 8;
 
 export const NAME_ADJ = [
   "Bouncy", "Happy", "Sunny", "Zippy", "Giggly", "Sparkly", "Brave", "Fluffy",
@@ -55,6 +60,8 @@ export interface Profile {
   easy: boolean;
   /** Graphics: "auto" picks simple by itself on a slow device; "simple" is lighter for older tablets and school laptops. */
   graphics: "auto" | "best" | "simple";
+  /** The sparkle trail behind the kid (0 = none). */
+  trail: number;
 }
 
 const KEY = "profile";
@@ -85,6 +92,10 @@ export function safeSkin(v: unknown): number {
 
 export function safePet(v: unknown): number {
   return Number.isInteger(v) ? Math.abs(v as number) % PETS.length : 0;
+}
+
+export function safeTrail(v: unknown): number {
+  return Number.isInteger(v) ? Math.abs(v as number) % TRAIL_COUNT : 0;
 }
 
 /** Clamp any integer (local storage or a network message) into a list's range. */
@@ -133,6 +144,7 @@ export function loadProfile(): Profile {
     name: raw?.name ? safeName(raw.name) : randomName(),
     easy: raw?.easy ?? true, // the youngest players shouldn't meet a game-over screen by default
     graphics: raw?.graphics === "best" || raw?.graphics === "simple" ? raw.graphics : "auto",
+    trail: safeTrail(raw?.trail),
   };
 }
 

@@ -1,0 +1,158 @@
+/**
+ * shineui.ts — the Shine Level on screen (shine.ts): a ✨ pill in the top bar with a little bar that
+ * fills, a line on the title screen saying what the next gift is, a celebration card when a level is
+ * reached ("tap to wear it!"), and the Shine book: every gift, and the Treasure Shop.
+ */
+
+import type { Gift, LevelUp } from "./shine";
+
+const $ = (id: string) => document.getElementById(id) as HTMLElement;
+
+export interface ShineView {
+  level: number;
+  title: string;
+  into: number;
+  need: number;
+  next: Gift | undefined;
+  coins: number;
+  gifts: { gift: Gift; has: boolean; wearing: boolean }[];
+  verse: string;
+}
+
+export class ShineUi {
+  private pill = $("hud-shine");
+  private titleBtn = $("title-shine");
+  private pop = $("shine-pop");
+  private book = $("shine-book");
+  private popTimer: number | null = null;
+  private popGift: Gift | undefined;
+  /** Which shop button was tapped once (a second tap buys: no buying by accident). */
+  private armed = "";
+  private readonly off: (() => void)[] = [];
+
+  constructor(
+    private readonly view: () => ShineView,
+    private readonly wear: (g: Gift) => void,
+    private readonly buy: (g: Gift) => boolean,
+  ) {
+    const on = (e: HTMLElement, fn: (ev: Event) => void) => {
+      e.addEventListener("click", fn);
+      this.off.push(() => e.removeEventListener("click", fn));
+    };
+    on(this.pill, (e) => { e.preventDefault(); e.stopPropagation(); this.open(); });
+    on(this.titleBtn, (e) => { e.preventDefault(); e.stopPropagation(); this.open(); });
+    on($("shine-close"), (e) => { e.preventDefault(); e.stopPropagation(); this.close(); });
+    on(this.book, (e) => { if (e.target === e.currentTarget) this.close(); });
+    on(this.pop, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (this.popGift) this.wear(this.popGift);
+      this.hidePop();
+    });
+  }
+
+  /** The pill and the title line. */
+  set(p: { level: number; title: string; into: number; need: number; next: Gift | undefined }): void {
+    const pct = Math.max(0, Math.min(100, Math.round((p.into / Math.max(1, p.need)) * 100)));
+    this.pill.textContent = `✨ ${p.level}`;
+    this.pill.style.setProperty("--p", `${pct}%`);
+    this.pill.setAttribute("aria-label", `Shine Level ${p.level}: ${p.title}`);
+    const left = p.need - p.into;
+    this.titleBtn.textContent = p.next
+      ? `✨ Shine Level ${p.level} · ${left} more coins to ${p.next.icon} ${p.next.name}`
+      : `✨ Shine Level ${p.level} · ${p.title}`;
+    this.titleBtn.style.setProperty("--p", `${pct}%`);
+  }
+
+  /** A new level: the celebration card (tap it to wear the gift). */
+  celebrate(up: LevelUp): void {
+    this.popGift = up.gift;
+    this.pop.replaceChildren();
+    const h = document.createElement("div");
+    h.className = "shine-pop-title";
+    h.textContent = `✨ Shine Level ${up.level}: ${up.title}!`;
+    this.pop.append(h);
+    if (up.gift) {
+      const g = document.createElement("div");
+      g.className = "shine-pop-gift";
+      g.textContent = `🎁 ${up.gift.icon} ${up.gift.name}! Tap to wear it`;
+      this.pop.append(g);
+    }
+    const v = document.createElement("div");
+    v.className = "shine-pop-verse";
+    v.textContent = up.verse;
+    this.pop.append(v);
+    this.pop.classList.add("show");
+    if (this.popTimer !== null) clearTimeout(this.popTimer);
+    this.popTimer = window.setTimeout(() => this.hidePop(), 9000);
+  }
+
+  private hidePop(): void {
+    this.pop.classList.remove("show");
+    this.popGift = undefined;
+  }
+
+  get isOpen(): boolean { return this.book.style.display !== "none"; }
+
+  open(): void {
+    this.armed = "";
+    this.render();
+    this.book.style.display = "";
+  }
+
+  close(): void {
+    this.book.style.display = "none";
+  }
+
+  private render(): void {
+    const v = this.view();
+    $("shine-title").textContent = `✨ Shine Level ${v.level}: ${v.title}`;
+    const pct = Math.max(0, Math.min(100, (v.into / Math.max(1, v.need)) * 100));
+    $("shine-fill").style.width = `${pct}%`;
+    $("shine-bar-text").textContent = `${v.into} / ${v.need}`;
+    $("shine-sub").textContent = v.next
+      ? `${v.need - v.into} more coins to Level ${v.next.level ?? v.level + 1} and your next gift: ${v.next.icon} ${v.next.name}! Every coin you earn makes you shine brighter, and spending coins never takes your shine away.`
+      : `Every coin you earn makes you shine brighter. Spending coins never takes your shine away.`;
+    const cell = (x: ShineView["gifts"][number], shop: boolean) => {
+      const b = document.createElement("button");
+      const key = `${x.gift.kind}:${x.gift.index}`;
+      b.className = `sticker shine-gift${x.has ? " got" : ""}${x.wearing ? " wearing" : ""}`;
+      const big = document.createElement("span");
+      big.className = "big";
+      big.textContent = x.gift.icon;
+      const name = document.createElement("span");
+      name.className = "shine-name";
+      name.textContent = x.gift.name;
+      const tag = document.createElement("span");
+      tag.className = "shine-tag";
+      if (x.wearing) tag.textContent = "✔ Wearing";
+      else if (x.has) tag.textContent = x.gift.kind === "pet" ? "Tap: come along!" : "Tap to wear";
+      else if (!shop) tag.textContent = `🔒 Level ${x.gift.level}`;
+      else if (this.armed === key) tag.textContent = `Tap again: buy for ◉ ${x.gift.price}`;
+      else tag.textContent = v.coins >= (x.gift.price ?? 0) ? `◉ ${x.gift.price}` : `◉ ${x.gift.price} (${(x.gift.price ?? 0) - v.coins} more)`;
+      if (shop && !x.has) b.classList.add(v.coins >= (x.gift.price ?? 0) ? "afford" : "save");
+      if (this.armed === key) b.classList.add("armed");
+      b.append(big, name, tag);
+      b.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (x.has) { this.wear(x.gift); this.render(); return; }
+        if (!shop) return;
+        if ((x.gift.price ?? 0) > v.coins) { this.armed = ""; this.render(); return; }
+        if (this.armed !== key) { this.armed = key; this.render(); return; }
+        this.armed = "";
+        if (this.buy(x.gift)) this.render();
+      });
+      return b;
+    };
+    $("shine-gifts").replaceChildren(...v.gifts.filter((x) => x.gift.level).map((x) => cell(x, false)));
+    $("shine-shop").replaceChildren(...v.gifts.filter((x) => x.gift.price).map((x) => cell(x, true)));
+    $("shine-coins").textContent = `· you have ◉ ${v.coins}`;
+    $("shine-verse").textContent = v.verse;
+  }
+
+  dispose(): void {
+    for (const f of this.off) f();
+    if (this.popTimer !== null) clearTimeout(this.popTimer);
+  }
+}

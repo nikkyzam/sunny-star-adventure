@@ -17,6 +17,7 @@ import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { BoneGuard, solveLeg, type Move } from "./humans";
+import { AdultEyes } from "./faces";
 
 export const ADULT_FILES = [
   "male_casual", "male_longsleeve", "male_shirt", "male_suit",
@@ -101,6 +102,7 @@ export class Adult {
   private lookPitch = 0;
   private legs: (THREE.Object3D | null)[][] = [];
   private arm: (THREE.Object3D | null)[] = [];
+  private eyes: AdultEyes;
 
   constructor(private readonly kit: PersonKit, look: AdultLook) {
     this.root = new THREE.Group();
@@ -170,6 +172,7 @@ export class Adult {
     }
 
     if (robe) this.dress(body, robe, look.kind);
+    this.eyes = new AdultEyes(body);
 
     this.mixer = new THREE.AnimationMixer(body);
     this.play("idle");
@@ -269,6 +272,7 @@ export class Adult {
   update(dt: number, near = true): void {
     this.fresh = false;
     if (near) {
+      this.eyes.update(dt);
       this.mixer.update(dt + this.sleepT);
       this.sleepT = 0;
       this.fresh = true;
@@ -325,6 +329,11 @@ export class Adult {
 
   debugFeet(_ground?: unknown): number[] {
     return [];
+  }
+
+  /** How closed the eyes are right now (0 open, 1 shut: blinking). */
+  get eyesShut(): number {
+    return this.eyes.shut;
   }
 
   /** Where the head is (world space): eating brings the hand up to it. */

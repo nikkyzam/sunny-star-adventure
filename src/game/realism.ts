@@ -79,6 +79,25 @@ function physicalFrom(m: THREE.MeshStandardMaterial): THREE.MeshPhysicalMaterial
   return p;
 }
 
+/**
+ * Light from all around (the sky and the ground) without most of its colour. In a cap's shade a face
+ * is lit only by the blue sky and the green grass, which turned peach skin olive-green, and the
+ * undersides of eyebrows and the whites of eyes green. Real skin scatters light inside it and comes
+ * out warm, and our eyes see a face's own colour even in the shade. Sunlight is left as it is.
+ * `warm`: a touch warmer too (skin).
+ */
+export function neutralShade(m: THREE.Material, warm = false): void {
+  const tint = warm ? "vec3(1.1, 0.99, 0.92)" : "vec3(1.0)";
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace("#include <lights_fragment_end>",
+      `#if defined( RE_IndirectDiffuse )\n  irradiance = mix(vec3(dot(irradiance, vec3(0.3, 0.59, 0.11))), irradiance, 0.25) * ${tint};\n#endif\n` +
+      `#if defined( RE_IndirectSpecular )\n  radiance = mix(vec3(dot(radiance, vec3(0.3, 0.59, 0.11))), radiance, 0.25) * 0.8;\n` +
+      `  iblIrradiance = mix(vec3(dot(iblIrradiance, vec3(0.3, 0.59, 0.11))), iblIrradiance, 0.25) * ${tint};\n#endif\n` +
+      "#include <lights_fragment_end>");
+  };
+  m.customProgramCacheKey = () => (warm ? "neutral-shade-warm" : "neutral-shade");
+}
+
 /** Skin: the same painted skin, with a soft warm glow at the edges like light through skin. */
 export function softSkin(m: THREE.MeshStandardMaterial): THREE.MeshPhysicalMaterial {
   const p = physicalFrom(m);
@@ -86,6 +105,7 @@ export function softSkin(m: THREE.MeshStandardMaterial): THREE.MeshPhysicalMater
   p.sheen = 0.5;
   p.sheenRoughness = 0.6;
   p.sheenColor = new THREE.Color(0xff9a80);
+  neutralShade(p, true);
   return p;
 }
 
@@ -138,7 +158,7 @@ const greySkinCache = new WeakMap<THREE.Texture, { tex: THREE.Texture; lin: numb
  * tinting the original made some faces come out greenish, because its face is painted a different
  * colour from its arms. `lin` is its average brightness in linear light, to scale the tint by.
  */
-export function greySkin(tex: THREE.Texture | null): { tex: THREE.Texture; lin: number } | null {
+export function greySkin(tex: THREE.Texture | null, conceal: { u: number; v: number; r: number }[] = []): { tex: THREE.Texture; lin: number } | null {
   if (!tex) return null;
   if (greySkinCache.has(tex)) return greySkinCache.get(tex)!;
   const img = tex.image as CanvasImageSource & { width: number; height: number } | undefined;
@@ -159,8 +179,32 @@ export function greySkin(tex: THREE.Texture | null): { tex: THREE.Texture; lin: 
       for (let i = 0; i < d.data.length; i += 4) {
         const v = Math.max(0, Math.min(1, 0.75 * lum(i) / avg));
         d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.round(v * 255);
-        if (d.data[i + 3] > 0) lin += Math.pow(v, 2.2);
       }
+      // a child's eyes have no make-up: lift the painted grown-up eye shadow round each eye up to
+      // the skin around it (only ever lighter), softly, so a gentle lid crease stays
+      for (const e of conceal) {
+        const cx = e.u * W, cy = e.v * H, R = e.r * Math.max(W, H);
+        if (!(R > 2)) continue;
+        const around: number[] = [];
+        for (let y = Math.floor(cy - R * 1.5); y <= cy + R * 1.5; y++) for (let x = Math.floor(cx - R * 1.5); x <= cx + R * 1.5; x++) {
+          if (x < 0 || y < 0 || x >= W || y >= H) continue;
+          const dd = Math.hypot(x - cx, y - cy) / R;
+          if (dd > 1.15 && dd < 1.5) around.push(d.data[(y * W + x) * 4]);
+        }
+        if (!around.length) continue;
+        around.sort((a, b) => a - b);
+        const ref = around[Math.floor(around.length / 2)];
+        for (let y = Math.floor(cy - R); y <= cy + R; y++) for (let x = Math.floor(cx - R); x <= cx + R; x++) {
+          if (x < 0 || y < 0 || x >= W || y >= H) continue;
+          const t = Math.hypot(x - cx, y - cy) / R;
+          if (t >= 1) continue;
+          const i = (y * W + x) * 4, val = d.data[i];
+          if (val >= ref) continue;
+          const w = 0.82 * (1 - THREE.MathUtils.smoothstep(t, 0.7, 1));
+          d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.round(val + (ref - val) * w);
+        }
+      }
+      for (let i = 0; i < d.data.length; i += 4) if (d.data[i + 3] > 0) lin += Math.pow(d.data[i] / 255, 2.2);
       x.putImageData(d, 0, 0);
       const t = new THREE.CanvasTexture(c);
       t.colorSpace = THREE.SRGBColorSpace;
@@ -177,6 +221,8 @@ export function greySkin(tex: THREE.Texture | null): { tex: THREE.Texture; lin: 
 /** Hair of a color: its strands, a little shine along them. */
 export function hairMaterial(base: THREE.MeshStandardMaterial, color: THREE.Color): THREE.MeshPhysicalMaterial {
   const p = physicalFrom(base);
+  p.vertexColors = false; // (some files' brows carry a colour mask from the tools they were made in)
+  neutralShade(p);
   const strands = greyStrands(base.map);
   p.map = strands ? strands.tex : null;
   p.color.copy(color).multiplyScalar(strands ? 1.15 : 1);

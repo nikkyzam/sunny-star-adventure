@@ -41,6 +41,22 @@ export default function Home() {
           <span id="hud-room" className="hud-pill room" style={{ display: 'none' }} />
           <button id="hud-castle" className="hud-pill castle" aria-label="Castle sticker book" style={{ display: 'none' }}>🏰 0/20</button>
           <button id="hud-daily" className="hud-pill daily" aria-label="Today's challenge" style={{ display: 'none' }}>📅 0/3</button>
+          <button id="hud-shine" className="hud-pill shine" aria-label="My Shine Level and gifts">✨ 1</button>
+        </div>
+        {/* Shine Levels (src/game/shine.ts): a celebration card, and the book of gifts and the Treasure Shop */}
+        <button id="shine-pop" className="shine-pop" aria-label="Wear your new gift" />
+        <div id="shine-book" className="sticker-book shine-book" style={{ display: 'none' }}>
+          <div className="sticker-card shine-card">
+            <button id="shine-close" className="sticker-close" aria-label="Close">✖</button>
+            <h2 id="shine-title">✨ My Shine</h2>
+            <div className="shine-bar"><div id="shine-fill" className="shine-fill" /><span id="shine-bar-text" /></div>
+            <p id="shine-sub" className="sticker-sub" />
+            <h3 className="shine-h">🎁 Shine gifts</h3>
+            <div id="shine-gifts" className="sticker-grid shine-grid" />
+            <h3 className="shine-h">🛍️ Treasure Shop <span id="shine-coins" /></h3>
+            <div id="shine-shop" className="sticker-grid shine-grid" />
+            <p id="shine-verse" className="shine-verse" />
+          </div>
         </div>
         {/* the castle sticker book (src/game/stickers.ts): a sticker for each thing to do at Sunny Castle */}
         <div id="sticker-pop" className="sticker-pop" />
@@ -91,6 +107,7 @@ export default function Home() {
                 <button className="mini-btn" data-action="reroll" aria-label="Pick a new name">🎲</button>
               </div>
               <button className="mini-btn wide" data-action="dress">🎨 Dress up &amp; pick a pet</button>
+              <button id="title-shine" className="mini-btn wide shine-btn">✨ Shine Level 1</button>
               <button id="btn-easy" className="mini-btn wide" data-action="easy" />
               <button id="btn-gfx" className="mini-btn wide" data-action="gfx" />
             </div>
@@ -129,6 +146,8 @@ export default function Home() {
             <div className="choice-row"><span>Glasses</span><div id="glasses" className="outfits" /></div>
             <div className="choice-row"><span>Hat</span><div id="hats" className="outfits" /></div>
             <div className="choice-row"><span>Pet</span><div id="pets" className="outfits" /></div>
+            <div className="choice-row"><span>Trail</span><div id="trails" className="outfits" /></div>
+            <p id="dress-tip" className="dress-tip" />
             <button className="big-btn primary" data-action="back">✔ Done</button>
           </div>
         </div>
