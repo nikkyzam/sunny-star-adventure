@@ -482,20 +482,28 @@ function bonePos(bk: BodyKit, name: string): THREE.Vector3 | null {
  *  - sleeves stop just above the wrist (long) or halfway down the upper arm (short),
  *  - trouser legs stop just above the ankle, shorts above the knee.
  */
+/** Where a top's hem goes: the lowest pelvis point on the seam between pelvis and torso (height along `up`). */
+function waistBand(bk: BodyKit, src: THREE.BufferGeometry): { up: THREE.Vector3; band: number } | null {
+  const up = bodyUp(bk);
+  if (!up) return null;
+  const pos = src.getAttribute("position"), idx = src.getIndex()!;
+  const h = (i: number) => pos.getX(i) * up.x + pos.getY(i) * up.y + pos.getZ(i) * up.z;
+  let band = Infinity;
+  for (let t = 0; t < idx.count; t += 3) {
+    const tri = [idx.getX(t), idx.getX(t + 1), idx.getX(t + 2)];
+    const rs = tri.map((v) => bk.regions[v]);
+    if (!rs.includes(R_PELVIS) || !rs.includes(R_TORSO)) continue;
+    for (const v of tri) if (bk.regions[v] === R_PELVIS) band = Math.min(band, h(v));
+  }
+  return Number.isFinite(band) ? { up, band } : null;
+}
+
 function cutsFor(bk: BodyKit, src: THREE.BufferGeometry, want: Set<number>, overlap: boolean, underTop: boolean): Cut[] {
   const cuts: Cut[] = [];
-  const up = bodyUp(bk);
-  const pos = src.getAttribute("position"), idx = src.getIndex()!;
-  if (up && (overlap || underTop)) {
-    const h = (i: number) => pos.getX(i) * up.x + pos.getY(i) * up.y + pos.getZ(i) * up.z;
-    let band = Infinity;
-    for (let t = 0; t < idx.count; t += 3) {
-      const tri = [idx.getX(t), idx.getX(t + 1), idx.getX(t + 2)];
-      const rs = tri.map((v) => bk.regions[v]);
-      if (!rs.includes(R_PELVIS) || !rs.includes(R_TORSO)) continue;
-      for (const v of tri) if (bk.regions[v] === R_PELVIS) band = Math.min(band, h(v));
-    }
-    if (Number.isFinite(band)) {
+  const wb = overlap || underTop ? waistBand(bk, src) : null;
+  if (wb) {
+    const { up, band } = wb;
+    {
       const trunk = new Set([R_TORSO, R_PELVIS]);
       if (overlap) cuts.push({ p: up.clone().multiplyScalar(band - 0.015), n: up.clone(), regions: trunk, reach: 0.15 });
       // (the trousers keep their own waist edge, out of sight under the top: cut straight too, their
@@ -623,13 +631,21 @@ function shell(bk: BodyKit, src: THREE.BufferGeometry, regions: number[], inflat
   // a hem hangs a little loose (and so stays outside the trousers' waistband as the body moves); the
   // trousers' waist sits snug just under it
   const waist = cuts.find((c) => !c.near);
+  // trousers under a top: the part hidden under the top hugs the body, so its ragged edge (the body's
+  // own big triangles) can't poke out through the shirt's hem as the child moves
+  const tuck = underTop ? waistBand(bk, src) : null;
   for (let i = 0; i < count; i++) {
     let extra = 0;
     if (waist) {
       const d = pdist(waist, i);
       if (overlap) extra = 0.016 * (1 - THREE.MathUtils.smoothstep(d, 0, 0.08));
     }
-    for (let k = 0; k < 3; k++) out[i * 3 + k] = P[i * 3 + k] + N[i * 3 + k] * (inflate + extra);
+    let inf = inflate;
+    if (tuck) {
+      const h = P[i * 3] * tuck.up.x + P[i * 3 + 1] * tuck.up.y + P[i * 3 + 2] * tuck.up.z;
+      inf = inflate * (1 - 0.75 * THREE.MathUtils.smoothstep(h, tuck.band - 0.01, tuck.band + 0.015));
+    }
+    for (let k = 0; k < 3; k++) out[i * 3 + k] = P[i * 3 + k] + N[i * 3 + k] * (inf + extra);
   }
   const normals = drape(out, keep, nrm);
   const g = new THREE.BufferGeometry();

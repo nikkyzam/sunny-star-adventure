@@ -317,6 +317,9 @@ export class GardenPlot {
     }
     for (const [cx, cz, len, rot] of [[0, -R, 2 * R, 0], [0, R, 2 * R, 0], [-R, 0, 2 * R, Math.PI / 2], [R, -1.2, 1.1, Math.PI / 2], [R, 1.2, 1.1, Math.PI / 2]] as const) {
       for (const hy of [0.14, 0.32]) put(g, new THREE.BoxGeometry(len, 0.04, 0.025), white, x + cx, y + hy, z + cz).rotation.y = rot;
+      // children walk in through the gap, not through the pickets
+      const hx = rot ? 0.05 : len / 2, hz = rot ? len / 2 : 0.05;
+      w.solids.push({ minX: x + cx - hx, maxX: x + cx + hx, minZ: z + cz - hz, maxZ: z + cz + hz, topY: y + 0.5 });
     }
     // a sign by the way in, and a watering can on the path
     const signTex = (() => {

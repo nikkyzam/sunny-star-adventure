@@ -14,6 +14,8 @@ without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sun
   - A 💧 floats over a thirsty bed and a ✨ over one ready to pick. Children near the garden hear when something sprouts, buds or blooms.
 - **Picking:** +10 coins (which also fill the Shine bar) and a garden verse: Matthew 6:28, Ecclesiastes 3:11, Song of Solomon 2:12, Genesis 8:22, Ecclesiastes 3:1–2 or Genesis 1:12. Each new kind goes in the garden book ("3 of 6 kinds grown"), and growing all six earns +25 coins.
 - **Coming back:** the title screen says what's waiting ("🌻 2 things are ready to pick in your garden!"). Soon after play starts on Adventure Island, there's a welcome back: "Your garden grew while you were away. Go and see!"
+- **Fence:** the pickets are solid, so children go in through the gap and not through the fence. A test walked a child at it from three sides in every direction.
+- **Shirt hems:** where a top hangs over trousers, the part of the trousers hidden under it now hugs the body, so its rough edge can't poke out through the hem.
 - **Slow devices:** a blink shorter than one frame used to be skipped completely, so on a slow tablet children never blinked. A blink now always shows for at least one frame. The faces test counts blinks rather than watching for them.
 - **Tests:** new `shots-garden`:
   - four empty beds, planting, and watering (half the wait)
