@@ -65,6 +65,7 @@ import { Shine, TRAILS, GIFTS, LIGHT_VERSES, type Gift, type GiftKind, type Leve
 import { ShineUi, type ShineView } from "./shineui";
 import { Trail } from "./trails";
 import { PLANTS, GARDEN_VERSES, STAGE_NAMES, gardenNews, gardenClock, soon } from "./garden";
+import { CITY_TREATS, Pigeons, clockWords, type Treat } from "./cityfun";
 import { FetchStick } from "./petfun";
 import { Footprints } from "./footprints";
 import { LemonadeQueue } from "./customers";
@@ -323,6 +324,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
   const npcs = new Npcs();
   const traffic = new Traffic();
   const herds = new Herds((x, z) => world.groundAt(x, z, 40)?.y ?? 0);
+  /** Pigeons on the city square (cityfun.ts). */
+  const pigeons = new Pigeons();
   const scrolls = new Scrolls();
   const scrollsFound = new Set<string>(storage.get<string[]>("scrolls", []));
   const pet = new Pet();
@@ -402,7 +405,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     (id, home) => storage.set(`quest.${id}`, home),
   );
   const spots = new Spots();
-  scene.add(jobs.group, traffic.group, scrolls.group, herds.group, quests.group);
+  scene.add(jobs.group, traffic.group, scrolls.group, herds.group, quests.group, pigeons.group);
   scene.add(...spareCars.map((c) => c.group));
   scene.add(...scooters.map((c) => c.group));
   scene.add(...bikes.map((c) => c.group));
@@ -744,6 +747,55 @@ export function startGame(canvas: HTMLCanvasElement): void {
   let turtlesDone = false, gullTold = false, dolphinsSeen = false;
   /** The garden: picks (for the verses), the first watering, and the welcome back. */
   let gardenPicks = 0, wateredOnce = false, gardenNewsAt = 0, titleGardenT = 0;
+  /** City fun: whose turn each shop's line is, flowers in hand, pigeon sounds, the clock's bells. */
+  const treatTurn = new Map<string, number>();
+  let flowersHeld = false, cooAt = 0, rustleAt = 0, fedOnce = false, chimeHour = -1, chimesLeft = 0, chimeAt = 0;
+  const breadVerse = { done: false };
+
+  /** Buy (or get) what a city shop's counter offers. */
+  function cityTreat(p: Player, sh: { sign: string; at: THREE.Vector3; look: number }, t: Treat): void {
+    if (t.price && bank < t.price) {
+      audio.sfx("ui");
+      hud.showToast(`${t.icon} That's ◉ ${t.price}. You have ◉ ${bank}. Find coins and do jobs, then come back!`);
+      return;
+    }
+    if (t.price) {
+      bank -= t.price;
+      storage.set("bank", bank);
+      hud.setCoins(bank);
+    }
+    p.facing = sh.look;
+    p.group.rotation.y = p.facing;
+    const turn = treatTurn.get(sh.sign) ?? 0;
+    treatTurn.set(sh.sign, turn + 1);
+    let line = t.lines.length ? t.lines[turn % t.lines.length] : "";
+    const eat = () => { p.eat(); audio.sfx("munch"); if (pet.active) pet.cheer(); };
+    switch (t.kind) {
+      case "speed": eat(); p.speedT = 8; break;
+      case "jump": eat(); p.jumpT = 8;
+        if (!breadVerse.done) { breadVerse.done = true; line += ` "I am the bread of life." (John 6:35)`; }
+        break;
+      case "big": eat(); p.bigT = 8; break;
+      case "heart": eat(); hearts = Math.min(maxHearts, hearts + 1); hud.setHearts(hearts, maxHearts); break;
+      case "float": audio.sfx("whee"); p.startFloat(5); break;
+      case "flowers": flowersHeld = true; audio.sfx("pop"); break;
+      case "checkup": hearts = maxHearts; hud.setHearts(hearts, maxHearts); audio.sfx("powerup"); break;
+      case "verse": {
+        const v = LIBRARY[Math.floor(Math.random() * LIBRARY.length)];
+        line = `📖 You open a big Bible at the library and read: "${v.text}" (${v.ref})`;
+        hud.readAloud(`${v.text} ${v.ref}`);
+        audio.sfx("ui");
+        break;
+      }
+      case "clock": {
+        line = `🕰️ The big clock on the Town Hall says ${clockWords(new Date())}. "To every thing there is a season, and a time to every purpose under the heaven." (Ecclesiastes 3:1)`;
+        audio.sfx("bell");
+        break;
+      }
+    }
+    if (t.price) particles.burst(sh.at.x, sh.at.y + 1.2, sh.at.z, 0xffd93d, 10, 2.5, 0.6, 4);
+    hud.showToast(line);
+  }
   const TRAIN_SEAT = new THREE.Vector3();
   const carouseling = new Map<Player, { cs: World["carousels"][number]; h: number; t: number; was: number; laps: number }>();
   /** The carousel's music box: which note of "Twinkle, Twinkle" next, and when. */
@@ -1471,6 +1523,23 @@ export function startGame(canvas: HTMLCanvasElement): void {
           }[s ?? "fire"]);
         } };
       }
+      // city shops: a treat at the counter, a check-up, a verse, the big clock
+      for (const sh of world.shops) {
+        const t = CITY_TREATS[sh.sign];
+        if (!t || Math.hypot(p.pos.x - sh.at.x, p.pos.z - sh.at.z) > 1.6 || Math.abs(p.pos.y - sh.at.y) > 1.2) continue;
+        return { kid: p, icon: t.icon, label: t.price ? `${t.label} · ◉ ${t.price}` : t.label, go: () => cityTreat(p, sh, t) };
+      }
+      // the pigeons: stand still and they'll come for crumbs
+      if (pigeons.near(p.pos, 3.5) && Math.hypot(p.vel.x, p.vel.z) < 1) return { kid: p, icon: "🍞", label: "Feed the pigeons", gesture: "reach", go: () => {
+        const n = pigeons.feed(p.pos);
+        audio.sfx("coo");
+        let msg = n ? `🐦 Coo, coo! ${n} pigeons come for your crumbs. Stand still and they won't fly away.` : "🐦 Coo! The pigeons are too far away. Get a little closer, slowly.";
+        if (n && !fedOnce) {
+          fedOnce = true;
+          msg += ` "Behold the fowls of the air… your heavenly Father feedeth them." (Matthew 6:26)`;
+        }
+        hud.showToast(msg);
+      } };
       // My Little Garden: plant a seed, water it, look at it, pick it
       for (const gd of world.plots) {
         const i = gd.bedNear(p.pos);
@@ -2848,6 +2917,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     }
     traffic.build(world.def.traffic ?? []);
     herds.build(world.def.herds ?? []);
+    pigeons.build(world.def.pigeons ?? [], (x, z) => world.groundAt(x, z, 2)?.y ?? 0);
     spots.build(world.decorSpots());
     quests.build(QUESTS, world.def.name, world.decorSpots().filter((d) => d.t === "tree"));
     questLabel = "";
@@ -3833,7 +3903,16 @@ export function startGame(canvas: HTMLCanvasElement): void {
     let text = said.text;
     const sells = npc.def.sells;
     const questLine = npc.def.quest && npc.def.name === quests.giver ? quests.talk() : null;
-    if (questLine) {
+    if (flowersHeld) {
+      // flowers from the flower shop make someone's day
+      flowersHeld = false;
+      text = "💐 Flowers? For me? Oh, how kind of you! You've made my day. Thank you!";
+      earn(5);
+      hud.setCoins(bank);
+      audio.sfx("win");
+      particles.burst(npc.p.pos.x, npc.p.pos.y + 1.6, npc.p.pos.z, 0xff6b9d, 24, 3, 0.9, 4);
+      hud.showToast("💐 You made someone happy! +5 coins. \"And be ye kind one to another.\" (Ephesians 4:32)");
+    } else if (questLine) {
       text = questLine;
     } else if (npc.def.job) {
       text = workFor(npc);
@@ -4437,6 +4516,27 @@ export function startGame(canvas: HTMLCanvasElement): void {
       const kids = players.map((p) => p.pos);
       for (const r of remotes.values()) if (r.level === levelIdx) kids.push(r.p.pos);
       herds.update(dt, kids, camera);
+    }
+    {
+      const kids = players.map((p) => p.pos);
+      const flew = pigeons.update(dt, elapsed, kids);
+      if (flew && elapsed - rustleAt > 1.5) { rustleAt = elapsed; audio.sfx("rustle"); }
+      if (pigeons.near(players[0].pos, 6) && elapsed - cooAt > 9) { cooAt = elapsed; audio.sfx("coo"); }
+      // the Town Hall clock strikes the hour (when you're in the city)
+      const hall = world.shops.find((o) => o.sign === "🏛️ Town Hall");
+      if (hall && sm.is("playing")) {
+        const now = new Date();
+        const near = Math.hypot(players[0].pos.x - hall.at.x, players[0].pos.z - hall.at.z) < 70;
+        if (now.getMinutes() === 0 && now.getHours() !== chimeHour) {
+          chimeHour = now.getHours();
+          if (near) {
+            chimesLeft = now.getHours() % 12 || 12;
+            chimeAt = elapsed;
+            hud.showToast(`🔔 Bong! The Town Hall clock strikes ${chimesLeft} o'clock.`);
+          }
+        }
+        if (chimesLeft > 0 && elapsed >= chimeAt) { audio.sfx("bell"); chimesLeft--; chimeAt = elapsed + 1.1; }
+      }
     }
     if (quests.isActive) {
       questEvents(quests.update(dt, players.map((p) => p.pos)));
@@ -5704,6 +5804,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     shine: { points: shine.points, level: shine.level, hat: profile.hat, pet: profile.pet, trail: trail.current, sparkles: trail.alive, book: shineUi.isOpen, petAt: pet.group.position.toArray() },
     garden: () => world.plots[0] ? { centre: world.plots[0].centre.toArray(), kinds: world.plots[0].kindsGrown, beds: world.plots[0].beds.map((b, i) => ({ at: b.toArray(), ...world.plots[0].info(i) })) } : null,
     gardenSkip: (ms: number) => { gardenClock.skew += ms; },
+    city: () => ({ action: useInReach()?.label ?? null, shops: world.shops.map((o) => ({ sign: o.sign, at: o.at.toArray() })), flights: pigeons.flights, feeding: pigeons.feeding, flowers: flowersHeld, hearts, speedT: players[0].speedT, jumpT: players[0].jumpT, bigT: players[0].bigT, floatT: players[0].floatT }),
     wear: (kind: GiftKind, i: number) => wearGift(shine.gift(kind, i) ?? { kind, index: i, icon: "", name: "" }),
     eyes: { me: players[0].debugEyesShut(), myBlinks: players[0].debugBlinks(), villagers: npcs.items.slice(0, 12).map((n) => ({ name: n.def.name, x: n.p.pos.x, z: n.p.pos.z, shut: n.p.debugEyesShut(), blinks: n.p.debugBlinks() })) },
     levelIdx,

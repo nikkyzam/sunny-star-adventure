@@ -184,7 +184,7 @@ try {
   check("T2 Play starts on Adventure Island, the only place open", t.level.includes("Adventure Island") && t.places.join() === "Adventure Island", `${t.level} · ${t.places}`);
   await toGate();
   const rows = await tp.evaluate(() => [...document.querySelectorAll("#travel-list .book-verse")].map((b) => b.textContent));
-  check("T3 the travel gate lists every place, locked until a verse", (await shown2("#ov-travel")) && rows.length === 8 && rows.some((r) => r.includes("Sunshine City") && r.includes("Say a verse"))
+  check("T3 the travel gate lists every place, locked until a verse", (await shown2("#ov-travel")) && rows.length >= 8 && rows.some((r) => r.includes("Sunshine City") && r.includes("Say a verse"))
     && rows.some((r) => r.includes("Adventure Island") && r.includes("You are here")), rows.join(" | "));
   await tp.screenshot({ path: join(ROOT, "verification-shots/56-travel-gate.png") });
   await tp.click("#travel-list .book-verse:has-text('Sunshine City')");

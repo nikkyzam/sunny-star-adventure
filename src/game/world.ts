@@ -30,6 +30,7 @@ import { makeTextSprite, disposeSprite } from "./social";
 import { envReady, hasModel, brickTexture, Placer } from "./env";
 import type { JobId } from "./jobs";
 import type { TrafficLoop } from "./traffic";
+import { buildCity, clockTower, plasterTexture, type CityKind, type CitySpec } from "./citybuild";
 import type { HerdDef } from "./critters";
 import { buildBethlehem, type BethlehemDef } from "./bethlehem";
 import { buildCastle, mergeByMaterial, type CastleDef, type CastleInfo } from "./castle";
@@ -66,6 +67,7 @@ type Decor =
   | { t: "rock"; x: number; y: number; z: number; size: number; rx: number; ry: number; rz: number; v: number }
   | { t: "grass"; x: number; y: number; z: number; rot: number; v: number; sand: boolean }
   | { t: "building"; b: BuildingDef }
+  | { t: "front"; b: BuildingDef }
   /** A model from the city kit (planters, bollards…), only drawn once the models load. */
   | { t: "kit"; name: string; x: number; y: number; z: number; rot: number; scale: number };
 
@@ -127,6 +129,16 @@ export interface BuildingDef {
   church?: boolean;
   /** Draw it as a real lighthouse: a round striped tower with a gallery and a glass lantern room. */
   lighthouse?: boolean;
+  /** A city building drawn in code (citybuild.ts): shop, flats, office, civic or warehouse. */
+  kind?: CityKind;
+  /** Which side its front faces: 0 south (+z), 1 east (+x), 2 north (-z), 3 west (-x). */
+  face?: 0 | 1 | 2 | 3;
+  /** The sign over its front, emoji first ("🍦 Ice Cream"); walk-in houses can have one too. */
+  sign?: string;
+  /** The striped awning's colour. */
+  awning?: number;
+  /** A clock tower on top that keeps real time (a town hall). */
+  clock?: boolean;
 }
 interface RoadDef { x: number; z: number; w: number; d: number }
 
@@ -206,6 +218,8 @@ export interface LevelDef {
   streetlife?: boolean;
   /** A Ferris wheel: x, y, z and which way it faces. */
   ferris?: [number, number, number, number];
+  /** Pigeons pecking about: x, z, how many. */
+  pigeons?: [number, number, number][];
   /** Cars that drive around the city by themselves (traffic.ts). */
   traffic?: TrafficLoop[];
   /** Real animals that graze and wander in their own patch (critters.ts). */
@@ -1586,17 +1600,18 @@ const PAVEMENT = 0xd6d0c4;
 const PARK = 0x7ccf5a;
 
 /**
- * Sunshine City: a seaside city at golden hour. A grid of streets with traffic, glass skyscrapers
- * you can bounce up to (and glide off), parks, shops, homes, a fire station, a pier with a boat,
- * a Ferris wheel on the beach, and a helicopter waiting on top of Sunshine Tower.
+ * Sunshine City: a bright seaside city on a sunny day. A grid of streets with traffic, glass
+ * skyscrapers you can bounce up to (and glide off), painted shops with awnings and signs, flats with
+ * balconies, a town hall whose clock keeps real time, parks, homes, a fire station, a pier with a
+ * boat, a Ferris wheel on the beach, and a helicopter waiting on top of Sunshine Tower.
  *
  * Avenues run north–south at x = ±12, ±36 and streets east–west at z = ±12, ±36 (6 m wide), so the
  * blocks between them are 18 m across and centered on x, z ∈ {-24, 0, 24}.
  */
 const SUNSHINE_CITY: LevelDef = {
   name: "Sunshine City",
-  sky: 0xffb88c, skyTop: 0x4f7fd0, fog: 0xffd9b8,
-  light: { sun: 0xffcf9a, sky: 0xffe6cc, ground: 0x9a8a7a },
+  sky: 0x8fd8ff, skyTop: 0x3d7fd9, fog: 0xc9ecff,
+  light: { sun: 0xfff4e0, sky: 0xf4f9ff, ground: 0xa9a49a },
   grass: PARK, dirt: 0xb8a68a, foliage: 0x3fa34d,
   flowerColors: [0xff6b9d, 0xffd93d, 0xffffff, 0xb197fc],
   spawn: [0, 0, 46],
@@ -1618,6 +1633,7 @@ const SUNSHINE_CITY: LevelDef = {
     { pts: [[10.5, -10.5], [10.5, 10.5], [-10.5, 10.5], [-10.5, -10.5]], cars: 3, speed: 5.5 },
   ],
   herds: [{ kinds: ["shibainu", "husky"], x: 0, z: -24, r: 5 }], // dogs playing in Maple Park
+  pigeons: [[-5, 3.5, 7], [4.5, -27.5, 5]], // on the fountain square, and in Maple Park
   discs: [
     { x: 0, z: 0, r: 68, y: -0.15, color: SAND },                         // the beach all around
     { x: 0, z: 0, r: 60, y: 0, color: PAVEMENT, paved: true },             // the city
@@ -1638,24 +1654,43 @@ const SUNSHINE_CITY: LevelDef = {
     { x: 24, z: -24, w: 12, d: 12, h: 40, color: 0x8fd0ff, style: "glass" },  // Sunshine Tower (helipad on top)
     { x: -28, z: -28, w: 8, d: 8, h: 28, color: 0xc7a8ff, style: "glass" },
     { x: -20, z: -20, w: 6, d: 6, h: 18, color: 0x7ed9c4, style: "glass" },
-    { x: 24, z: -46, w: 12, d: 6, h: 6, color: 0xc98a5b },                   // harbor warehouses
-    { x: -24, z: -46, w: 12, d: 6, h: 6, color: 0x8a90a0 },
-    // the civic block: fire station and post office (walk in)
-    { x: -27, z: -3, w: 8, d: 6, h: 5, color: 0xff4757, enter: true },
-    { x: -18.5, z: -3.5, w: 5, d: 5, h: 4.5, color: 0x5cb8ff, enter: true },
-    // the east shops: pizza place (walk in), toy store, the long market
-    { x: 20, z: -3, w: 5, d: 5, h: 4, color: 0xffa94d, enter: true },
-    { x: 28, z: -3, w: 6, d: 6, h: 7, color: 0xff9ecf },
-    { x: 24, z: 5.5, w: 14, d: 5, h: 6, color: 0x7ed957 },
-    // homes (the lilac one is for sale) and apartments
+    // beside them, peach flats and the doctor's
+    { x: -28.5, z: -19, w: 7, d: 6, h: 12, color: 0xffb38a, kind: "flats", face: 0 },
+    { x: -19.2, z: -29.2, w: 5.6, d: 5.6, h: 10, color: 0xa8d8ea, kind: "office", face: 1, sign: "🩺 Doctor" },
+    // the harbour: a market and a boat house
+    { x: 24, z: -46, w: 12, d: 6, h: 6, color: 0xd98a6a, kind: "warehouse", face: 0, sign: "🐟 Harbour Market" },
+    { x: -24, z: -46, w: 12, d: 6, h: 6, color: 0x7f9bb3, kind: "warehouse", face: 0, sign: "⛵ Boat House" },
+    // the town hall on the fountain square, with a clock that keeps real time
+    { x: 0, z: -6.9, w: 9.5, d: 3.4, h: 7.5, color: 0xfff0d4, kind: "civic", face: 0, sign: "🏛️ Town Hall", clock: true },
+    // the civic block: fire station and post office (walk in), a café and a flower shop
+    { x: -27, z: -3, w: 8, d: 6, h: 5, color: 0xff4757, enter: true, sign: "🚒 Fire Station" },
+    { x: -18.5, z: -3.5, w: 5, d: 5, h: 4.5, color: 0x5cb8ff, enter: true, sign: "✉️ Post Office", awning: 0x2f6fa8 },
+    { x: -30.25, z: 5.5, w: 4.5, d: 6, h: 7, color: 0xc3b1f5, kind: "shop", face: 3, sign: "☕ Café", awning: 0x2f7f86 },
+    { x: -17.8, z: 5.5, w: 4.6, d: 6, h: 8, color: 0xfff3a8, kind: "shop", face: 1, sign: "💐 Flowers", awning: 0xff6b9d },
+    // the east shops: pizza place (walk in), toy shop, the market
+    { x: 20, z: -3, w: 5, d: 5, h: 4, color: 0xffa94d, enter: true, sign: "🍕 Pizza", awning: 0xff4757 },
+    { x: 28, z: -3, w: 6, d: 6, h: 7, color: 0xff9ecf, kind: "shop", face: 0, sign: "🧸 Toy Shop", awning: 0xffc93c },
+    { x: 24, z: 5.5, w: 14, d: 5, h: 6, color: 0x9be7c4, kind: "shop", face: 0, sign: "🛒 Sunshine Market", awning: 0x4caf50 },
+    // homes (the lilac one is for sale) and pink flats
     { x: -28, z: 21, w: 6, d: 6, h: 4.5, color: 0xffd93d, enter: true },
     { x: -19.5, z: 21, w: 5, d: 5, h: 4, color: 0xb197fc, enter: true, lock: "cityhouse" },
-    { x: -24, z: 30, w: 14, d: 4, h: 9, color: 0xff9ecf },
-    // shopping street
-    { x: 19.5, z: 20.5, w: 7, d: 7, h: 9, color: 0xffd93d },
-    { x: 28.5, z: 20.5, w: 7, d: 7, h: 12, color: 0x4ecbd9 },
-    { x: 24, z: 29, w: 16, d: 6, h: 7, color: 0xff8c42 },
+    { x: -24, z: 30, w: 14, d: 4, h: 9, color: 0xffb3d1, kind: "flats", face: 0 },
+    // the shopping street: ice cream facing the Fun Park, the bakery, the pet shop
+    { x: 19.5, z: 20.5, w: 7, d: 7, h: 9, color: 0xffe08a, kind: "shop", face: 3, sign: "🍦 Ice Cream", awning: 0xff6b9d },
+    // (the bakery looks out on the avenue: the trampoline up to its roof is on its north side)
+    { x: 28.5, z: 20.5, w: 7, d: 7, h: 12, color: 0x8fdcd9, kind: "shop", face: 1, sign: "🥐 Bakery", awning: 0xff9f43 },
+    { x: 24, z: 29, w: 16, d: 6, h: 7, color: 0xffb38a, kind: "shop", face: 0, sign: "🐶 Pet Shop", awning: 0x5cb8ff },
     { x: 50, z: 0, w: 7, d: 8, h: 5, color: 0xfdf6ec, enter: true, church: true },   // Sunshine Chapel, by the east beach
+    // between the ring road and the east beach
+    { x: 46, z: -11.5, w: 6, d: 5, h: 8, color: 0x9be7c4, kind: "shop", face: 3, sign: "🍭 Sweet Shop", awning: 0xff6b9d },
+    { x: 46, z: 12.5, w: 6, d: 5, h: 8, color: 0x8ecdf5, kind: "shop", face: 3, sign: "🏄 Surf Shop", awning: 0x2f6fa8 },
+    // between the ring road and the west beach
+    { x: -46, z: -11.5, w: 6, d: 5, h: 10, color: 0xffd6a5, kind: "flats", face: 1 },
+    { x: -46, z: 0, w: 6, d: 8, h: 9, color: 0xfff0d4, kind: "civic", face: 1, sign: "📚 Library" },
+    { x: -46, z: 11.5, w: 6, d: 5, h: 9, color: 0xff9ecf, kind: "shop", face: 1, sign: "🎈 Balloons", awning: 0xffc93c },
+    // the seafront, either side of the station
+    { x: -22, z: 51.5, w: 7, d: 4.5, h: 7, color: 0xffe08a, kind: "shop", face: 2, sign: "🧃 Juice Bar", awning: 0x7ed957 },
+    { x: 22, z: 51.5, w: 7, d: 4.5, h: 7, color: 0xb5ead7, kind: "shop", face: 2, sign: "🐚 Gift Shop", awning: 0xff8c42 },
   ],
   scrolls: [
     [50, 1.3, -2.5, "Psalm 100:2"],          // inside the chapel
@@ -2326,6 +2361,11 @@ export class World {
   /** Walk-in houses' outside walls: they get the city kit's brick once it has loaded. */
   private houseWalls: { mat: THREE.MeshStandardMaterial; color: number }[] = [];
   private decor: Decor[] = [];
+  /** Shop counters: where to stand in front of each signed city building, and which way to face. */
+  shops: { sign: string; at: THREE.Vector3; look: number }[] = [];
+  /** Turns the town hall clock's hands to the real time. */
+  private cityTick: ((d: Date) => void) | null = null;
+  private cityTickAt = 0;
   private decorGroup = new THREE.Group();
   /** Ids of things the kid has bought (set by boot.ts before a level is built). */
   owned = new Set<string>();
@@ -2966,6 +3006,7 @@ export class World {
     this.dolphinPods = [];
     this.goatPens = [];
     this.plots = [];
+    this.shops = [];
     this.skittleAlleys = [];
     this.easels = [];
     this.orchards = [];
@@ -3096,7 +3137,24 @@ export class World {
       for (const [bi, b] of def.buildings.entries()) {
         if (b.enter) {
           this.buildHouse(b, bi, trimMat, doorMat);
+          if (b.sign || b.awning !== undefined) this.decor.push({ t: "front", b });
           continue;
+        }
+        if (b.kind && b.sign) {
+          // the counter: just in front of the middle of its front
+          const [nx, nz] = [[0, 1], [1, 0], [0, -1], [-1, 0]][b.face ?? 0];
+          const half = (b.face ?? 0) % 2 ? b.w / 2 : b.d / 2;
+          const x = b.x + nx * (half + 0.9), z = b.z + nz * (half + 0.9);
+          this.shops.push({ sign: b.sign, at: new THREE.Vector3(x, this.groundAt(x, z, 2)?.y ?? 0, z), look: Math.atan2(-nx, -nz) });
+        }
+        if (b.clock) {
+          // the clock tower's walls, and its roof to stand on
+          const t = clockTower(b);
+          this.solids.push({ minX: t.x - t.hw, maxX: t.x + t.hw, minZ: t.z - t.hd, maxZ: t.z + t.hd, topY: t.top });
+          this.platforms.push({
+            kind: "box", x: t.x, z: t.z, r: 0, hw: t.hw + 0.2, hd: t.hd + 0.2, topY: t.top + 0.15, spring: 0,
+            baseX: t.x, baseZ: t.z, dx: 0, dz: 0, mesh: new THREE.Object3D(), squashT: 0,
+          });
         }
         if (b.lighthouse) { this.buildLighthouse(b); continue; }
         this.decor.push({ t: "building", b });
@@ -4126,6 +4184,16 @@ export class World {
 
   /** Brick for the walk-in houses' outside walls, tinted with each house's color. */
   private textureHouses(): void {
+    if (this.def.streetlife) {
+      // in a bright city, walk-in houses are painted plaster like the shops round them
+      // (the kit's red brick turned every colour muddy)
+      for (const h of this.houseWalls) {
+        h.mat.map = plasterTexture();
+        h.mat.color.set(h.color).lerp(new THREE.Color(0xffffff), 0.12);
+        h.mat.needsUpdate = true;
+      }
+      return;
+    }
     const brick = brickTexture();
     if (!brick) return;
     for (const h of this.houseWalls) {
@@ -4165,6 +4233,7 @@ export class World {
     const big = def.sea !== undefined;
     const frost = def.snow ? 0xe4f1f8 : undefined;
     const pickOf = (names: string[], v: number) => names[Math.min(names.length - 1, Math.floor(v * names.length))];
+    const city: CitySpec[] = [];
 
     for (const d of this.decor) {
       if (d.t === "tree") {
@@ -4210,6 +4279,10 @@ export class World {
         }
       } else if (d.t === "kit") {
         placer.add(d.name, d.x, d.y, d.z, { rotY: d.rot, scale: d.scale });
+      } else if (d.t === "front") {
+        city.push({ ...d.b, kind: "front", face: 0, door: DOORWAY });
+      } else if (d.b.kind) {
+        city.push({ ...d.b, kind: d.b.kind });
       } else if (d.b.style === "glass") {
         g.add(glassTower(d.b));
       } else if (models && hasModel("Brick_Plain_3")) {
@@ -4222,6 +4295,12 @@ export class World {
     foliageMat.dispose();
     rockMat.dispose();
     if (models) g.add(placer.build());
+    this.cityTick = null;
+    if (city.length) {
+      const built = buildCity(city);
+      g.add(built.group);
+      this.cityTick = built.tick;
+    }
   }
 
   /**
@@ -4291,6 +4370,10 @@ export class World {
   update(dt: number): void {
     this.time += dt;
     const t = this.time;
+    if (this.cityTick && t - this.cityTickAt > 1) {
+      this.cityTickAt = t;
+      this.cityTick(new Date());
+    }
     for (const a of this.anim) a(t, dt);
     for (const p of this.platforms) {
       if (p.move) {

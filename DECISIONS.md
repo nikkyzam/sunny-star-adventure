@@ -3,6 +3,47 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-26: Sunshine City rebuilt bright and busy, with shops to visit (the user asked for "city and nice buildings like wobbly life")
+
+- **What we made:** our own bright toy-town look, in the same open-world spirit as Wobbly Life, not a copy of that game's buildings or style. Sunshine City (level 12) already had streets, traffic, jobs and glass towers, but it looked sparse and muddy. The plain blocks were dark brick, big squares stood empty, and the orange evening light dulled everything.
+- **A sunny day:** blue sky, white sunlight and a light paving bounce. The city has a sunny name, and colours read best in daylight.
+- **New buildings, made in code** (`src/game/citybuild.ts`). Each is a painted box dressed like a real building:
+  - a darker plinth, a band over the ground floor, white corner quoins, a cornice and a parapet
+  - white-framed windows with sills, some with curtains; window boxes of flowers; coloured shutters on shops
+  - **shops:** big shop windows, a glass door, a fascia with a painted sign (emoji and name) and a striped, scalloped awning
+  - **flats:** balconies with railings and pot plants, a front door with a canopy, roof gardens
+  - **offices:** ribbon windows and a glass lobby
+  - **civic buildings:** steps, columns and a pediment
+  - **warehouses:** roller doors and high windows
+  - **on the roofs:** wooden water tanks, air-conditioning boxes and stair huts, kept to the back corners so the stars and landing spots on rooftops stay clear
+  - Every building in the city shares four materials and is merged into four meshes. Speed on a slowed-down computer went from 17 to 19 frames a second, and draw calls from 479 to 472.
+- **The Town Hall** stands on the fountain square, with a clock tower whose hands keep real local time. It strikes the hour with bells when you're in the city, and "Read the big clock" says the time in words, with Ecclesiastes 3:1.
+- **Twelve new buildings** fill the empty spaces:
+  - peach flats and the doctor's beside the towers
+  - a café and a flower shop either side of the fire station lawn
+  - a sweet shop and a surf shop by the east beach
+  - flats, a library and a balloon shop by the west beach
+  - a juice bar and a gift shop on the seafront
+  - The old blocks became a toy shop, the Sunshine Market, an ice cream parlour, a bakery, a pet shop, pink flats, and a harbour market and boat house. The walk-in houses got signs and awnings, and they're painted plaster in a bright city instead of the kit's red brick, which turned every colour muddy.
+- **Things to do** (`src/game/cityfun.ts`). Treats at the counters cost play coins and use powers the game already has:
+  - ice cream ◉2: super speed
+  - a warm bun ◉2: mega jumps, with John 6:35 the first time
+  - a lollipop ◉1: giant
+  - a juice or a hot chocolate ◉1: +1 ♥
+  - a balloon ◉3: float up
+  - flowers ◉2: talk to any villager to give them. "You made someone happy!" +5 coins, with Ephesians 4:32. Kindness pays back more than it costs.
+  - The doctor gives a free check-up (hearts full), and the library reads a random Bible verse (read aloud if Read to me is on).
+  - Without enough coins, the shopkeeper says what it costs and takes nothing.
+  - The bakery faces the avenue because the trampoline up to its roof stands on its north side.
+- **Pigeons** on the fountain square and in Maple Park:
+  - They peck about and bob their heads as they walk.
+  - They flutter up and circle if you run at them; walking past slowly is fine.
+  - Stand still and "Feed the pigeons": they come round for crumbs, with Matthew 6:26 the first time.
+  - Being fed, they trust you and only running scares them. A jump across the map, such as a respawn, doesn't count as running.
+- **Tests:**
+  - new `shots-city`: every counter, each treat and its power, coins taken, too few coins, flowers given to Mayor Marigold, the clock's real time, pigeons fed, scared and settling, and pictures (99-city-*)
+  - `playtest-city`'s travel-gate check expected exactly 8 places; there are 9 since Bethlehem was added, so it now accepts 8 or more. It failed on the old build too.
+
 ## 2026-12-26: My Little Garden, which grows in real time (keeping players coming back, kindly)
 
 - **Why:** the best reason to come back tomorrow is something you made that has grown while you were away. It's gentle, true to life, and needs no pressure: plants never wilt or die, so nothing is lost by staying away.
