@@ -7,9 +7,10 @@ export type HudAction =
   | "play" | "play2" | "continue" | "resume" | "retry" | "next" | "title" | "again" | "jump" | "mute"
   | "online" | "host" | "join" | "back" | "reroll" | "easy" | "gfx" | "drive" | "car" | "honk"
   | "photo" | "christmas" | "dress" | "island" | "city" | "ark" | "jonah" | "david" | "resort" | "talk" | "verse-ready" | "verse-check" | "verse-peek"
-  | "teach" | "gate-ok" | "class-start" | "family" | "own-add" | "book" | "book-close" | "class-link" | "travel-close";
+  | "teach" | "gate-ok" | "class-start" | "family" | "own-add" | "book" | "book-close" | "class-link" | "travel-close"
+  | "story-ok" | "story-open";
 
-type OverlayName = "title" | "pause" | "gameover" | "clear" | "win" | "online" | "dress" | "verse" | "gate" | "teach" | "book" | "travel";
+type OverlayName = "title" | "pause" | "gameover" | "clear" | "win" | "online" | "dress" | "verse" | "gate" | "teach" | "book" | "travel" | "story";
 
 const OVERLAY_IDS: Record<OverlayName, string> = {
   title: "ov-title",
@@ -24,7 +25,19 @@ const OVERLAY_IDS: Record<OverlayName, string> = {
   teach: "ov-teach",
   book: "ov-book",
   travel: "ov-travel",
+  story: "ov-story",
 };
+
+/** A page of the story (see story.ts). */
+export interface StoryCardView {
+  art: string;
+  kicker: string;
+  title: string;
+  lines: string[];
+  verse: string;
+  go: string;
+  lit: number;
+}
 
 function el<T extends HTMLElement = HTMLElement>(id: string): T {
   const e = document.getElementById(id);
@@ -51,6 +64,10 @@ export class Hud {
   private buddies = el("hud-buddies");
   private magnet = el("hud-magnet");
   private job = el("hud-job");
+  private storyPill = el("hud-story");
+  private storyArrow = el("story-arrow");
+  private storyText: string | null = null;
+  private arrowOn = false;
   private toast = el("toast");
   private topbar = el("hud-top");
   private jumpBtn = el("btn-jump");
@@ -126,6 +143,14 @@ export class Hud {
     press(this.photoBtn, "photo");
     press(this.talkBtn, "talk");
     press(this.bookBtn, "book");
+    press(this.storyPill, "story-open");
+    // the story line (and, on phones, the sticker row) sit just under the status pills, however many rows they wrap into
+    const relayout = () => this.layoutTop();
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(relayout);
+      for (const id of ["hud-top", "sticker-bar", "hud-story"]) { const e = document.getElementById(id); if (e) ro.observe(e); }
+    }
+    window.addEventListener("resize", relayout);
     // jump: press to jump, keep holding to glide
     const jumpDown = (e: PointerEvent) => {
       e.preventDefault();
@@ -175,6 +200,83 @@ export class Hud {
     this.magnet.style.display = secondsLeft !== null ? "" : "none";
     if (secondsLeft !== null) this.magnet.textContent = `🧲 ${secondsLeft}s`;
   }
+  /** The story's "what to do now" line (null hides it). */
+  setStory(text: string | null): void {
+    if (text === this.storyText) return;
+    this.storyText = text;
+    this.storyPill.style.display = text ? "" : "none";
+    if (!text) return;
+    this.storyPill.textContent = text;
+    // a little pop when there's something new to do
+    this.storyPill.classList.remove("pop");
+    void this.storyPill.offsetWidth;
+    this.storyPill.classList.add("pop");
+  }
+
+  /** Puts the story line under whichever status pills are above it, and on phones the sticker row under all of them. */
+  private layoutTop(): void {
+    const top = document.getElementById("hud-top");
+    if (!top) return;
+    const rows = [...top.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
+    if (!rows.length) return;
+    const root = document.documentElement.style;
+    const bottom = Math.round(Math.max(...rows.map((r) => r.bottom)));
+    root.setProperty("--hud-bottom", `${bottom}px`);
+    let y: number;
+    if (window.matchMedia("(max-width: 640px)").matches) {
+      // phones: stickers right under the pills (see index.css), the story line under the stickers
+      const bar = document.getElementById("sticker-bar");
+      const barH = bar && bar.style.display !== "none" ? bar.offsetHeight : 0;
+      y = bottom + 6 + (barH ? barH + 6 : 0);
+    } else {
+      // only the pills over the story line's own (left) side matter
+      const w = Math.max(this.storyPill.offsetWidth, 200);
+      y = Math.max(50, ...rows.filter((r) => r.left < 12 + w && r.right > 12).map((r) => r.bottom)) + 8;
+    }
+    root.setProperty("--story-top", `${Math.round(y)}px`);
+  }
+
+  /** The arrow at the edge of the screen pointing the way: x, y in pixels, angle in radians (0 = right). null hides it. */
+  setStoryArrow(x: number | null, y = 0, angle = 0): void {
+    const on = x !== null;
+    if (on !== this.arrowOn) {
+      this.arrowOn = on;
+      this.storyArrow.style.display = on ? "" : "none";
+    }
+    if (on) this.storyArrow.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px) translate(-50%, -50%) rotate(${angle.toFixed(3)}rad)`;
+  }
+
+  /** Fill in a story card (show it with showOverlay("story")); read it aloud when Read to me is on. */
+  showStory(c: StoryCardView): void {
+    el("story-art").textContent = c.art;
+    el("story-kicker").textContent = c.kicker;
+    el("story-title").textContent = c.title;
+    const box = el("story-lines");
+    box.replaceChildren(...c.lines.map((l) => {
+      const p = document.createElement("p");
+      p.textContent = l;
+      return p;
+    }));
+    el("story-verse").textContent = c.verse;
+    const row = el("story-lamps");
+    row.replaceChildren(...Array.from({ length: 9 }, (_, k) => {
+      const s = document.createElement("span");
+      s.className = k < c.lit ? "lamp lit" : "lamp";
+      s.textContent = "🪔";
+      return s;
+    }));
+    row.setAttribute("aria-label", `${c.lit} of 9 lamps are home`);
+    el("story-ok").textContent = c.go;
+    if (this.reading) this.say(`${c.title}. ${c.lines.join(" ")} ${c.verse}`);
+  }
+
+  /** The story line on the title screen. */
+  setTitleStory(text: string): void {
+    const t = el("title-story");
+    t.textContent = text;
+    t.style.display = text ? "" : "none";
+  }
+
   /** The delivery job in progress (null hides it). */
   setJob(text: string | null): void {
     this.job.style.display = text ? "" : "none";
@@ -206,6 +308,7 @@ export class Hud {
   /** Top bar + jump button only make sense during play. */
   setPlayingUi(playing: boolean): void {
     this.topbar.style.display = playing ? "" : "none";
+    if (!playing) this.setStoryArrow(null);
     this.jumpBtn.style.display = playing ? "" : "none";
     this.photoBtn.style.display = playing ? "" : "none";
     this.readBtn.style.display = playing ? "" : "none";

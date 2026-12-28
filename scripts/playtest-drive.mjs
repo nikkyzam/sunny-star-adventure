@@ -46,7 +46,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 800, height: 450 } /* small: these tests time key presses, and software-rendered foliage is slow */ });
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
-  await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
+  await page.goto(`http://127.0.0.1:${port}/?story=0`, { waitUntil: "load" });
   await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 60000 });
   const dbg = () => page.evaluate(() => { const d = window.__gameDebug(); return { ...d, placeCar: undefined, placeHeli: undefined, placeBoat: undefined, warp: undefined, groundAt: undefined }; });
   const visible = (sel) => page.evaluate((s) => document.querySelector(s)?.style.display !== "none", sel);

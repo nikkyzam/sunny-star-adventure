@@ -43,6 +43,11 @@ export default function Home() {
           <button id="hud-daily" className="hud-pill daily" aria-label="Today's challenge" style={{ display: 'none' }}>📅 0/3</button>
           <button id="hud-shine" className="hud-pill shine" aria-label="My Shine Level and gifts">✨ 1</button>
         </div>
+        {/* the story (src/game/story.ts): what to do now, and an arrow pointing the way */}
+        <button id="hud-story" className="hud-story" aria-label="The story so far" style={{ display: 'none' }} />
+        <div id="story-arrow" className="story-arrow" aria-hidden="true" style={{ display: 'none' }}>
+          <svg viewBox="0 0 24 24" width="34" height="34"><path d="M3.5 12h14M12 5.5l6.5 6.5-6.5 6.5" fill="none" stroke="#7a4600" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </div>
         {/* Shine Levels (src/game/shine.ts): a celebration card, and the book of gifts and the Treasure Shop */}
         <button id="shine-pop" className="shine-pop" aria-label="Wear your new gift" />
         <div id="shine-book" className="sticker-book shine-book" style={{ display: 'none' }}>
@@ -100,7 +105,8 @@ export default function Home() {
           <div className="panel title-panel">
             <h1 className="game-title">Shine Like Stars</h1>
             <p className="title-verse">✨ "Shine like stars in the world" · Philippians 2:15</p>
-            <p className="tagline">Start on Adventure Island. Walk into a 🧭 travel gate and say a Bible verse from memory to open the way to new places: the city, the Moon, the resort and Bible stories!</p>
+            <p className="tagline">🌩️ A storm blew the Lighthouse's nine lamps all over the world! Help the people in every place, find the lamps, and make the Lighthouse shine again. Say a Bible verse at a 🧭 travel gate to open the way to new places.</p>
+            <p id="title-story" className="title-story" style={{ display: 'none' }} />
             <div className="kid-setup">
               <div className="name-row">
                 <span id="kid-name" className="kid-name" />
@@ -132,6 +138,19 @@ export default function Home() {
               <span>📱 Tablet: left thumb moves, tap JUMP, drag right side to look</span>
               <span>1–6 — stickers · 7 — dance 💃 · Esc — pause · M — mute</span>
             </div>
+          </div>
+        </div>
+
+        {/* a page of the story: a chapter's beginning, a lamp going home, the end */}
+        <div id="ov-story" className="overlay" style={{ display: 'none' }}>
+          <div className="panel story-panel">
+            <div id="story-art" className="story-art" />
+            <p id="story-kicker" className="story-kicker" />
+            <h2 id="story-title" className="story-title" />
+            <div id="story-lines" className="story-lines" />
+            <p id="story-verse" className="story-verse" />
+            <div id="story-lamps" className="story-lamps" />
+            <button id="story-ok" className="big-btn primary" data-action="story-ok">▶ Let's go!</button>
           </div>
         </div>
 

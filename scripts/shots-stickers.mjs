@@ -127,7 +127,7 @@ try {
 
   // ── the grown-ups' progress summary (behind the sum) ──
   const gp = page;
-  await gp.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
+  await gp.goto(`http://127.0.0.1:${port}/?story=0`, { waitUntil: "load" });
   await gp.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 90000 });
   await gp.click("[data-action=teach]");
   const q = await gp.evaluate(() => document.querySelector("#gate-question").textContent);

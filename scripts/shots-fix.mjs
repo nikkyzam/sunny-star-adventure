@@ -36,7 +36,7 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 
 // co-op: wait out the spawn invulnerability blink so both kids are solid
-await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "networkidle" });
+await page.goto(`http://127.0.0.1:${port}/?story=0`, { waitUntil: "networkidle" });
 await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 8000 });
 await page.waitForTimeout(400);
 await page.click('[data-action="play2"]');

@@ -44,6 +44,8 @@ import { Herds, loadCarKit, RIDE_EMOJI } from "./critters";
 import { PhotoMode } from "./photo";
 import { PaintPad } from "./paint";
 import { Quests, type QuestEvent } from "./quests";
+import { Story, type StoryCard, type StoryNow } from "./story";
+import { SKY } from "./storydata";
 import { QUESTS } from "./questdata";
 import { Spots } from "./interact";
 import { loadPeopleKit } from "./people";
@@ -404,6 +406,27 @@ export function startGame(canvas: HTMLCanvasElement): void {
     (id) => storage.get<string[]>(`quest.${id}`, id === "lambs" ? storage.get<string[]>("lambs", []) : []),
     (id, home) => storage.set(`quest.${id}`, home),
   );
+  // the story that runs through everything (story.ts); test links that jump into a level leave it
+  // off unless they ask for it with &story=1
+  const story = new Story();
+  {
+    const q = new URLSearchParams(location.search);
+    // on for everyone; test links that jump straight to a place (?level=) leave it off unless they ask (story=1), and story=0 turns it off
+    story.enabled = q.get("story") === "1" || (!q.has("level") && q.get("story") !== "0");
+  }
+  scene.add(story.group);
+  /** Story pages waiting to show (after the moment that brought them has played out). */
+  const storyQueue: { card: StoryCard; seen?: string }[] = [];
+  let storyQueueAt = 0, storyOpen = false, storyOpenAt = 0, finaleBursts = 0, finaleBurstAt = 0;
+  const arrowV = new THREE.Vector3();
+
+  /** Has every lost thing in this quest come home? (saved, so it holds across visits) */
+  function questDone(id: string): boolean {
+    const def = QUESTS.find((q) => q.id === id);
+    if (!def) return false;
+    const home = storage.get<string[]>(`quest.${id}`, id === "lambs" ? storage.get<string[]>("lambs", []) : []);
+    return def.finds.every((f) => home.includes(f.name));
+  }
   const spots = new Spots();
   scene.add(jobs.group, traffic.group, scrolls.group, herds.group, quests.group, pigeons.group);
   scene.add(...spareCars.map((c) => c.group));
@@ -2921,6 +2944,29 @@ export function startGame(canvas: HTMLCanvasElement): void {
     spots.build(world.decorSpots());
     quests.build(QUESTS, world.def.name, world.decorSpots().filter((d) => d.t === "tree"));
     questLabel = "";
+    {
+      const lh = (world.def.buildings ?? []).find((b) => b.lighthouse);
+      storyQueue.length = 0;
+      finaleBursts = 0;
+      const intro = story.enter({
+        level: world.def.name,
+        sky: i < LEVELS.findIndex((l) => l.station),
+        ground: (x, z, y) => world.groundAt(x, z, y)?.y ?? 0,
+        npc: (name) => npcs.items.find((n) => n.def.name === name)?.p.pos ?? null,
+        shop: (sign) => world.shops.find((o) => o.sign === sign)?.at ?? null,
+        portal: world.portalPos,
+        station: world.stationPos,
+        lighthouse: lh ? { x: lh.x, z: lh.z, h: lh.h } : null,
+        questDone,
+      });
+      if (intro) {
+        // a kid whose first stop isn't Adventure Island hears how it all began first
+        if (intro.id !== "island" && !story.hasSeen("island")) storyQueue.push({ card: story.card("prologue"), seen: "island" });
+        storyQueue.push({ card: story.card("intro", intro), seen: intro.id });
+      }
+      storyQueueAt = elapsed + 0.9;
+      hud.setStory(null);
+    }
     scrolls.build((world.def.scrolls ?? []).flatMap(([x, y, z, ref]) => {
       const k = LIBRARY.findIndex((v) => v.ref === ref);
       return k >= 0 ? [[x, y, z, k] as [number, number, number, number]] : [];
@@ -3157,6 +3203,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
   function levelComplete(): void {
     ads.gameplayStop();
+    story.note({ e: "clear" });
     const timeBonus = Math.max(0, 180 - Math.floor(timer)) * 5;
     score += timeBonus;
     // never lower saved progress (replaying an early level must not re-lock later ones)
@@ -3257,6 +3304,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   function backToPlay(): void {
     bookOpen = false;
     travelOpen = false;
+    storyOpen = false;
     if (verseNow?.practice) verseNow = null;
     ads.gameplayStart();
     sm.transition("playing");
@@ -3416,9 +3464,15 @@ export function startGame(canvas: HTMLCanvasElement): void {
   function travelTargets(): { level: number; label: string; open: boolean }[] {
     const first = LEVELS.findIndex((l) => l.station);
     const sky = Math.min(unlockedLevel(), first - 1);
+    // the story marks each place: 🪔 its lamp is home, ✨ the next lamp is there
+    const mark = (place: string) => {
+      if (!story.enabled) return "";
+      const m = story.placeMark(place);
+      return m === "home" ? " 🪔" : m === "next" ? " ✨ next lamp" : "";
+    };
     return [
-      { level: sky, label: `⛅ Sky Islands · ${LEVELS[sky].name}`, open: true },
-      ...LEVELS.flatMap((l, i) => (l.station ? [{ level: i, label: `${PLACE_ICON[l.name] ?? "🧭"} ${l.name}`, open: places.has(l.name) || l.bethlehem !== undefined }] : [])),
+      { level: sky, label: `⛅ Sky Islands · ${LEVELS[sky].name}${mark(SKY)}`, open: true },
+      ...LEVELS.flatMap((l, i) => (l.station ? [{ level: i, label: `${PLACE_ICON[l.name] ?? "🧭"} ${l.name}${mark(l.name)}`, open: places.has(l.name) || l.bethlehem !== undefined }] : [])),
     ];
   }
 
@@ -3615,6 +3669,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if (!sm.is("paused", "gameover", "levelclear", "win")) return;
     verseNow = null;
     bookOpen = false;
+    storyOpen = false;
+    hud.setTitleStory(story.enabled ? story.titleLine() : "");
     leaveOnline();
     sm.transition("title");
     makePlayers(false);
@@ -3652,6 +3708,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
         audio.sfx("ui");
         break;
       case "talk": talk(); break;
+      case "story-ok": closeStory(true); break;
+      case "story-open":
+        if (sm.is("playing") && story.enabled) openStory({ card: story.card("recap", null, storyNow()) });
+        break;
       case "verse-ready": if (verseNow) hud.verseStage(true); break;
       case "verse-peek": if (verseNow) hud.verseStage(false); break;
       case "book": openBook(); break;
@@ -3757,7 +3817,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     } else if (sm.is("playing")) {
       pendingJump = true;
     } else if (sm.is("paused")) {
-      if (!bookOpen && !travelOpen && !photo.open && !paint.open) resumePlay(); // (the verse book and travel gate close with their own buttons)
+      if (storyOpen) closeStory();
+      else if (!bookOpen && !travelOpen && !photo.open && !paint.open) resumePlay(); // (the verse book and travel gate close with their own buttons)
     } else if (sm.is("gameover")) {
       retryLevel();
     } else if (sm.is("levelclear")) {
@@ -3769,6 +3830,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
   function togglePause(): void {
     if (photo.open) { photo.close(); return; }
+    if (storyOpen) { closeStory(true); return; }
     if (paint.open) { paint.close(); return; }
     if (sm.is("playing")) {
       sm.transition("paused");
@@ -3902,7 +3964,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
     const said = npcs.talk(npc);
     let text = said.text;
     const sells = npc.def.sells;
-    const questLine = npc.def.quest && npc.def.name === quests.giver ? quests.talk() : null;
+    const storyLine = flowersHeld ? null : story.talk(npc.def.name);
+    // (asking about the quest starts it, so only ask when nothing else came first)
+    let questLine: string | null = null;
+    const askQuest = () => (npc.def.quest && npc.def.name === quests.giver ? quests.talk() : null);
     if (flowersHeld) {
       // flowers from the flower shop make someone's day
       flowersHeld = false;
@@ -3912,7 +3977,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
       audio.sfx("win");
       particles.burst(npc.p.pos.x, npc.p.pos.y + 1.6, npc.p.pos.z, 0xff6b9d, 24, 3, 0.9, 4);
       hud.showToast("💐 You made someone happy! +5 coins. \"And be ye kind one to another.\" (Ephesians 4:32)");
-    } else if (questLine) {
+      story.note({ e: "flowers" });
+    } else if (storyLine !== null) {
+      text = storyLine;
+    } else if ((questLine = askQuest())) {
       text = questLine;
     } else if (npc.def.job) {
       text = workFor(npc);
@@ -3993,6 +4061,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
   function updateJobs(dt: number): void {
     if (!jobs.id) return;
+    const jid = jobs.id;
     const kids = players.map((p) => {
       const r = p.riding ? rideOf(p) : null;
       return { pos: r ? r.pos : p.pos, ride: r ? r.kind : null };
@@ -4035,11 +4104,120 @@ export function startGame(canvas: HTMLCanvasElement): void {
         particles.burst(at.x, at.y + 1.6, at.z, 0xffd93d, 30, 5, 1, 4);
         hud.showDialog(handedTo ?? e.boss, `${handedTo && def.got ? def.got : e.thanks} Here's your pay: ${e.pay} coins! 💰`);
         hud.showToast(`💼 Job done! +${e.pay} coins · jobs done: ${jobsDone}`);
+        story.note({ e: "job", id: jid });
       } else if (elapsed - rideHintAt > 4) {
         rideHintAt = elapsed;
         hud.showToast(`Hop in the ${RIDE_ICON[e.ride]} for this job!`);
       }
     }
+  }
+
+  // ── The story: The Lighthouse Lamps ──────────────────────────────────────
+  const capFirst = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+  function storyNow(): StoryNow {
+    const p = players[0];
+    const r = p.riding ? rideOf(p) : null;
+    return {
+      kid: r ? r.pos : p.pos,
+      driving: r?.kind === "car",
+      car: car.group.visible ? car.pos : null,
+      job: jobs.id,
+      questOn: quests.isActive && quests.label() !== null,
+      flowers: flowersHeld,
+      riding: r !== null,
+      boat: boat.group.visible ? boat.pos : null,
+      eye: camera.position,
+    };
+  }
+
+  function updateStory(dt: number): void {
+    const now = storyNow();
+    for (const e of story.update(dt, now)) {
+      if (e.t === "step") audio.sfx("checkpoint");
+      else if (e.t === "toast") hud.showToast(e.text);
+      else if (e.t === "picked") {
+        audio.sfx("powerup");
+        particles.burst(e.x, e.y, e.z, 0xffd23d, 36, 5, 1.1, 4);
+        hud.showToast("🪔 You found a lamp!");
+      } else if (e.t === "spark") particles.burst(e.x, e.y, e.z, 0xffe27a, 5, 2, 0.6, 2);
+      else if (e.t === "home") {
+        audio.sfx("win");
+        earn(25);
+        score += 300;
+        hud.setCoins(bank);
+        hud.setScore(score);
+        if (pet.active) pet.cheer();
+        cheerNear(players[0].pos, 12);
+        hud.showToast(`🪔 ${capFirst(e.ch.lamp)} flies home to the Lighthouse! ${story.lit} of 9 lamps · +25 coins`);
+        storyQueue.push({ card: story.card("outro", e.ch) });
+        storyQueueAt = elapsed + 3.2;
+      } else if (e.t === "allHome") storyQueue.push({ card: story.card("allHome") });
+      else if (e.t === "finale") {
+        audio.sfx("fireworks");
+        earn(100);
+        score += 1000;
+        hud.setCoins(bank);
+        hud.setScore(score);
+        cheerNear(players[0].pos, 30);
+        finaleBursts = 14;
+        finaleBurstAt = elapsed;
+        hud.showToast("🗼 The Lighthouse shines! +100 coins");
+        storyQueue.push({ card: story.card("finale") });
+        storyQueueAt = elapsed + 4;
+      }
+    }
+    // fireworks over the Lighthouse
+    if (finaleBursts > 0 && elapsed >= finaleBurstAt) {
+      finaleBursts--;
+      finaleBurstAt = elapsed + 0.4;
+      const lh = (world.def.buildings ?? []).find((b) => b.lighthouse);
+      if (lh) {
+        const c = [0xffd93d, 0xff6b9d, 0x5cb8ff, 0x7ed957, 0xb197fc][finaleBursts % 5];
+        particles.burst(lh.x + (Math.random() - 0.5) * 18, lh.h + 7 + Math.random() * 9, lh.z + (Math.random() - 0.5) * 18, c, 44, 7, 1.3, 5);
+        if (finaleBursts % 2 === 0) audio.sfx("fireworks");
+      }
+    }
+    hud.setStory(story.label(now));
+    storyArrow(story.target(now));
+    if (storyQueue.length && elapsed >= storyQueueAt && sm.is("playing") && !selfie && !photo.open && !paint.open) openStory(storyQueue.shift()!);
+  }
+
+  /** Off screen (or behind): an arrow at the edge points the way. On screen, the beam shows it. */
+  function storyArrow(tg: THREE.Vector3 | null): void {
+    if (!tg) { hud.setStoryArrow(null); return; }
+    arrowV.set(tg.x, tg.y + 1.2, tg.z).project(camera);
+    const behind = arrowV.z > 1;
+    const sx = behind ? -arrowV.x : arrowV.x, sy = behind ? -arrowV.y : arrowV.y;
+    if (!behind && Math.abs(sx) < 0.9 && Math.abs(sy) < 0.86) { hud.setStoryArrow(null); return; }
+    const W = window.innerWidth, H = window.innerHeight;
+    let dx = (sx * W) / 2, dy = (-sy * H) / 2;
+    if (Math.hypot(dx, dy) < 1) { dx = 0; dy = 1; }
+    const ang = Math.atan2(dy, dx);
+    const rx = W / 2 - 46, ry = H / 2 - 58;
+    const k = 1 / Math.sqrt((Math.cos(ang) / rx) ** 2 + (Math.sin(ang) / ry) ** 2);
+    hud.setStoryArrow(W / 2 + Math.cos(ang) * k, H / 2 + Math.sin(ang) * k, ang);
+  }
+
+  function openStory(q: { card: StoryCard; seen?: string }): void {
+    if (!sm.is("playing")) return;
+    if (q.seen) story.markSeen(q.seen);
+    sm.transition("paused");
+    ads.gameplayStop();
+    hud.setPlayingUi(false);
+    storyOpen = true;
+    storyOpenAt = performance.now();
+    hud.showStory(q.card);
+    hud.showOverlay("story");
+    audio.sfx("ui");
+  }
+
+  /** Close the page (a jump still held from play doesn't skip it straight away). */
+  function closeStory(force = false): void {
+    if (!storyOpen || (!force && performance.now() - storyOpenAt < 700)) return;
+    storyOpen = false;
+    resumePlay();
+    storyQueueAt = Math.max(storyQueueAt, elapsed + 0.6);
   }
 
   // ── Photo mode ───────────────────────────────────────────────────────────
@@ -4431,6 +4609,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   // ── Initial: title screen over level 1 (single preview player) ──────────
   makePlayers(false);
   loadLevel(0);
+  hud.setTitleStory(story.enabled ? story.titleLine() : "");
   audio.setSong("title");
   audio.autoStart = true; // the title song starts on the first tap / key press
   hud.showOverlay("title");
@@ -5292,6 +5471,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     }
 
     updateJobs(dt);
+    updateStory(dt);
 
     // the travel gate: walk into it to choose where to go next
     if (world.stationPos) {
@@ -5804,6 +5984,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
     shine: { points: shine.points, level: shine.level, hat: profile.hat, pet: profile.pet, trail: trail.current, sparkles: trail.alive, book: shineUi.isOpen, petAt: pet.group.position.toArray() },
     garden: () => world.plots[0] ? { centre: world.plots[0].centre.toArray(), kinds: world.plots[0].kindsGrown, beds: world.plots[0].beds.map((b, i) => ({ at: b.toArray(), ...world.plots[0].info(i) })) } : null,
     gardenSkip: (ms: number) => { gardenClock.skew += ms; },
+    story: () => ({ ...story.debug(storyNow()), open: storyOpen, card: storyOpen ? document.getElementById("story-title")?.textContent ?? null : null, pill: document.getElementById("hud-story")?.style.display === "none" ? null : document.getElementById("hud-story")?.textContent ?? null, arrow: document.getElementById("story-arrow")?.style.display !== "none", queue: storyQueue.length, lit: story.lit }),
+    storyStep: () => story.debugStep(),
+    storyNote: (e: { e: "job"; id: string } | { e: "quest"; id: string } | { e: "flowers" } | { e: "clear" }) => story.note(e),
     city: () => ({ action: useInReach()?.label ?? null, shops: world.shops.map((o) => ({ sign: o.sign, at: o.at.toArray() })), flights: pigeons.flights, feeding: pigeons.feeding, flowers: flowersHeld, hearts, speedT: players[0].speedT, jumpT: players[0].jumpT, bigT: players[0].bigT, floatT: players[0].floatT }),
     wear: (kind: GiftKind, i: number) => wearGift(shine.gift(kind, i) ?? { kind, index: i, icon: "", name: "" }),
     eyes: { me: players[0].debugEyesShut(), myBlinks: players[0].debugBlinks(), villagers: npcs.items.slice(0, 12).map((n) => ({ name: n.def.name, x: n.p.pos.x, z: n.p.pos.z, shut: n.p.debugEyesShut(), blinks: n.p.debugBlinks() })) },

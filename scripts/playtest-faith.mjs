@@ -46,7 +46,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 800, height: 450 } });
   const errors = [];
   page.on("pageerror", (e) => { errors.push(String(e)); if (errors.length === 1) console.log(e.stack); });
-  await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
+  await page.goto(`http://127.0.0.1:${port}/?story=0`, { waitUntil: "load" });
   await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 60000 });
   const dbg = () => page.evaluate(() => { const d = window.__gameDebug(); return { ...d, placeCar: undefined, placeHeli: undefined, placeBoat: undefined, warp: undefined, setBank: undefined, groundAt: undefined }; });
   const warp = (x, z, y) => page.evaluate(([x, z, y]) => window.__gameDebug().warp(x, z, y ?? undefined), [x, z, y ?? null]);
@@ -112,7 +112,7 @@ try {
   await page.screenshot({ path: join(ROOT, "verification-shots/73-scroll.png") });
 
   // F5/F6: Adventure Island's church (12, -37.5; door at z = -34) and Pastor Paul (14.6, -32.4)
-  await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
+  await page.goto(`http://127.0.0.1:${port}/?story=0`, { waitUntil: "load" });
   await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 60000 });
   await page.evaluate(() => window.__play("island"));
   await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 20000 });
@@ -143,7 +143,7 @@ try {
   check("F6 delivering the baskets pays 15", d.job === null && d.bank === bank2 + 15, `bank ${bank2} → ${d.bank}`);
 
   // F7: Sunshine Chapel
-  await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
+  await page.goto(`http://127.0.0.1:${port}/?story=0`, { waitUntil: "load" });
   await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 60000 });
   await page.evaluate(() => window.__play("city"));
   await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 20000 });
@@ -157,7 +157,7 @@ try {
 
   // ── Jonah ──
   const fresh = async (action) => {
-    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
+    await page.goto(`http://127.0.0.1:${port}/?story=0`, { waitUntil: "load" });
     await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 60000 });
     await page.evaluate((a) => window.__play(a), action);
     await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 20000 });

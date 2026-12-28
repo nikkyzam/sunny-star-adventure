@@ -24,7 +24,7 @@ const errors = [];
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on("pageerror", (e) => errors.push(String(e.stack || e)));
-  await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
+  await page.goto(`http://127.0.0.1:${port}/?story=0`, { waitUntil: "load" });
   await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 90000 });
   await page.screenshot({ path: join(ROOT, "verification-shots/95-bethlehem-title.png") });
   await page.evaluate(() => document.querySelector("[data-action=christmas]").click());

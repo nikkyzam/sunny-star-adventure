@@ -27,7 +27,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
   page.on("pageerror", (e) => errors.push(String(e.stack || e)));
   const level = await (async () => {
-    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
+    await page.goto(`http://127.0.0.1:${port}/?story=0`, { waitUntil: "load" });
     await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 90000 });
     return page.evaluate(() => { for (let i = 0; i < 40; i++) { const d = window.__gameDebug().levelDef(i); if (!d) break; if (d.name === "Adventure Island") return i; } return -1; });
   })();

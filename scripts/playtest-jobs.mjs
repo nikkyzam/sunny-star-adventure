@@ -46,7 +46,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 800, height: 450 } });
   const errors = [];
   page.on("pageerror", (e) => { errors.push(String(e)); if (errors.length === 1) console.log(e.stack); });
-  await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
+  await page.goto(`http://127.0.0.1:${port}/?story=0`, { waitUntil: "load" });
   await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 60000 });
   const dbg = () => page.evaluate(() => { const d = window.__gameDebug(); return { ...d, placeCar: undefined, placeHeli: undefined, placeBoat: undefined, warp: undefined, setBank: undefined, groundAt: undefined }; });
   const warp = (x, z, y) => page.evaluate(([x, z, y]) => window.__gameDebug().warp(x, z, y ?? undefined), [x, z, y ?? null]);
@@ -189,7 +189,7 @@ try {
   check("J7 flying through both rings pays", d.job === null && d.jobsDone === 5, `jobsDone ${d.jobsDone}`);
 
   // ── J8 fishing: Fisher Flo at (8, 14.2); the boat is moored at (9.4, 21) ──
-  await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
+  await page.goto(`http://127.0.0.1:${port}/?story=0`, { waitUntil: "load" });
   await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 60000 });
   await page.evaluate(() => window.__play("island"));
   await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 20000 });

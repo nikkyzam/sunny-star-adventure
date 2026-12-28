@@ -50,7 +50,7 @@ async function kid(profile) {
   const errors = [];
   page.on("pageerror", (e) => { errors.push(String(e)); console.log("page error:", e.stack); });
   await page.addInitScript((p) => localStorage.setItem("game.profile", JSON.stringify(p)), profile);
-  await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "networkidle" });
+  await page.goto(`http://127.0.0.1:${port}/?story=0`, { waitUntil: "networkidle" });
   await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 60000 });
   return { page, errors };
 }

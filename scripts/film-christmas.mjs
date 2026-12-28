@@ -66,7 +66,7 @@ try {
     window.__auto = true;
     setInterval(() => { if (window.__auto) window.__tick(1000 / 60); }, 16);
   });
-  await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
+  await page.goto(`http://127.0.0.1:${port}/?story=0`, { waitUntil: "load" });
   await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 120000 });
   await page.evaluate(() => document.querySelector("[data-action=christmas]").click());
   await page.waitForFunction(() => window.__gameDebug?.().state === "playing", null, { timeout: 60000 });

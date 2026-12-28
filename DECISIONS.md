@@ -3,6 +3,44 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: The Lighthouse Lamps: one story through every place (the user asked to "Add a theme and story line to everything", "and not just walking about")
+
+- **The story:** a storm blew the nine lamps out of the island's Lighthouse. They flew away through the travel gates, to places all over the world and even to long, long ago. Now the Lighthouse is dark, and the boats can't find their way home. Keeper Kai needs a helper. In every place, the child helps the people there, finds that place's lamp, and sends it home. When all nine are back, the Lighthouse shines again.
+- **The theme** is Matthew 5:14-16, "Ye are the light of the world… Let your light so shine before men, that they may see your good works". It matches the game's name (Philippians 2:15). Each lamp is named for the good thing done to win it: Helping, Kindness, Wonder, Promise, Second Chances, Courage, Joy, Never Giving Up, and the Star.
+- **Why a lighthouse:** Adventure Island already had one, out on the water and reachable only by boat. It is a goal you can see from the hub, and it gets brighter every time a lamp comes home.
+- **Every chapter is things to do, not walking about.** The steps reuse what each place already had (jobs, lost-animal quests, shops, boats, trampolines), so each one has a real task and a reward:
+
+  | # | Place | Chapter | What the child does | Verse |
+  |---|---|---|---|---|
+  | 1 | Adventure Island | The Night of the Big Storm | meet Captain Coral, bring Shepherd Sam's three lambs home, climb Lookout Hill for the lamp, sail out and give it to Keeper Kai | Matthew 5:14 |
+  | 2 | Sunshine City | The Lamp in the City | meet Mayor Marigold, find Granny Whiskers' kittens, buy flowers and give them away, bounce up Sunshine Tower | Ephesians 4:32 |
+  | 3 | Moon Base | The Lamp on the Moon | meet Zib, find moon crystals for Blorp, drive the moon buggy, moon-jump up the floating rocks | Psalm 8:3 |
+  | 4 | Noah's Ark | The Lamp and the Rainbow | help Noah load the animals two by two, find Shem's doves, bounce up onto the deck | Genesis 9:13 |
+  | 5 | Jonah and the Big Fish | The Lamp and the Big Fish | sail Jonah to Nineveh, meet the King, sail to the big fish and bounce onto its back | Jonah 4:2 |
+  | 6 | David and Goliath | The Lamp of Courage | Jesse sends bread and cheese to Eliab at the camp, pick five smooth stones for David, King Saul gives the lamp | Joshua 1:9 |
+  | 7 | Paradise Resort | The Lamp at the Resort | meet Manager Mia, clean the beach with Lifeguard Leo, find Grandma Ruth's coins, bounce onto the hotel roof | Luke 15:9 |
+  | 8 | Sky Islands | The Lamp in the Clouds | clear two Sky Islands, then the lamp waits by the next portal | Isaiah 40:31 |
+  | 9 | Bethlehem | The Brightest Light | meet Shepherd Eli, find the Wise Men's gifts, follow the star to Mary and baby Jesus | John 8:12 |
+
+- **Always a next step:**
+  - a line at the top says what to do now ("🪔 2/9 · Help Shem find his doves")
+  - a gold arrow at the edge of the screen points the way when the goal is out of sight
+  - a gold beam and ring stand on the goal, and a ❗ floats over the person to talk to
+  - goals over water point to the sailboat first ("hop in the sailboat first")
+  - tapping the line opens the chapter page again, with "👉 Now: …"
+  - When a place's chapter is done, the line names the next lamp and where to travel. The travel list marks places with a lamp still out there (🪔) and the next one ("✨ next lamp"). The title screen shows "The Lighthouse Lamps: 3 of 9 home · Next: …", and its welcome line now tells the story.
+- **Pages:** each chapter opens with a picture-book page (emoji art, a few short lines, the verse, the nine lamps) and ends with a "… is home!" page. Pages pause the game and are read aloud when Read to me is on. A held jump can't skip a page in its first 0.7 seconds. A child who starts somewhere other than the island sees the beginning of the story first. Chapters can be done in any order; the "next" suggestion follows the story order.
+- **The lamps:** a brass and warm-glass lantern that bobs in its beam. The first one is carried in the child's hands to Keeper Kai. The rest fly home over the sea in a sparkling arc: +25 play coins and 300 points each. The Lighthouse gallery has nine lamp places that light up one by one, and its glow grows with each. With all nine, two beams sweep across the sky.
+- **The finale:** "All 9 lamps are home! Go back to Adventure Island". Keeper Kai is waiting, fireworks go up over the Lighthouse, +100 coins, and a last page, "The Lighthouse Shines!", ends on Matthew 5:16: that's how God's light shines through us, by helping people.
+- **Safety:** the story is saved on this device only (`game.story`), the same as everything else. No new text input, nothing sent anywhere, and coins stay play coins.
+- **For tests:** the story is on for everyone. Test links that jump straight to a place (`?level=`) leave it off unless they add `story=1`, and `story=0` turns it off. Tests that open the plain link now add `story=0`. `scripts/shots-story.mjs` plays the whole story (83 checks): every chapter and lamp, the boat pointer, the pages and the Space guard, the finale, a plain link, and `story=0`. `scripts/playtest-story-reach.mjs` checks that a child can really get to every lamp, playing each climb with the arrow keys and real physics: walking up Lookout Hill, bouncing up Sunshine Tower and onto the hotel roof (steering in the air), hopping up the moon rocks, walking up the ark's ramp, and wading out to the spring that bounces them onto the big fish.
+- **Fixed along the way:**
+  - The first lamp sat a metre from Lookout Hill's party balloon, so picking it up also grabbed the balloon and floated the child off the hill. It now waits on the hill's east edge, the side children climb up from, clear of the balloon, the star and the scroll. A test checks it.
+  - In daylight, glows added on top of a bright sky barely showed. The lamps are now warm gold glass with a painted gold halo, the Lighthouse's glow sits in front of its lantern, and its beams fade outward from the light.
+  - The hidden Shine Level pop-up was catching taps in the middle of the screen. On an upright iPad it sat right over ▶ Play, so tapping Play did nothing. The cause was a `#ui-overlay button` rule that turns taps on for every button. Hidden pop-ups now can't be tapped, and screen readers skip them.
+  - On an upright phone the emoji sticker row covered the third row of status pills. Now the sticker row, and the story line, sit just under the status pills, however many rows they wrap into.
+  - On a phone held sideways, story pages shrink to fit, and their button always stays in view.
+
 ## 2026-12-26: Sunshine City rebuilt bright and busy, with shops to visit (the user asked for "city and nice buildings like wobbly life")
 
 - **What we made:** our own bright toy-town look, in the same open-world spirit as Wobbly Life, not a copy of that game's buildings or style. Sunshine City (level 12) already had streets, traffic, jobs and glass towers, but it looked sparse and muddy. The plain blocks were dark brick, big squares stood empty, and the orange evening light dulled everything.

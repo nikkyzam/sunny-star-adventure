@@ -56,7 +56,7 @@ async function device(profile, query = "") {
   page.on("pageerror", (e) => { errors.push(String(e)); if (errors.length === 1) console.log(e.stack); });
   if (profile) await page.addInitScript((p) => { if (!localStorage.getItem("game.profile")) localStorage.setItem("game.profile", JSON.stringify(p)); }, profile);
   const open = async () => {
-    await page.goto(`http://127.0.0.1:${port}/${query}`, { waitUntil: "load" });
+    await page.goto(`http://127.0.0.1:${port}/${query ? `${query}&story=0` : "?story=0"}`, { waitUntil: "load" });
     await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 60000 });
   };
   await open();

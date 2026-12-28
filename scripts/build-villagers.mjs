@@ -94,7 +94,7 @@ await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const browser = await chromium.launch({ args: ["--no-sandbox"] });
 const page = await browser.newPage();
 page.on("pageerror", (e) => console.error("page:", e.message));
-await page.goto(`http://127.0.0.1:${server.address().port}/`);
+await page.goto(`http://127.0.0.1:${server.address().port}/?story=0`);
 await page.waitForFunction(() => window.ready === true);
 
 // clips kept for villagers (no punching, guns or falling over)

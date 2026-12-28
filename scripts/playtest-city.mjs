@@ -165,7 +165,7 @@ try {
   tp.on("pageerror", (e) => errors.push(String(e)));
   const tdbg = () => tp.evaluate(() => { const d = window.__gameDebug(); return { state: d.state, places: d.places, station: d.station, level: document.getElementById("hud-level").textContent }; });
   const open2 = async () => {
-    await tp.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
+    await tp.goto(`http://127.0.0.1:${port}/?story=0`, { waitUntil: "load" });
     await tp.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 60000 });
   };
   const shown2 = (sel) => tp.evaluate((s) => getComputedStyle(document.querySelector(s)).display !== "none", sel);
