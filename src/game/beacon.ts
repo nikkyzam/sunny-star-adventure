@@ -6,6 +6,8 @@
  * moment the boat sees the way, lights its own lantern, toots and sails off home. Five boats a
  * round, two lost at a time; the fastest round is kept on this device. There's no losing: the boats
  * just wait in the fog for the light. "Let your light so shine before men" (Matthew 5:16).
+ * Each boat has a sailor in a yellow rain hat: lost, they shade their eyes and look all round for the
+ * way; found, they turn to the lighthouse and wave both arms, and a "Thank you!" pops up.
  *
  * This module is the beam, the boats and the count. boot.ts does the fog, the light, the camera and
  * the coins.
@@ -30,6 +32,9 @@ const HIT = 22;
 /** Lost at once (the next one drifts in when one is found). */
 const AT_ONCE = 2;
 const COLORS = [0xd9483b, 0x3b7dd8, 0x3aa65a, 0xf2b630, 0x8e5cc9];
+/** Each boat's sailor: skin and shirt. */
+const SKINS = [0xf1c27d, 0x8d5524, 0xe0ac69, 0xc68642, 0xffdbac];
+const SHIRTS = [0x2f6fb5, 0xe0533d, 0xf2f2f2, 0x3aa65a, 0xff9f40];
 
 /** -π..π */
 function wrap(a: number): number {
@@ -37,10 +42,18 @@ function wrap(a: number): number {
 }
 
 type BoatState = "lost" | "found" | "gone";
+interface Sailor {
+  g: THREE.Group;
+  head: THREE.Group;
+  armL: THREE.Group;
+  armR: THREE.Group;
+}
 interface FogBoat {
   g: THREE.Group;
   body: THREE.Group;
   ask: THREE.Sprite;
+  thanks: THREE.Sprite;
+  sailor: Sailor;
   glow: THREE.Sprite;
   flame: THREE.Mesh;
   /** The spot it drifts round while lost. */
@@ -73,6 +86,8 @@ export class Beacon {
   /** Boats home this round, and seconds since it began (stops when all are home). */
   home = 0;
   time = 0;
+  /** Every boat ever guided home on this device (boot.ts keeps it). */
+  total = 0;
   readonly origin = new THREE.Vector3();
   private seaY = 0;
   private spawned = 0;
@@ -136,7 +151,7 @@ export class Beacon {
   /** The line at the top while it runs. */
   label(): string {
     return this.home >= BEACON_BOATS
-      ? "⛵ All the boats are home safe!"
+      ? `⛵ All home safe! You've guided ${this.total} boats home`
       : `🔦 Shine on the lost boats: ${this.home} of ${BEACON_BOATS} home`;
   }
 
@@ -152,8 +167,13 @@ export class Beacon {
   }
 
   /** For tests: each boat's state and bearing. */
-  debug(): { state: BoatState; bearing: number; at: number[]; lit: number }[] {
-    return this.boats.filter((b) => b.state !== "gone").map((b) => ({ state: b.state, bearing: b.bearing, at: b.g.position.toArray(), lit: b.lit }));
+  debug(): { state: BoatState; bearing: number; at: number[]; lit: number; armsUp: boolean; thanks: boolean }[] {
+    return this.boats.filter((b) => b.state !== "gone").map((b) => ({
+      state: b.state, bearing: b.bearing, at: b.g.position.toArray(), lit: b.lit,
+      // both hands up over the head (waving), and the thank-you showing
+      armsUp: b.sailor.armR.rotation.z > 2 && b.sailor.armL.rotation.z < -2,
+      thanks: b.thanks.visible,
+    }));
   }
 
   /** `steer`: -1..1 from the stick or the keys (+1 turns the beam to the right on screen). */
@@ -197,12 +217,20 @@ export class Beacon {
         const k = Math.min(1, b.lit / FIND);
         (b.glow.material as THREE.SpriteMaterial).opacity = k * 0.85;
         b.ask.position.y = 4.8 + Math.sin(b.t * 2.2) * 0.2;
+        // the sailor shades their eyes and looks all round for the way
+        const sl = b.sailor;
+        sl.g.rotation.y = Math.PI * 0.5 + Math.sin(b.t * 0.45) * 0.9;
+        sl.head.rotation.y = Math.sin(b.t * 1.1) * 0.6;
+        sl.armR.rotation.set(-2.5, 0, -0.35);
+        sl.armL.rotation.set(0, 0, -0.12 - Math.sin(b.t * 0.8) * 0.05);
         b.ask.scale.set(b.ask.userData.w * (1 + k * 0.5), b.ask.userData.h * (1 + k * 0.5), 1);
         if (b.lit >= FIND) {
           // found! its lantern lights and it turns for home
           b.state = "found";
           b.t = 0;
           b.ask.visible = false;
+          b.thanks.visible = true;
+          b.thanks.scale.set(0.01, 0.01, 1);
           b.flame.visible = true;
           (b.glow.material as THREE.SpriteMaterial).opacity = 0.95;
           b.heading = b.g.rotation.y;
@@ -221,6 +249,18 @@ export class Beacon {
         b.g.rotation.y = b.heading;
         b.g.position.x += Math.sin(b.heading) * b.speed * dt;
         b.g.position.z += Math.cos(b.heading) * b.speed * dt;
+        // the sailor turns to the lighthouse and waves both arms; "Thank you!" pops up, then fades
+        const sl = b.sailor;
+        const toLamp = Math.atan2(this.origin.x - b.g.position.x, this.origin.z - b.g.position.z);
+        sl.g.rotation.y += wrap(toLamp - b.heading - sl.g.rotation.y) * Math.min(1, dt * 6);
+        sl.head.rotation.y *= Math.max(0, 1 - dt * 6);
+        const wave = Math.sin(b.t * 11) * 0.45;
+        sl.armR.rotation.set(0, 0, 2.6 + wave); // (up and out over the shoulders)
+        sl.armL.rotation.set(0, 0, -2.6 - wave);
+        const pop = Math.min(1, b.t * 4) * (b.t > 4 ? Math.max(0, 1 - (b.t - 4) * 2) : 1);
+        b.thanks.scale.set(b.thanks.userData.w * pop, b.thanks.userData.h * pop, 1);
+        b.thanks.position.y = 3.6 + Math.min(0.6, b.t * 0.25);
+        if (pop <= 0) b.thanks.visible = false;
         b.bearing = Math.atan2(b.g.position.x - this.origin.x, b.g.position.z - this.origin.z);
         if (b.t > 7) {
           const s = Math.max(0, 1 - (b.t - 7));
@@ -286,12 +326,58 @@ export class Beacon {
     b.g.scale.setScalar(1);
     b.g.visible = true;
     b.ask.visible = true;
+    b.thanks.visible = false;
     b.flame.visible = false;
     (b.glow.material as THREE.SpriteMaterial).opacity = 0;
     this.spawned++;
   }
 
-  /** A little sailboat: a coloured hull, a wooden deck, a mast with a white sail, a lantern. */
+  /** A little sailor in a yellow rain hat, standing on the deck (arms swing from the shoulders). */
+  private makeSailor(k: number): Sailor {
+    const g = new THREE.Group(), head = new THREE.Group();
+    const skin = new THREE.MeshStandardMaterial({ color: SKINS[k % SKINS.length], roughness: 0.7 });
+    const shirt = new THREE.MeshStandardMaterial({ color: SHIRTS[k % SHIRTS.length], roughness: 0.75 });
+    const trousers = new THREE.MeshStandardMaterial({ color: 0x2d3e5c, roughness: 0.8 });
+    const yellow = new THREE.MeshStandardMaterial({ color: 0xf6c431, roughness: 0.5 });
+    const dark = new THREE.MeshBasicMaterial({ color: 0x1d1d24 });
+    const legs = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.22, 4, 8), trousers);
+    legs.position.y = 0.21;
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.24, 4, 10), shirt);
+    body.position.y = 0.58;
+    body.castShadow = true;
+    // the head turns on its own (looking about); a round face, two eyes, a smile and a sou'wester
+    head.position.y = 0.92;
+    const face = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), skin);
+    for (const x of [-0.05, 0.05]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 5), dark);
+      eye.position.set(x, 0.02, 0.135);
+      head.add(eye);
+    }
+    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.009, 4, 10, Math.PI), dark);
+    smile.position.set(0, -0.045, 0.138);
+    smile.rotation.z = Math.PI;
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 0.12, 12), yellow);
+    crown.position.y = 0.12;
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.025, 14), yellow);
+    brim.position.set(0, 0.07, -0.03);
+    brim.rotation.x = -0.18; // (longer at the back, like a real rain hat)
+    head.add(face, smile, crown, brim);
+    const arm = (side: number): THREE.Group => {
+      const a = new THREE.Group();
+      a.position.set(side * 0.19, 0.74, 0);
+      const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.22, 4, 6), shirt);
+      sleeve.position.y = -0.14;
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), skin);
+      hand.position.y = -0.3;
+      a.add(sleeve, hand);
+      return a;
+    };
+    const armL = arm(-1), armR = arm(1);
+    g.add(legs, body, head, armL, armR);
+    return { g, head, armL, armR };
+  }
+
+  /** A little sailboat: a coloured hull, a wooden deck, a mast with a white sail, a lantern, a sailor. */
   private makeBoat(color: number): FogBoat {
     const g = new THREE.Group(), body = new THREE.Group();
     const hull = new THREE.MeshStandardMaterial({ color, roughness: 0.6 });
@@ -320,6 +406,10 @@ export class Beacon {
     glow.position.copy(flame.position);
     glow.scale.setScalar(1.6);
     body.add(mast, sail, post, flame, glow);
+    // the sailor keeps a lookout at the bow, in front of the sail
+    const sailor = this.makeSailor(this.boats.length);
+    sailor.g.position.set(0.1, 0.4, 0.82);
+    body.add(sailor.g);
     g.add(body);
     // a big ❓ that shows through the fog
     const ask = makeTextSprite("❓", { bg: "rgba(255,255,255,0.92)", fg: "#c0461b", size: 64, height: 2.1 });
@@ -328,8 +418,15 @@ export class Beacon {
     ask.userData.h = ask.scale.y;
     ask.position.y = 4.8;
     g.add(ask);
+    // and a thank-you once the light has found them
+    const thanks = makeTextSprite("Thank you! 💛", { bg: "rgba(255,255,255,0.95)", fg: "#2a7a3b", size: 48, height: 0.95 });
+    (thanks.material as THREE.SpriteMaterial).fog = false;
+    thanks.userData.w = thanks.scale.x;
+    thanks.userData.h = thanks.scale.y;
+    thanks.visible = false;
+    g.add(thanks);
     g.visible = false;
     this.group.add(g);
-    return { g, body, ask, glow, flame, spot: new THREE.Vector3(), bearing: 0, lit: 0, state: "gone", t: 0, heading: 0, speed: 0, side: 1, r: 1.2, w: 0.25 };
+    return { g, body, ask, thanks, sailor, glow, flame, spot: new THREE.Vector3(), bearing: 0, lit: 0, state: "gone", t: 0, heading: 0, speed: 0, side: 1, r: 1.2, w: 0.25 };
   }
 }

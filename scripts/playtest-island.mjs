@@ -96,7 +96,7 @@ try {
   await page.click("#ov-dress [data-action=back]");
 
   await page.evaluate(() => window.__play("island"));
-  await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 20000 });
+  await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 60000 }); // (the island's first load builds the world and its shaders: slow on a busy machine)
   const lvl = await page.evaluate(() => document.getElementById("hud-level")?.textContent ?? "");
   const d0 = await dbg();
   check("A2 Adventure Island loads with a boat and a car", lvl.includes("Adventure Island") && d0.boat !== null && d0.car !== null, lvl);
@@ -166,7 +166,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/?story=0`, { waitUntil: "load" });
   await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 60000 });
   await page.evaluate(() => window.__play("island"));
-  await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 20000 });
+  await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 60000 }); // (the island's first load builds the world and its shaders: slow on a busy machine)
   const stars0 = (await dbg()).stars.length;
   await walkTo(9, 6, 1);
   await walkTo(17, -4, 1);

@@ -3,6 +3,19 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: Sailors on the lighthouse boats, and a keeper's tally (round 4 of "continue until you are satisfied")
+
+- **Why:** the boats in Shine the Light were empty, so finding one felt like ticking a box. A person on board who is visibly lost, and then visibly glad, turns it into helping someone, which is the whole story's point ("make characters more real").
+- **The sailors** (`src/game/beacon.ts`): each little boat has a lookout at the bow in a yellow rain hat, with their own skin tone and shirt colour.
+  - Lost: they shade their eyes with one hand and turn their head and body to look all round for the way.
+  - Found: they turn to face the lighthouse and wave both arms over their head, a "Thank you! 💛" pops up over the boat and fades after a few seconds, and they sail home still waving.
+  - The toast says it too: "Toot toot! "Thank you!" That boat can see the way home!"
+  - They're simple shapes (capsules and spheres, a smile, a hat), not full villagers, so five boats cost almost nothing.
+- **A keeper's tally:** every boat guided home is counted on this device. The top line at the end of a round says "All home safe! You've guided 15 boats home". At 10, 25, 50 and 100 boats there's a milestone toast with +10 coins: "Keeper Kai says you're a natural!", "You're a real lighthouse keeper now!", "Every sailor knows your light!", and Matthew 5:14 at 100. Like everything else, it only goes up: no streaks, no timers, nothing to lose.
+- **Tapping the top line during a round** explains the controls, instead of opening the story recap page in the middle of the game.
+- **Test fix:** `playtest-island` now gives the island's first load 60 s instead of 20 (it ran out twice while the machine was busy, and passed whenever it ran alone).
+- **Tests:** `scripts/shots-beacon.mjs` adds close-ups of a lost sailor (not waving) and a found one (both arms up, the thank-you showing), the tally after a round, the top line's count, tapping the top line, and the 10-boat milestone with its coins.
+
 ## 2026-12-28: Shine the Light: work the lighthouse's great lamp and guide lost boats home (the user asked for "not just walking about")
 
 - **Why:** finishing the story lit the Lighthouse, but then there was nothing more to do with it. The story's whole idea is light that helps people find their way, so the reward for lighting the lamp is being allowed to work it. It's a real little game (aim, hold, find), it's quick, and it can be played again. That keeps kids coming back without any streaks or timers.

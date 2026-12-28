@@ -3736,7 +3736,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
       case "talk": talk(); break;
       case "story-ok": closeStory(true); break;
       case "story-open":
-        if (sm.is("playing") && story.enabled) openStory({ card: story.card("recap", null, storyNow()) });
+        if (beacon.active) hud.showToast("🔦 Turn the light with ◀ ▶ (or drag), and hold it on each ❓ until that boat sees the way home.");
+        else if (sm.is("playing") && story.enabled) openStory({ card: story.card("recap", null, storyNow()) });
         break;
       case "verse-ready": if (verseNow) hud.verseStage(true); break;
       case "verse-peek": if (verseNow) hud.verseStage(false); break;
@@ -4229,6 +4230,13 @@ export function startGame(canvas: HTMLCanvasElement): void {
   }
 
   // ── Shine the Light ──────────────────────────────────────────────────────
+  /** Keeper's milestones: every boat ever guided home counts (no time limits, nothing to lose). */
+  const BEACON_MILESTONES = [
+    { n: 10, text: "Keeper Kai says you're a natural!" },
+    { n: 25, text: "You're a real lighthouse keeper now!" },
+    { n: 50, text: "Every sailor knows your light!" },
+    { n: 100, text: "\"Ye are the light of the world.\" (Matthew 5:14)" },
+  ];
   /** This level's lighthouse, when it stands by the sea. */
   function beaconHouse(): { x: number; z: number; h: number } | null {
     if (world.def.sea === undefined) return null;
@@ -4276,6 +4284,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       return !g || g.y < sea - 0.15;
     });
     beaconEndAt = -1;
+    beacon.total = storage.get("beaconTotal", 0);
     beaconWeather(true);
     story.showBeams(false);
     rings.group.visible = false; // (the hoops to fly through: one hangs right where the camera stands)
@@ -4300,12 +4309,20 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (e.e === "found") {
         earn(3);
         score += 50;
-        hud.setCoins(bank);
-        hud.setScore(score);
+        beacon.total++;
+        storage.set("beaconTotal", beacon.total);
         audio.sfx("honk");
         audio.sfx("star");
         particles.burst(e.x, e.y, e.z, 0xffe27a, 26, 4, 1, 4);
-        hud.showToast(`⛵ Toot toot! That boat can see the way home! ${e.n} of ${BEACON_BOATS} · +3`);
+        // now and then, a keeper's milestone (all boats ever, on this device)
+        const mile = BEACON_MILESTONES.find((m) => m.n === beacon.total);
+        if (mile) {
+          earn(10);
+          audio.sfx("win");
+          hud.showToast(`🗼 ${mile.n} boats guided home! ${mile.text} +10`);
+        } else hud.showToast(`⛵ Toot toot! "Thank you!" That boat can see the way home! ${e.n} of ${BEACON_BOATS} · +3`);
+        hud.setCoins(bank);
+        hud.setScore(score);
       } else {
         const secs = Math.max(1, Math.round(e.secs));
         const best = storage.get("beaconBest", 0);
@@ -6197,7 +6214,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       const o = beacon.origin, a = beacon.angle + da;
       return arrowV.set(o.x + Math.sin(a) * 20, world.def.sea ?? 0, o.z + Math.cos(a) * 20).project(camera).x;
     },
-    beacon: () => ({ active: beacon.active, home: beacon.home, time: beacon.time, angle: beacon.angle, out: beacon.out, boats: beacon.debug(), fogFar: scene.fog instanceof THREE.Fog ? scene.fog.far : null, best: storage.get("beaconBest", 0), sun: sun.intensity }),
+    beacon: () => ({ active: beacon.active, origin: beacon.origin.toArray(), total: storage.get("beaconTotal", 0), home: beacon.home, time: beacon.time, angle: beacon.angle, out: beacon.out, boats: beacon.debug(), fogFar: scene.fog instanceof THREE.Fog ? scene.fog.far : null, best: storage.get("beaconBest", 0), sun: sun.intensity }),
     lostBoat: () => ({ active: lostBoat.active, state: lostBoat.state, at: lostBoat.pos.toArray(), deck: lostBoat.deck.toArray(), skipper: npcs.items.find((n) => n.def.boat)?.p.pos.toArray() ?? null, thanked: storage.get("skipperThanks", false) }),
     storyNote: (e: { e: "job"; id: string } | { e: "quest"; id: string } | { e: "flowers" } | { e: "clear" }) => story.note(e),
     city: () => ({ action: useInReach()?.label ?? null, shops: world.shops.map((o) => ({ sign: o.sign, at: o.at.toArray() })), flights: pigeons.flights, feeding: pigeons.feeding, flowers: flowersHeld, hearts, speedT: players[0].speedT, jumpT: players[0].jumpT, bigT: players[0].bigT, floatT: players[0].floatT }),

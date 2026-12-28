@@ -180,9 +180,39 @@ try {
     const st2 = await page.evaluate(() => window.__gameDebug());
     check(Math.hypot(st2.px - st.px, st2.pz - st.pz) < 0.3 && st2.py > 9, "the kid stays at the lamp", `${st.px.toFixed(2)},${st.pz.toFixed(2)} → ${st2.px.toFixed(2)},${st2.pz.toFixed(2)}`);
     await page.screenshot({ path: shot("fog") });
-    // guide them all home
-    let litShot = false;
-    b = await guideAll(page, { onLit: async () => { if (!litShot) { litShot = true; await page.screenshot({ path: shot("finding") }); } } });
+    // up close: the sailor on a lost boat shades their eyes and looks for the way
+    {
+      const lost = (await bk(page)).boats.find((x) => x.state === "lost");
+      const [x, y, z] = lost.at;
+      const o = await page.evaluate(() => window.__gameDebug().beacon().origin);
+      const d = Math.hypot(o[0] - x, o[2] - z), ux = (o[0] - x) / d, uz = (o[2] - z) / d;
+      await lookAt(page, [x + ux * 4.2 - uz * 1.5, y + 2.2, z + uz * 4.2 + ux * 1.5], [x, y + 1.3, z]);
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: shot("sailor-lost") });
+      await freeCam(page);
+      check(!lost.armsUp && !lost.thanks, "a lost sailor isn't waving yet", JSON.stringify(lost).slice(0, 120));
+    }
+    // guide them all home (the first one found gets a close-up: waving, with a thank-you)
+    let litShot = false, waveShot = false, waved = null;
+    b = await guideAll(page, { onLit: async () => {
+      if (!litShot) { litShot = true; await page.screenshot({ path: shot("finding") }); }
+      const st = await bk(page);
+      const f = st.boats.find((x) => x.state === "found");
+      if (f && !waveShot) {
+        waveShot = true;
+        await page.waitForTimeout(700);
+        const f2 = (await bk(page)).boats.find((x) => x.state === "found") ?? f;
+        waved = f2;
+        const [x, y, z] = f2.at;
+        const o = (await bk(page)).origin;
+        const d = Math.hypot(o[0] - x, o[2] - z), ux = (o[0] - x) / d, uz = (o[2] - z) / d;
+        await lookAt(page, [x + ux * 5, y + 2.6, z + uz * 5], [x, y + 2.2, z]);
+        await page.waitForTimeout(350);
+        await page.screenshot({ path: shot("thanks") });
+        await freeCam(page);
+      }
+    } });
+    check(waved && waved.armsUp && waved.thanks, "found: the sailor waves both arms and says thank you", JSON.stringify(waved).slice(0, 160));
     check(b.home === 5, "all five boats are found and sail home", `${b.home} home in ${b.time.toFixed(1)} s`);
     await page.waitForTimeout(1200);
     await page.screenshot({ path: shot("sailing-off") });
@@ -192,6 +222,9 @@ try {
     check(/All 5 boats are home safe in \d+ seconds/.test(toasts) && /Matthew 5:16/.test(toasts), "a cheer with the time and Matthew 5:16", toasts.slice(-200));
     b = await bk(page);
     check(b.best > 0 && b.best <= Math.round(b.time) + 1, "the time is kept as the best on this device", `best ${b.best} s`);
+    check(b.total === 5, "every boat guided home is counted on this device", `total ${b.total}`);
+    const pillDone = await page.evaluate(() => document.getElementById("hud-story")?.textContent ?? "");
+    check(/You've guided 5 boats home/.test(pillDone), "the top line says how many boats you've guided", pillDone);
     // then the fog clears and play goes on
     await page.waitForFunction(() => !window.__gameDebug().beacon().active, null, { timeout: 10000 }).catch(() => {});
     b = await bk(page);
@@ -201,6 +234,10 @@ try {
     await page.keyboard.press("KeyE");
     await page.waitForTimeout(600);
     check((await bk(page)).active, "a second round starts", "");
+    await page.click("#hud-story");
+    await page.waitForTimeout(300);
+    const helpT = await page.evaluate(() => ({ t: window.__gameDebug().toasts.slice(-1)[0] ?? "", state: window.__gameDebug().state }));
+    check(/hold it on each/.test(helpT.t) && helpT.state === "playing", "tapping the top line explains the controls (and doesn't open a page)", JSON.stringify(helpT).slice(0, 140));
     await page.keyboard.press("KeyE");
     await page.waitForTimeout(400);
     b = await bk(page);
@@ -213,6 +250,22 @@ try {
     await page.waitForTimeout(300);
     const y1 = (await page.evaluate(() => window.__gameDebug())).py;
     check(Math.abs(y1 - y0) < 0.2, "no jumping while working the lamp", `${y0.toFixed(2)} → ${y1.toFixed(2)}`);
+    await page.keyboard.press("KeyE");
+    await ctx.close();
+  }
+
+  // ── a keeper's milestone: the 10th boat ever guided home ──
+  {
+    const { ctx, page } = await open(null, { story: false });
+    await page.evaluate(() => localStorage.setItem("game.beaconTotal", "9"));
+    await toGallery(page);
+    const bank0 = await bank(page);
+    await page.keyboard.press("KeyE");
+    await page.waitForTimeout(900);
+    await guideAll(page);
+    const toasts = await page.evaluate(() => window.__gameDebug().toasts.join(" | "));
+    check(/10 boats guided home! Keeper Kai says you're a natural! \+10/.test(toasts), "the 10th boat ever: a keeper's milestone (+10)", toasts.slice(-140));
+    check((await bank(page)) - bank0 >= 13, "with coins for it", `bank ${bank0} → ${await bank(page)}`);
     await page.keyboard.press("KeyE");
     await ctx.close();
   }
