@@ -3,6 +3,35 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: Teach your pet tricks (round 26)
+
+- **Why:** a pet you can teach is a pet you bond with, and "practice makes perfect" is a lovely thing to learn. It's a reason to come back to your pet: patient, gentle, and never lost.
+- **What:**
+  - Say ⭐ with your pet within 5 m and it has a go at a trick.
+  - It learns a new one at 3, 6, 10 and 15 goes of practice: **Spin**, **Bunny hops**, **Roll over**, **Dance on two legs**.
+  - Before it knows a trick, its tries are small and wobbly. Once learned, it does them properly.
+  - Each new trick: +2, and "🐾 Your puppy learned a new trick: Spin! +2 "A righteous man regardeth the life of his beast." (Proverbs 12:10)".
+  - The first ⭐ explains: "🐾 Your pet is trying a trick! Say ⭐ again to practise: practice makes perfect."
+  - Each pet learns for itself, so a new pet starts fresh while the puppy keeps what it knows. The Shine book shows "🐾 n/4 pet tricks" for the pet you have.
+  - The villager nearest says "🐾 What a clever puppy!" instead of "⭐ Wow!".
+- On two legs, the pet is lifted so its back feet stay on the ground. The dove does its tricks in the air, and loops the loop for the last one.
+- **Not:** while riding, at hide and seek, Catch me or Copy me (⭐ is a Copy me move), while the pet is off saying hello or sniffing, or more than once every 1.2 s.
+- **Test:** `shots-village.mjs` says ⭐ three times by the pet and checks it learns Spin (+2, Proverbs 12:10). It then skips ahead to the 15th go and checks the last trick, with a picture.
+
+## 2026-12-28: Flowers to pass on (round 25)
+
+- **Why:** kindness that travels. A best friend gives the kid something, and the kid gets to give it on. Flowers already made someone's day (bought at the city flower shop), but you couldn't see them.
+- **What:**
+  - **You can see the flowers now:** a little paper-wrapped bunch (pink, yellow, white, purple, orange), held in front of the chest by the same hand-reach as the umbrella.
+    - The flower shop's flowers show in the kid's hand.
+    - Whoever is given flowers holds them for 40 s.
+  - **A best friend's present, once a day:**
+    - The first 💖 best friend to run over to the kid each day carries a bunch.
+    - On arriving: "💖 I missed you, Bouncy Bunny! I picked these flowers for you. 💐 Give them to someone, to make their day!", and the flowers pass to the kid's hand.
+  - Giving them is the existing flower moment: talk to anyone → "💐 Flowers? For me? Oh, how kind of you! …", +5, Ephesians 4:32, and now they stand holding them.
+- **Not:** when the kid already holds flowers (one bunch at a time). No streak, nothing lost by missing a day.
+- **Test:** `shots-village.mjs` (phone part) checks the best friend brings flowers, then that giving them to another villager gives +5 and Ephesians 4:32, with the villager holding them; with a picture.
+
 ## 2026-12-28: A villager's birthday, every day (round 24)
 
 - **Why:** a small, warm reason to visit each day that never punishes missing one. Celebrating someone else's day is a lovely thing for a child to practise, and it makes the village feel like real people with lives of their own.

@@ -203,6 +203,41 @@ try {
     }
   }
 
+  // ── teach the pet a trick: ⭐ near them, three goes, and they've learned to spin ──
+  {
+    const tp0 = await vg(page);
+    const pp = tp0.pet;
+    if (pp) {
+      const k0 = await dbg(page);
+      const c0 = k0.bank;
+      let seen = new Set();
+      for (let i = 0; i < 3; i++) {
+        await page.keyboard.press("Digit2");
+        const tt = Date.now();
+        while (Date.now() - tt < 1500) { const w = await vg(page); if (w.petTrick) seen.add(w.petTrick); await page.waitForTimeout(120); }
+      }
+      const tp = await vg(page);
+      check(tp.petPractice >= 3 && tp.petTricks >= 1 && seen.size >= 1 && (await hasToast(page, /learned a new trick: Spin.*Proverbs 12:10/)) && (await dbg(page)).bank - c0 >= 2, "⭐ near the pet: practise, and it learns to spin (+2, Proverbs 12:10)", `${tp.petPractice} goes · ${tp.petTricks} trick(s) · seen ${[...seen].join(",")}`);
+      // (skip ahead to the 15th go: the last trick, dancing on two legs; with a picture of it)
+      await page.evaluate(() => {
+        const r = JSON.parse(localStorage.getItem("game.petPractice") || "{}");
+        for (const key of Object.keys(r)) r[key] = 14;
+        localStorage.setItem("game.petPractice", JSON.stringify(r));
+      });
+      for (let i = 0; i < 16 && (await page.evaluate(() => document.getElementById("toast")?.classList.contains("show"))); i++) await page.waitForTimeout(250);
+      const kk = await dbg(page), pp2 = (await vg(page)).pet;
+      const qx = kk.px - pp2[0], qz = kk.pz - pp2[2], ql = Math.hypot(qx, qz) || 1;
+      await lookAt(page, [pp2[0] + (qx / ql) * 0.9 - (qz / ql) * 1.9, pp2[1] + 0.75, pp2[2] + (qz / ql) * 0.9 + (qx / ql) * 1.9], [pp2[0] + (qx / ql) * 0.35, pp2[1] + 0.4, pp2[2] + (qz / ql) * 0.35], 50);
+      await page.waitForTimeout(300);
+      await page.keyboard.press("Digit2");
+      await page.waitForTimeout(620);
+      await page.screenshot({ path: shot("pet-trick") });
+      const tq = await vg(page);
+      check(tq.petTrick === "beg" && tq.petTricks === 4 && (await hasToast(page, /Dance on two legs/)), "the 15th go: it learns the last trick, dancing on two legs", `${tq.petTrick} · ${tq.petTricks} tricks`);
+      await freeCam(page);
+    }
+  }
+
   // ── a parade: three villagers a short walk apart; 👉 by each in turn ──
   let best = null;
   for (const a of free) {
@@ -629,6 +664,38 @@ try {
         await p2.waitForTimeout(300);
       }
       check(ran && /missed you/.test(hello), "a best friend runs over to say hello, and comes along", `${b.name}: ${ran ? "came running" : "stayed"} · ${hello}`);
+      // they picked some flowers for the kid (once a day): give them to someone, to make their day
+      const fl = await vg(p2);
+      check(fl.flowers && fl.kidBouquet && /flowers for you/.test(hello), "a best friend brings flowers, to give to someone else", `${fl.flowers ? "holding flowers" : "no flowers"} · ${hello}`);
+      const c = fl.villagers.find((x) => x.can && !x.away && x.name !== b.name && x.name !== a.name && dist2(x.home, b.home) > 9);
+      if (fl.flowers && c) {
+        const c0 = (await dbg(p2)).bank;
+        await warp(p2, c.home[0] + 1.4, c.home[2], c.home[1] + 0.4);
+        await p2.waitForTimeout(700);
+        await p2.keyboard.press("KeyF");
+        await p2.waitForTimeout(600);
+        const thanks = await p2.evaluate(() => document.getElementById("dialog-text")?.textContent ?? "");
+        const after = await vg(p2), cb = after.villagers.find((x) => x.name === c.name);
+        check(/Flowers[?] For me/.test(thanks) && !after.flowers && !after.kidBouquet && cb?.bouquet && (await dbg(p2)).bank - c0 >= 5 && (await hasToast(p2, /Ephesians 4:32/)), "giving the flowers makes their day (+5, Ephesians 4:32), and they hold them", `${c.name}: ${thanks} · ${cb?.bouquet ? "holding them" : "not holding"}`);
+        for (let i = 0; i < 16 && (await p2.evaluate(() => document.getElementById("toast")?.classList.contains("show"))); i++) await p2.waitForTimeout(250);
+        const kq = await dbg(p2);
+        const ex = kq.px - cb.at[0], ez = kq.pz - cb.at[2], el = Math.hypot(ex, ez) || 1;
+        const ux = ex / el, uz = ez / el; // (towards the kid)
+        const vp = p2.viewportSize(); // (a landscape picture, then back to the phone)
+        await p2.setViewportSize({ width: 1000, height: 640 });
+        // a camera spot with nothing in the way: walkable ground from them to it, starting near the kid's side
+        let cam = null;
+        for (const off of [0.7, -0.7, 1.2, -1.2, 0.35, -0.35, 1.7, -1.7, 2.3, -2.3, 2.8, -2.8, Math.PI]) {
+          const ang = Math.atan2(uz, ux) + off, q = [cb.at[0] + Math.cos(ang) * 2.5, cb.at[1], cb.at[2] + Math.sin(ang) * 2.5];
+          if (await p2.evaluate(([a, b]) => window.__gameDebug().canWalk(a, b), [cb.at, q])) { cam = q; break; }
+        }
+        cam ??= [cb.at[0] + ux * 2.0 + uz * 0.9, cb.at[1], cb.at[2] + uz * 2.0 - ux * 0.9];
+        await lookAt(p2, [cam[0], cam[1] + 1.8, cam[2]], [cb.at[0], cb.at[1] + 1.05, cb.at[2]], 50);
+        await p2.waitForTimeout(600);
+        await p2.screenshot({ path: shot("flowers") });
+        if (vp) await p2.setViewportSize(vp);
+        await freeCam(p2);
+      }
     }
     await p2.keyboard.down("KeyW");
     await p2.waitForTimeout(1500);

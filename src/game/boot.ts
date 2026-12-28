@@ -68,7 +68,7 @@ import {
   OUTFITS, HATS, SKINS, PETS, HAIR_COLORS, HAIR_STYLES, GLASSES, CLOTHES, BODIES, loadProfile, saveProfile, rerollName, nameText,
   lookOf, safeLook, safeName, safeHat, safePet, safeTrail,
 } from "./profile";
-import { Pet } from "./pets";
+import { Pet, type PetTrick } from "./pets";
 import { Shine, TRAILS, GIFTS, LIGHT_VERSES, type Gift, type GiftKind, type LevelUp } from "./shine";
 import { ShineUi, type ShineView } from "./shineui";
 import { Trail } from "./trails";
@@ -799,6 +799,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       { icon: "🙌", n: n("copyGames"), label: "Copy me" },
       { icon: "😆", n: n("tagGames"), label: "Catch me" },
       { icon: "🎂", n: n("birthdays"), label: "birthdays" },
+      { icon: "🐾", n: tricksKnown(), of: TRICKS.length, label: "pet tricks" },
       { icon: "⛵", n: n("beaconTotal"), label: "boats home" },
       { icon: "🧰", n: jobsDone, label: "jobs done" },
       { icon: "⭐", n: daily, label: "Daily Stars" },
@@ -956,7 +957,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       case "big": eat(); p.bigT = 8; break;
       case "heart": eat(); hearts = Math.min(maxHearts, hearts + 1); hud.setHearts(hearts, maxHearts); break;
       case "float": audio.sfx("whee"); p.startFloat(5); break;
-      case "flowers": flowersHeld = true; audio.sfx("pop"); break;
+      case "flowers": flowersHeld = true; p.setBouquet(true); audio.sfx("pop"); break;
       case "checkup": hearts = maxHearts; hud.setHearts(hearts, maxHearts); audio.sfx("powerup"); break;
       case "verse": {
         const v = LIBRARY[Math.floor(Math.random() * LIBRARY.length)];
@@ -4168,8 +4169,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
     let questLine: string | null = null;
     const askQuest = () => (npc.def.quest && npc.def.name === quests.giver ? quests.talk() : null);
     if (flowersHeld) {
-      // flowers from the flower shop make someone's day
+      // flowers (from the flower shop, or a best friend) make someone's day; they hold them a while
       flowersHeld = false;
+      for (const k of players) k.setBouquet(false);
+      npc.p.setBouquet(true);
+      later(40, () => npc.p.setBouquet(false));
       text = "💐 Flowers? For me? Oh, how kind of you! You've made my day. Thank you!";
       earn(5);
       hud.setCoins(bank);
@@ -4765,6 +4769,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       .filter((n) => !n.fallen && n.p.pos.distanceToSquared(k.pos) < 81 && Math.abs(n.p.pos.y - k.pos.y) < 3)
       .sort((a, b) => a.p.pos.distanceToSquared(k.pos) - b.p.pos.distanceToSquared(k.pos));
     const friends = new Set(storage.get<string[]>("friends", []));
+    const forPet = em === "⭐" && trickAt === elapsed; // (the pet just did a trick)
     near.forEach((n, j) => later(0.25 + j * 0.18, () => {
       if (em === "👋") {
         n.p.reach(null, "wave");
@@ -4774,7 +4779,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         if (n === birthday) birthdayParty(n);
         else if (j < 3) npcSay(n, "🎉 Yay!");
       } else if (em === "⭐" && j < 2) {
-        npcSay(n, j ? "😮 Ooh!" : "⭐ Wow!");
+        npcSay(n, j ? "😮 Ooh!" : forPet ? `🐾 What a clever ${PET_NAMES[profile.pet] || "pet"}!` : "⭐ Wow!");
       }
     }));
   }
@@ -4919,6 +4924,49 @@ export function startGame(canvas: HTMLCanvasElement): void {
     const w = storage.get<{ day: number; names: string[] }>("birthdayWished", { day: -1, names: [] });
     return w.day === dayNumber() && Array.isArray(w.names) && w.names.includes(name);
   }
+
+  /** What the pet can learn, and after how many goes of practice (each pet learns for itself). */
+  const TRICKS: { kind: PetTrick; name: string; at: number }[] = [
+    { kind: "spin", name: "Spin", at: 3 },
+    { kind: "hop", name: "Bunny hops", at: 6 },
+    { kind: "roll", name: "Roll over", at: 10 },
+    { kind: "beg", name: "Dance on two legs", at: 15 },
+  ];
+  let trickAt = -9;
+  const practice = (): Record<string, number> => { const r = storage.get<Record<string, number>>("petPractice", {}); return r && typeof r === "object" ? r : {}; };
+  const tricksKnown = (): number => { const n = practice()[String(profile.pet)] ?? 0; return TRICKS.filter((t) => n >= t.at).length; };
+
+  /** ⭐ near the pet: it has a go at a trick. Practice makes perfect: a new trick at 3, 6, 10 and 15 goes. */
+  function petStar(): boolean {
+    const k = players[0];
+    if (!pet.active || k.riding || seek || tag || copy || petVisit || (sniff && elapsed < sniff.until) || elapsed - trickAt < 1.2) return false;
+    if (pet.group.position.distanceTo(k.pos) > 5) return false;
+    trickAt = elapsed;
+    const all = practice();
+    const key = String(profile.pet);
+    const goes = (all[key] ?? 0) + 1;
+    all[key] = goes;
+    storage.set("petPractice", all);
+    const known = TRICKS.filter((t) => goes >= t.at);
+    const learned = TRICKS.find((t) => t.at === goes);
+    const next = TRICKS.find((t) => goes < t.at);
+    // the one it just learned; or, now and then, a wobbly try at the next; or one it knows
+    const kind = learned ? learned.kind : next && (!known.length || goes % 3 === 0) ? next.kind : known[goes % known.length].kind;
+    pet.group.rotation.y = Math.atan2(k.pos.x - pet.group.position.x, k.pos.z - pet.group.position.z);
+    pet.trick(kind, !learned && !known.some((t) => t.kind === kind));
+    audio.sfx("pet");
+    if (learned) {
+      const name = PET_NAMES[profile.pet] || "pet";
+      earn(2);
+      hud.setCoins(bank);
+      later(0.9, () => audio.sfx("win"));
+      hud.showToast(`🐾 Your ${name} learned a new trick: ${learned.name}! +2 "A righteous man regardeth the life of his beast." (Proverbs 12:10)`);
+    } else if (goes === 1) hud.showToast("🐾 Your pet is trying a trick! Say ⭐ again to practise: practice makes perfect.");
+    return true;
+  }
+
+  /** A best friend brings flowers once a day (when the kid's hands are free). */
+  const bestGiftReady = () => !flowersHeld && storage.get<number>("bestGiftDay", -1) !== dayNumber();
 
   /** 🎉 glows for a while: that's how to say happy birthday. */
   function birthdayHint(): void {
@@ -5075,6 +5123,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
           }
           parade.follow(n, line);
           n.away = parade.walkOf(n);
+          if (bestGiftReady() && ![...bestRun].some((r) => r.p.holdingBouquet)) n.p.setBouquet(true);
           bestRun.add(n);
           npcSay(n, `💖 There you are, ${kidName()}!`);
           audio.sfx("buddy");
@@ -5082,11 +5131,20 @@ export function startGame(canvas: HTMLCanvasElement): void {
         }
       }
       for (const n of bestRun) {
-        if (!n.away || n.away.mode !== "follow") { bestRun.delete(n); continue; }
+        if (!n.away || n.away.mode !== "follow") { n.p.setBouquet(false); bestRun.delete(n); continue; }
         if (n.p.pos.distanceTo(k) > 2.8) continue;
         bestRun.delete(n);
         n.p.reach(null, "wave");
-        hud.showDialog(n.def.name, `💖 I missed you, ${kidName()}! I'm so glad you came back. Shall we play a game together?`);
+        const gift = n.p.holdingBouquet && bestGiftReady();
+        n.p.setBouquet(false);
+        if (gift) {
+          // (handed over: the kid holds them now, to give to someone)
+          storage.set("bestGiftDay", dayNumber());
+          flowersHeld = true;
+          players[0].setBouquet(true);
+          audio.sfx("pop");
+          hud.showDialog(n.def.name, `💖 I missed you, ${kidName()}! I picked these flowers for you. 💐 Give them to someone, to make their day!`);
+        } else hud.showDialog(n.def.name, `💖 I missed you, ${kidName()}! I'm so glad you came back. Shall we play a game together?`);
       }
       if (friends.length) {
         for (const n of npcs.items) {
@@ -6169,6 +6227,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
       net?.send({ t: "e", k: i });
       return;
     }
+    // ⭐ with the pet close by: a trick (and anyone near says wow)
+    if (em === "⭐") petStar();
     // the villagers answer: wave back, come along, run to help, cheer, make friends
     if (!storm.active && !beacon.active) {
       if (em === "👉") followMe();
@@ -7950,12 +8010,14 @@ export function startGame(canvas: HTMLCanvasElement): void {
         copyGames: storage.get("copyGames", 0), lastGame,
         tag: tag ? { t: tag.t, centre: tag.centre.toArray(), runners: tag.runners.map((r) => ({ name: r.n.def.name, caught: r.caught, mode: parade.walkOf(r.n)?.mode ?? null, at: r.n.p.pos.toArray(), tired: r.chased > 5 })) } : null,
         tagGames: storage.get("tagGames", 0),
+        flowers: flowersHeld, kidBouquet: players[0].holdingBouquet,
+        petTrick: pet.trickNow, petTricks: tricksKnown(), petPractice: practice()[String(profile.pet)] ?? 0,
         birthday: birthday?.def.name ?? null, balloons: balloons ? balloons.children.filter((o) => o instanceof THREE.Mesh).length : 0, birthdays: storage.get("birthdays", 0),
         said: saidLog.slice(),
         petVisit: petVisit ? { who: petVisit.n.def.name, patted: petVisit.patT >= 0 } : null, petHello: [...petHello], petPatted: [...petPatted],
         friendPlays: storage.get("friendPlays", {}), bestFriends: storage.get("bestFriends", []),
         visits: [...visiting].map(([a, b]) => ({ who: a.def.name, to: b.def.name, mode: parade.walkOf(a)?.mode ?? null, at: a.p.pos.toArray(), pal: b.p.pos.toArray(), home: [a.def.x, a.def.y, a.def.z] })),
-        villagers: npcs.items.map((n) => ({ name: n.def.name, tag: n.tag.userData.text, at: n.p.pos.toArray(), home: [n.def.x, n.def.y, n.def.z], d: n.p.pos.distanceTo(k), can: staysPut(n) === null, away: !!n.away, gesture: n.p.debugGesture() })),
+        villagers: npcs.items.map((n) => ({ name: n.def.name, tag: n.tag.userData.text, at: n.p.pos.toArray(), home: [n.def.x, n.def.y, n.def.z], d: n.p.pos.distanceTo(k), can: staysPut(n) === null, away: !!n.away, gesture: n.p.debugGesture(), bouquet: n.p.holdingBouquet })),
       };
     },
     weather: (cmd: string | null) => {

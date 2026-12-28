@@ -22,6 +22,7 @@ export type Gesture = "reach" | "pat" | "eat" | "wave";
 const GESTURE_TIME: Record<Gesture, number> = { reach: 0.75, pat: 1.25, eat: 1.3, wave: 1.5 };
 import { makeAdult, type Adult, type AdultKind, type RobeLook } from "./people";
 import { makeUmbrella } from "./umbrella";
+import { makeBouquet } from "./bouquet";
 
 const SPEED = 7;
 const ACCEL_GROUND = 70;
@@ -342,6 +343,7 @@ export class Player {
   holdAt: THREE.Vector3 | null = null;
   /** Held up over the head in a rain shower (villagers: weather.ts). */
   private umbrella: THREE.Group | null = null;
+  private bouquet: THREE.Group | null = null;
   /** Ground height under a point, so feet can stand on steps and edges (set by update). */
   groundFn: ((x: number, z: number) => number | null) | null = null;
   private lastFacing = 0;
@@ -600,6 +602,36 @@ export class Player {
     this.umbrella.visible = on;
     if (on) this.holdUmbrella();
     else this.holdAt = null;
+  }
+
+  /** Hold a little bunch of flowers in front (or not). */
+  setBouquet(on: boolean): void {
+    if (on && !this.bouquet) {
+      this.bouquet = makeBouquet();
+      this.group.add(this.bouquet);
+    }
+    if (!this.bouquet) return;
+    this.bouquet.visible = on;
+    if (this.umbrella?.visible) return;
+    if (on) this.holdBouquet();
+    else this.holdAt = null;
+  }
+
+  get holdingBouquet(): boolean {
+    return this.bouquet?.visible === true;
+  }
+
+  /** The hand in front of the chest, a little to the right; the flowers stand up from it. */
+  private holdBouquet(): void {
+    const b = this.bouquet!;
+    const s = this.group.scale.y, sf = Math.sin(this.facing), cf = Math.cos(this.facing);
+    const head = this.human?.headPos();
+    if (head) UMB_V.set(head.x + sf * 0.3 * s - cf * 0.09 * s, head.y - 0.5 * s, head.z + cf * 0.3 * s + sf * 0.09 * s);
+    else UMB_V.set(this.pos.x + sf * 0.3 * s - cf * 0.09 * s, this.pos.y + 0.95 * s, this.pos.z + cf * 0.3 * s + sf * 0.09 * s);
+    this.holdAt = (this.holdAt ?? new THREE.Vector3()).copy(UMB_V);
+    this.group.updateMatrixWorld();
+    b.position.copy(this.group.worldToLocal(UMB_V));
+    b.position.y += 0.06; // (gripped low on the paper)
   }
 
   get underUmbrella(): boolean {
@@ -988,7 +1020,7 @@ export class Player {
         ground: this.groundFn, baseY: this.pos.y, look: this.riding ? null : this.reachT < GESTURE_TIME[this.gesture] ? (this.gesture === "eat" ? null : this.reachAt ?? this.lookTarget) : this.lookTarget,
         saddle: this.riding ? this.saddle : null,
         squat: grounded ? this.squatNow(dt) : 0,
-        reach: this.riding && !this.standRide ? null : this.reachNow(dt) ?? (this.holdAt ? { at: this.holdAt, w: this.umbrella?.visible ? 0.95 : 0.75 } : null),
+        reach: this.riding && !this.standRide ? null : this.reachNow(dt) ?? (this.holdAt ? { at: this.holdAt, w: this.umbrella?.visible || this.bouquet?.visible ? 0.95 : 0.75 } : null),
       });
     }
 
@@ -1018,6 +1050,7 @@ export class Player {
     }
 
     if (this.umbrella?.visible) this.holdUmbrella();
+    else if (this.bouquet?.visible) this.holdBouquet();
     if (this.human) {
       this.animateHuman(dt, hSpeed);
       return;

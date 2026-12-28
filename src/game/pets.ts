@@ -191,7 +191,14 @@ function makePet(kind: number): THREE.Group | null {
   return g;
 }
 
+/** Tricks a pet can learn. */
+export type PetTrick = "spin" | "hop" | "roll" | "beg";
+const TRICK_TIME: Record<PetTrick, number> = { spin: 0.9, hop: 1.3, roll: 1.1, beg: 1.6 };
+
 export class Pet {
+  private trickKind: PetTrick = "spin";
+  private trickSmall = false;
+  private trickT = 0;
   /** Places pets keep out of (campfires): x, z, radius. */
   static keepOut: { x: number; z: number; r: number }[] = [];
   readonly group = new THREE.Group();
@@ -252,6 +259,19 @@ export class Pet {
     this.happyT = 1.2;
   }
 
+  /** A trick it's learning (`small`: a wobbly try) or knows: a spin, bunny hops, a roll over, or dancing on two legs. */
+  trick(kind: PetTrick, small = false): void {
+    this.trickKind = kind;
+    this.trickSmall = small;
+    this.trickT = TRICK_TIME[kind];
+    this.happyT = 0;
+  }
+
+  /** The trick being done right now (tests). */
+  get trickNow(): PetTrick | null {
+    return this.trickT > 0 ? this.trickKind : null;
+  }
+
   /** Jump straight to the kid (new level, respawn). */
   snapTo(x: number, y: number, z: number): void {
     this.group.position.set(x + 0.9, y, z + 0.6);
@@ -308,6 +328,48 @@ export class Pet {
       this.mesh.rotation.y = this.happyT * 10;
       this.mesh.position.y = Math.abs(Math.sin(this.happyT * 9)) * 0.35;
       if (this.happyT === 0) this.mesh.rotation.y = 0;
+    }
+    if (this.trickT > 0) this.doTrick(dt, fly?.bird ?? null);
+  }
+
+  /** Where the trick is up to: `u` runs 0 → 1 over the trick (a wobbly try only goes partway). */
+  private doTrick(dt: number, bird: THREE.Object3D | null): void {
+    const m = this.mesh!;
+    const T = TRICK_TIME[this.trickKind];
+    this.trickT = Math.max(0, this.trickT - dt);
+    const u = 1 - this.trickT / T, amt = this.trickSmall ? 0.45 : 1;
+    const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+    const body = bird ?? m;
+    switch (this.trickKind) {
+      case "spin":
+        body.rotation.y = ease * Math.PI * 2 * amt;
+        m.position.y = Math.sin(u * Math.PI) * 0.18 * amt;
+        break;
+      case "hop":
+        m.position.y = Math.abs(Math.sin(u * Math.PI * 3)) * 0.6 * amt;
+        break;
+      case "roll":
+        body.rotation.z = ease * Math.PI * 2 * amt;
+        if (!bird) m.position.y = Math.sin(u * Math.PI) * 0.25;
+        break;
+      case "beg": {
+        if (bird) {
+          // (the dove loops the loop)
+          bird.rotation.x = -ease * Math.PI * 2 * amt;
+          break;
+        }
+        // up on two legs (lifted so the back feet stay on the ground), a little wiggle, and down again
+        const tilt = Math.sin(Math.min(1, u * 1.25) * Math.PI) * 0.95 * amt;
+        m.rotation.x = -tilt;
+        m.rotation.z = Math.sin(u * Math.PI * 8) * 0.18 * amt;
+        m.position.y = Math.sin(tilt) * 0.22;
+        break;
+      }
+    }
+    if (this.trickT === 0) {
+      body.rotation.set(0, 0, 0);
+      m.rotation.set(0, 0, 0);
+      m.position.y = 0;
     }
   }
 }
