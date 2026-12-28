@@ -812,7 +812,31 @@ try {
         await p2.waitForTimeout(600);
         await p2.screenshot({ path: shot("letters") });
         if (vp2) await p2.setViewportSize(vp2);
+        // write back ❤️ to the newest letter: its writer says thank you next time
+        const writer = await p2.evaluate(() => (document.querySelector(".letter-list li .from")?.textContent ?? "").replace(/^.*From /, ""));
+        await p2.evaluate(() => document.querySelector(".letter-list li .reply button")?.click());
+        await p2.waitForTimeout(400);
+        const sent = await p2.evaluate(() => document.querySelector(".letter-list li .reply")?.textContent ?? "");
+        const lr = await vg(p2);
+        check(lr.lettersReplied === 1 && /You wrote back: ❤️/.test(sent) && (await hasToast(p2, new RegExp(`Your ❤️ is on its way to ${writer}`))), "write back to a letter with ❤️", `${writer} · ${sent}`);
         await p2.evaluate(() => document.getElementById("sticker-close")?.click());
+        await p2.waitForTimeout(300);
+        const wv = (await vg(p2)).villagers.find((x) => x.name === writer);
+        let thankYou = "";
+        if (wv) {
+          await warp(p2, wv.at[0] + 1.1, wv.at[2], wv.at[1] + 0.4);
+          await p2.waitForTimeout(600);
+          // (a friend may say it as they wave hello; otherwise when the kid talks to them)
+          for (let i = 0; i < 3 && !/I got your ❤️/.test(thankYou); i++) {
+            thankYou = (await vg(p2)).said.filter((x) => x.startsWith(`${writer}:`) && /I got your/.test(x)).pop() ?? "";
+            if (/I got your ❤️/.test(thankYou)) break;
+            await p2.keyboard.press("KeyF");
+            await p2.waitForTimeout(500);
+            const dl = await p2.evaluate(() => document.getElementById("dialog-text")?.textContent ?? "");
+            if (/I got your ❤️/.test(dl)) thankYou = dl;
+          }
+        }
+        check(/I got your ❤️, [A-Z][a-z]+ [A-Z][a-z]+!/.test(thankYou) && (await vg(p2)).lettersThanked >= 1, "next time, they say thank you for it", `${writer}: ${thankYou || "(nothing)"}`);
       }
     }
     await p2.keyboard.down("KeyW");

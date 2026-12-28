@@ -3,6 +3,20 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: Write back to a letter (round 34)
+
+- **Why:** a letter you can answer turns into a conversation. Kind act → letter → reply → thank you: each step gives a reason to go and see that villager again.
+- **What:**
+  - Each letter in My Letters has "Write back:" with three stickers: ❤️ 😊 🌟 (no typing). Tapping one sends it: "💌 Your ❤️ is on its way to Grandma Gigi!" The letter then shows "💌 You wrote back: ❤️".
+  - The next time the kid talks to that villager, or a friend waves hello, they say thank you once:
+    - ❤️: "💌 I got your ❤️, Brave Fox! It made my heart so happy!"
+    - 😊: "…It made me smile all day!"
+    - 🌟: "…You're a star too!"
+    - (Before any story line, but only once.)
+  - The Shine book counts "💌 n letters answered".
+- **Safe:** stickers only, nothing typed, nothing leaves the device.
+- **Test:** `shots-village.mjs` writes back ❤️ to the newest letter, then talks to its writer and checks the thank-you. The village, Shine, story, quests and island tests all passed on the release build.
+
 ## 2026-12-28: Today's kindness (round 33)
 
 - **Why:** the daily challenge is what brings kids back each day. Now it also points them to a kind thing to do, and to the friendly things added lately that they might not have found yet.

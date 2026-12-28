@@ -735,6 +735,9 @@ body.touch.playing .stick-base { display: flex; }
 .letter-list li.new { border-color: #f5a623; box-shadow: 0 0 0 3px rgba(245, 166, 35, 0.22); }
 .letter-list .from { font-weight: 800; color: #7a4600; margin-bottom: 4px; font-size: 16px; }
 .letter-list .text { color: #4a3b2a; line-height: 1.4; font-size: 15px; font-weight: 600; }
+.letter-list .reply { margin-top: 8px; display: flex; align-items: center; gap: 8px; color: #7a4600; font-weight: 800; font-size: 14px; flex-wrap: wrap; }
+.letter-list .reply button { font-size: 22px; line-height: 1; padding: 6px 12px; border-radius: 12px; border: 2px solid #f1d58a; background: #fff; cursor: pointer; font-family: inherit; }
+.letter-list .reply button:active { transform: scale(0.94); }
 .daily-list { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; gap: 8px; text-align: left; }
 .daily-list li { display: flex; align-items: center; gap: 10px; background: #fff; border: 3px dashed #f0c9a8; border-radius: 16px; padding: 8px 12px; font-weight: 800; color: #6b4a2b; font-size: 17px; }
 .daily-list li .big { font-size: 28px; }

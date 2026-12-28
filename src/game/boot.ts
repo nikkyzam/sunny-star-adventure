@@ -817,6 +817,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       { icon: "🎂", n: n("birthdays"), label: "birthdays" },
       { icon: "🐾", n: tricksKnown(), of: TRICKS.length, label: "pet tricks" },
       { icon: "📬", n: letters.filter((l) => l.at <= Date.now()).length, label: "letters" },
+      { icon: "💌", n: letters.filter((l) => l.reply).length, label: "letters answered" },
       { icon: "😊", n: favKnown().length, label: "favourite things" },
       { icon: "🤗", n: storage.get<number>("cheeredUp", 0), label: "cheered up" },
       { icon: "💛", n: storage.get<{ kinds?: number }>("dailyChallenge", {}).kinds ?? 0, label: "kind days" },
@@ -4216,6 +4217,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     // (asking about the quest starts it, so only ask when nothing else came first)
     let questLine: string | null = null;
     const askQuest = () => (npc.def.quest && npc.def.name === quests.giver ? quests.talk() : null);
+    let thanksLine: string | null = null;
     if (flowersHeld) {
       // flowers (from the flower shop, or a best friend) make someone's day; they hold them a while
       flowersHeld = false;
@@ -4231,6 +4233,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
       hud.showToast("💐 You made someone happy! +5 coins. \"And be ye kind one to another.\" (Ephesians 4:32)");
       story.note({ e: "flowers" });
       dailyNote({ e: "flowers" });
+    } else if ((thanksLine = replyThanks(npc.def.name))) {
+      // they got the kid's reply to their letter (once)
+      text = thanksLine;
     } else if (npc.def.boat && lostBoat.active) {
       text = skipperSays();
       skipperSaid = skipperKey();
@@ -5036,7 +5041,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
   // ── thank-you letters: a kindness brings a letter from that villager a few minutes later (or next time) ──
   type LetterKind = "flowers" | "birthday" | "pet" | "friend" | "best" | "cheer";
-  interface Letter { from: string; kind: LetterKind; pet: number; at: number; read: boolean; told: boolean }
+  interface Letter { from: string; kind: LetterKind; pet: number; at: number; read: boolean; told: boolean; reply?: string; thanked?: boolean }
   /** Fixed letters (the kid's game nickname, the villager's name, the pet): nothing typed by anyone. */
   const LETTER_TEXT: Record<LetterKind, (kid: string, pet: string) => string> = {
     flowers: (kid) => `Dear ${kid}, thank you for the lovely flowers! I put them in a vase by my window, and they make me smile every morning.`,
@@ -5100,11 +5105,30 @@ export function startGame(canvas: HTMLCanvasElement): void {
   hud.onMail(() => {
     const now = Date.now();
     const come = letters.filter((l) => l.at <= now).reverse();
-    hud.openMail(come.map((l) => ({ from: l.from, text: letterText(l), isNew: !l.read })));
+    hud.openMail(come.map((l) => ({ from: l.from, text: letterText(l), isNew: !l.read, reply: l.reply ?? null })), (i, em) => {
+      const l = come[i];
+      if (!l || l.reply) return;
+      l.reply = em;
+      storage.set("letters", letters);
+      audio.sfx("pop");
+      hud.showToast(`💌 Your ${em} is on its way to ${l.from}!`);
+    });
     for (const l of come) { l.read = true; l.told = true; }
     storage.set("letters", letters);
     hud.setMail(0, come.length);
   });
+
+  /** Someone who got the kid's reply to their letter says thank you (once, however many replies). */
+  function replyThanks(name: string): string | null {
+    const got = letters.filter((l) => l.from === name && l.reply && !l.thanked);
+    if (!got.length) return null;
+    for (const l of got) l.thanked = true;
+    storage.set("letters", letters);
+    const em = got[got.length - 1].reply;
+    return em === "❤️" ? `💌 I got your ❤️, ${kidName()}! It made my heart so happy!`
+      : em === "😊" ? `💌 I got your 😊, ${kidName()}! It made me smile all day!`
+      : `💌 I got your 🌟, ${kidName()}! You're a star too!`;
+  }
 
   /** A friend's hello by the device's clock: good morning, good afternoon or good evening. */
   const timeHello = (): string => {
@@ -5471,7 +5495,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
             birthdayArmed = false;
             npcSay(n, `👋 Hi, ${kidName()}! 🎂 It's my birthday today!`);
             birthdayHint();
-          } else npcSay(n, timeHello());
+          } else npcSay(n, replyThanks(n.def.name) ?? timeHello());
           break;
         }
       }
@@ -8396,6 +8420,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         day: dayNumber(), memory: friendMemory(), favKnown: favKnown(), friendHome: friendHomes(),
         sad: sad ? { name: sad.n.def.name, told: sad.told, at: [sad.n.p.pos.x, sad.n.p.pos.y, sad.n.p.pos.z] } : null, cheeredUp: storage.get<number>("cheeredUp", 0), sadRainbow: !!sadRainbow,
         letters: letters.length, lettersIn: letters.filter((l) => l.at <= Date.now()).length, lettersUnread: letters.filter((l) => l.at <= Date.now() && !l.read).length,
+        lettersReplied: letters.filter((l) => l.reply).length, lettersThanked: letters.filter((l) => l.thanked).length,
         flowers: flowersHeld, kidBouquet: players[0].holdingBouquet,
         petTrick: pet.trickNow, petTricks: tricksKnown(), petPractice: practice()[String(profile.pet)] ?? 0,
         petNap: pet.napOn, petAsleep: pet.asleep, napZ: !!napZ,

@@ -633,14 +633,14 @@ export class Hud {
   }
 
   /** The letters card: newest first; tap one to hear it. */
-  openMail(list: { from: string; text: string; isNew: boolean }[]): void {
+  openMail(list: { from: string; text: string; isNew: boolean; reply: string | null }[], onReply: (i: number, em: string) => void = () => {}): void {
     el("sticker-title").textContent = "📬 My Letters";
     el("sticker-count").textContent = list.length
       ? "Letters from your friends on the island. Tap a letter to hear it."
       : "No letters yet. Be kind to someone, and a letter may come!";
     const ul = document.createElement("ul");
     ul.className = "letter-list";
-    for (const l of list) {
+    list.forEach((l, i) => {
       const li = document.createElement("li");
       li.className = l.isNew ? "new" : "";
       const from = document.createElement("div");
@@ -649,10 +649,25 @@ export class Hud {
       const text = document.createElement("div");
       text.className = "text";
       text.textContent = l.text;
-      li.append(from, text);
+      // write back with a sticker (no typing)
+      const row = document.createElement("div");
+      row.className = "reply";
+      const drawReply = (r: string | null) => {
+        if (r) { row.textContent = `💌 You wrote back: ${r}`; return; }
+        row.replaceChildren(Object.assign(document.createElement("span"), { textContent: "Write back:" }), ...["❤️", "😊", "🌟"].map((em) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = em;
+          b.setAttribute("aria-label", `Write back ${em}`);
+          b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); onReply(i, em); drawReply(em); });
+          return b;
+        }));
+      };
+      drawReply(l.reply);
+      li.append(from, text, row);
       li.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); this.readAloud(l.text); });
       ul.append(li);
-    }
+    });
     el("sticker-grid").replaceChildren(ul);
     el("sticker-book").style.display = "";
   }
