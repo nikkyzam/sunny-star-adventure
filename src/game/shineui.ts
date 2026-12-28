@@ -19,6 +19,8 @@ export interface ShineView {
   verse: string;
   /** What the kid has done so far (counted on this device). */
   stats: { icon: string; n: number; of?: number; label: string }[];
+  /** The kid's friends by name (best friends first). */
+  friends: { name: string; best: boolean }[];
 }
 
 export class ShineUi {
@@ -155,6 +157,15 @@ export class ShineUi {
       c.append(`${st.icon} `, b, ` ${st.label}`);
       return c;
     }));
+    // my friends: a chip each (best friends first), or how to make one
+    const fr = v.friends.slice(0, 60);
+    $("shine-friends").replaceChildren(...(fr.length ? fr.map((f) => {
+      const c = document.createElement("span");
+      c.className = `shine-stat friend${f.best ? " best" : ""}`;
+      c.textContent = `${f.best ? "💖" : "❤️"} ${f.name}`;
+      return c;
+    }) : [Object.assign(document.createElement("span"), { className: "shine-stat zero", textContent: "Say ❤️ to a villager to make a friend!" })]));
+    if (v.friends.length > fr.length) $("shine-friends").append(Object.assign(document.createElement("span"), { className: "shine-stat zero", textContent: `+${v.friends.length - fr.length} more` }));
     $("shine-gifts").replaceChildren(...v.gifts.filter((x) => x.gift.level).map((x) => cell(x, false)));
     $("shine-shop").replaceChildren(...v.gifts.filter((x) => x.gift.price).map((x) => cell(x, true)));
     $("shine-coins").textContent = `· you have ◉ ${v.coins}`;

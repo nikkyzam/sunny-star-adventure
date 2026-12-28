@@ -59,6 +59,8 @@ export default function Home() {
             <p id="shine-sub" className="sticker-sub" />
             <h3 className="shine-h">🌟 My adventures</h3>
             <div id="shine-stats" className="shine-stats" />
+            <h3 className="shine-h">❤️ My friends</h3>
+            <div id="shine-friends" className="shine-stats" />
             <h3 className="shine-h">🎁 Shine gifts</h3>
             <div id="shine-gifts" className="sticker-grid shine-grid" />
             <h3 className="shine-h">🛍️ Treasure Shop <span id="shine-coins" /></h3>

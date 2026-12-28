@@ -503,6 +503,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
   const CHAT = ["😄 Hello!", "🌸 Lovely day!", "🐟 Big fish today!", "🎵 La la la!", "🍎 Yum!", "☀️ So sunny!", "😂 Ha ha!", "🐶 Cute dog!", "🙏 God is good!", "🎈 Fun!"];
   /** Villagers out visiting a neighbour: who they're visiting (that neighbour stays put for them). */
   const visiting = new Map<Npc, Npc>();
+  /** Best friends running over to say hello (a few words when they get there). */
+  const bestRun = new Set<Npc>();
   /** When each villager last set off on a visit (nobody pops round twice in a minute or so). */
   const visitedAt = new Map<string, number>();
   let forceVisit = false, visitsOff = false; // (visitsOff: a test switch)
@@ -757,6 +759,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
       gifts: GIFTS.map((g) => ({ gift: g, has: shine.has(g.kind, g.index), wearing: wearing(g) })),
       verse: LIGHT_VERSES[Math.max(0, p.level - 2) % LIGHT_VERSES.length],
       stats: adventureStats(),
+      friends: (() => {
+        const best = storage.get<string[]>("bestFriends", []);
+        const all = storage.get<string[]>("friends", []);
+        return [...best.map((name) => ({ name, best: true })), ...all.filter((n) => !best.includes(n)).map((name) => ({ name, best: false }))];
+      })(),
     };
   }
 
@@ -4848,6 +4855,38 @@ export function startGame(canvas: HTMLCanvasElement): void {
       greetT = 0;
       const k = players[0].pos;
       const friends = storage.get<string[]>("friends", []);
+      // a best friend who spots the kid (up to 17 m off) runs over to say hello, and comes along
+      const best = storage.get<string[]>("bestFriends", []);
+      const kid = players[0];
+      if (best.length && !copy && !tag && !kid.riding && !kid.seated && kid.onGround && parade.followers < PARADE_MAX) {
+        const pals = new Set(visiting.values());
+        for (const n of npcs.items) {
+          if (greeted.has(n.def.name) || n.fallen || n.away || pals.has(n) || !best.includes(n.def.name)) continue;
+          if (n.p.pos.distanceToSquared(k) > 17 * 17 || Math.abs(n.p.pos.y - k.y) > 3) continue;
+          greeted.add(n.def.name);
+          const line = staysPut(n) ? null : lineOver(n.p.pos.clone(), k.clone(), groundOrNull, stepOk);
+          if (!line) {
+            // (busy at work, or no straight way over: a big wave instead)
+            n.turnTo = Math.atan2(k.x - n.p.pos.x, k.z - n.p.pos.z);
+            n.p.reach(null, "wave");
+            npcSay(n, "💖 Hello, best friend!");
+            break;
+          }
+          parade.follow(n, line);
+          n.away = parade.walkOf(n);
+          bestRun.add(n);
+          npcSay(n, "💖 There you are!");
+          audio.sfx("buddy");
+          break;
+        }
+      }
+      for (const n of bestRun) {
+        if (!n.away || n.away.mode !== "follow") { bestRun.delete(n); continue; }
+        if (n.p.pos.distanceTo(k) > 2.8) continue;
+        bestRun.delete(n);
+        n.p.reach(null, "wave");
+        hud.showDialog(n.def.name, "💖 I missed you! I'm so glad you came back. Shall we play a game together?");
+      }
       if (friends.length) {
         for (const n of npcs.items) {
           if (greeted.has(n.def.name) || n.fallen || n.p.pos.distanceToSquared(k) > 36 || !friends.includes(n.def.name)) continue;
@@ -5366,6 +5405,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     praiseSaid.clear();
     visiting.clear();
     visitedAt.clear();
+    bestRun.clear();
     forceVisit = false;
     parade.clear();
     for (const e of parade.events) e.who.away = undefined;
@@ -7654,6 +7694,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     storyStep: () => story.debugStep(),
     /** Where a point `da` round from the beam lands across the screen (-1 left … 1 right). */
     // (tests: villagers who follow, help and make friends; "hurt" takes two hearts away)
+    /** Test helper: could a villager walk straight from a to b ([x, y, z])? */
+    canWalk: (a: number[], b: number[]) => !!lineOver(new THREE.Vector3(a[0], a[1], a[2]), new THREE.Vector3(b[0], b[1], b[2]), groundOrNull, stepOk),
     village: (cmd: string | null) => {
       if (cmd === "hurt") { hearts = Math.max(1, hearts - 2); heartGiftAt = -99; hud.setHearts(hearts, maxHearts); }
       if (cmd === "sniff" && seek?.phase === "seek") { seek.t = 36; seek.sniffAt = -99; }

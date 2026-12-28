@@ -3,6 +3,30 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: "My friends" in the Shine book (round 20)
+
+- **Why:** the count of friends in My adventures is a number; children want to see *who*. A page of names is a collection that grows with kindness, and a reminder of who to go back and play with.
+- **What:**
+  - Under My adventures, "❤️ My friends" lists every friend as a chip: 💖 best friends first (purple), then ❤️ friends (pink).
+  - Up to 60 are shown, then "+N more".
+  - With no friends yet it says how to make one: "Say ❤️ to a villager to make a friend!"
+- Names are the villagers' own made-up names; nothing about the child is shown.
+- **Test:** `shots-village.mjs` checks the list in the Shine book shows the friends made in the test, with 💖 for the best friends.
+
+## 2026-12-28: A best friend runs over to say hello (round 19)
+
+- **Why:** coming back to a world should feel like coming home. Friends already wave from 6 m; a best friend should be *glad you came*.
+- **What:**
+  - Once per visit, a 💖 best friend who spots the kid within 17 m (on foot, same level) runs over: "💖 There you are!" (follow mode, so they run to catch up).
+  - When they reach the kid: a wave and "💖 I missed you! I'm so glad you came back. Shall we play a game together?"
+  - They then tag along like any follower, so the game button (🙈 / 🙌 / 😆) is right there.
+- **Limits:**
+  - workers or anyone with no straight way over give a big wave and "💖 Hello, best friend!" instead
+  - not during Copy me or Catch me, not while riding, not when the parade is full, and not someone out visiting or being visited
+  - 17 m keeps it inside the parade's 20 m "too far to keep up" rule
+- No coins: it's a welcome, not a reward to farm.
+- **Test:** the phone part of `shots-village.mjs` plants a best friend from before, stands 12 m from their spot, and checks they come running and say they missed the kid.
+
 ## 2026-12-28: 💖 Best friends (round 18)
 
 - **Why:** the friends' games (🙈 Hide and seek, 🙌 Copy me, 😆 Catch me) needed something that grows from playing them, a reason to come back to the same villagers. Friendship that deepens with time spent together is the kindest kind of progress.

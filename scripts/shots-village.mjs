@@ -441,6 +441,8 @@ try {
     await page.waitForTimeout(500);
     const stats = await page.evaluate(() => document.getElementById("shine-stats")?.innerText ?? "");
     check(/❤️\s*[1-3]\s*friends?/.test(stats) && /🙈\s*1\s*hide and seek/.test(stats) && /🙌\s*1\s*Copy me/.test(stats) && /😆\s*1\s*Catch me/.test(stats) && /💖\s*[1-3]\s*best friends?/.test(stats) && /🪔\s*0\/9/.test(stats), "the Shine book shows my adventures (friends, hide and seek, lamps…)", stats.replace(/\s+/g, " "));
+    const myFriends = await page.evaluate(() => document.getElementById("shine-friends")?.innerText ?? "");
+    check(/💖/.test(myFriends) && myFriends.split(/\n|💖|❤️/).filter((x) => x.trim()).length >= 3, "the Shine book lists my friends by name (best friends first)", myFriends.replace(/\n/g, " "));
     await page.screenshot({ path: shot("adventures") });
     await page.click("#shine-close");
     await page.waitForTimeout(400);
@@ -530,6 +532,31 @@ try {
     if (btn.length >= 3) await btn[2].click();
     await p2.waitForTimeout(500);
     check((await vg(p2)).followers === 1, "tapping 👉 on a phone brings a villager along");
+    // (and a best friend from before runs over from across the way, and comes along)
+    const b = vv.villagers.find((x) => x.can && x.name !== a.name && dist2(x.home, a.home) > 25);
+    let spot = null;
+    for (const ang of b ? [0, 1.57, 3.14, 4.71, 0.78, 2.36, 3.93, 5.5] : []) {
+      const x = b.home[0] + Math.cos(ang) * 12, z = b.home[2] + Math.sin(ang) * 12;
+      if (await p2.evaluate(([h, t]) => window.__gameDebug().canWalk(h, t), [b.home, [x, b.home[1], z]])) { spot = [x, z]; break; }
+    }
+    if (!spot) console.log("(no open ground 12 m from a free villager: best friend check skipped)");
+    else {
+      // (first the one who came along goes home: the kid has zoomed off; then the best friend is planted)
+      await warp(p2, spot[0] + 70, spot[1] + 70, b.home[1] + 4);
+      await p2.waitForTimeout(1500);
+      await p2.evaluate((name) => { localStorage.setItem("game.bestFriends", JSON.stringify([name])); localStorage.setItem("game.friends", JSON.stringify([name])); }, b.name);
+      await warp(p2, spot[0], spot[1], b.home[1] + 0.5);
+      let ran = false, hello = "";
+      const tb = Date.now();
+      while (Date.now() - tb < 12000) {
+        const w = await vg(p2);
+        ran = ran || w.walks.some((x) => x.name === b.name && x.mode === "follow");
+        hello = await p2.evaluate(() => document.getElementById("dialog-text")?.textContent ?? "");
+        if (/missed you/.test(hello)) break;
+        await p2.waitForTimeout(300);
+      }
+      check(ran && /missed you/.test(hello), "a best friend runs over to say hello, and comes along", `${b.name}: ${ran ? "came running" : "stayed"} · ${hello}`);
+    }
     await p2.keyboard.down("KeyW");
     await p2.waitForTimeout(1500);
     await p2.keyboard.up("KeyW");

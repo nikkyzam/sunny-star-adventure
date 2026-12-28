@@ -773,6 +773,8 @@ body.touch.playing .stick-base { display: flex; }
 .shine-stat { background: #fff7d6; border: 2px solid #ffd76a; border-radius: 999px; padding: 4px 11px; font-weight: 800; color: #7a4a00; font-size: 14px; white-space: nowrap; }
 .shine-stat b { color: #6c3fc4; }
 .shine-stat.zero { opacity: 0.55; }
+.shine-stat.friend { background: #ffeaf4; border-color: #f9a8d4; color: #9d174d; }
+.shine-stat.friend.best { background: #f3e8ff; border-color: #c084fc; color: #6b21a8; }
 .shine-gift { cursor: pointer; font-family: inherit; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .shine-gift .shine-name { color: inherit; }
 .shine-gift .shine-tag { font-size: 12px; color: #9a7a40; }
