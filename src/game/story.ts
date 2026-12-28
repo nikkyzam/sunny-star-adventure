@@ -11,7 +11,7 @@
  */
 
 import * as THREE from "three";
-import { FINALE, LAMPS, SKY, STORY, type Chapter, type StoryStep } from "./storydata";
+import { FINALE, LAMPS, SKY, STORY, type Chapter, type StoryStep, CHATTER, FINALE_CHATTER } from "./storydata";
 import { storage } from "./storage";
 import { makeTextSprite } from "./social";
 
@@ -163,7 +163,7 @@ function makeLamp(lit: boolean): THREE.Group {
 }
 
 /** A fade along a beam: bright at its foot (the marker), or bright at its tip (a lighthouse cone). */
-function fadeTexture(brightTip = false): THREE.CanvasTexture {
+export function fadeTexture(brightTip = false): THREE.CanvasTexture {
   const c = document.createElement("canvas");
   c.width = 4;
   c.height = 64;
@@ -192,6 +192,9 @@ export class Story {
   private questCheckT = 0;
   private events: StoryEvent[] = [];
   private t = 0;
+  /** Villagers who've already chatted about the story this visit, and whose turn the next line is. */
+  private readonly heard = new Set<string>();
+  private chatK = 0;
 
   // the marker
   private readonly beam: THREE.Mesh;
@@ -293,6 +296,8 @@ export class Story {
     this.events = [];
     this.driven = 0;
     this.hasLast = false;
+    this.heard.clear();
+    this.chatK = 0;
     this.buildHouse();
     if (!this.enabled) {
       this.ch = null;
@@ -305,6 +310,21 @@ export class Story {
     this.skipFinished();
     this.refresh();
     return this.ch && !this.s.seen.includes(this.ch.id) ? this.ch : null;
+  }
+
+  /** What a villager here says about the story (once a visit each), or null. */
+  rumor(name: string): string | null {
+    const w = this.w;
+    if (!this.enabled || !w || this.heard.has(name)) return null;
+    let list: string[] | undefined;
+    if (w.level === FINALE.place && this.lit >= LAMPS) list = this.s.finale ? FINALE_CHATTER.after : FINALE_CHATTER.waiting;
+    else {
+      const c = STORY.find((k) => k.place === w.level || (k.place === SKY && w.sky));
+      if (c) list = this.done(c.id) ? CHATTER[c.id]?.after : CHATTER[c.id]?.before;
+    }
+    if (!list?.length) return null;
+    this.heard.add(name);
+    return list[this.chatK++ % list.length].replace("{n}", String(this.lit));
   }
 
   hasSeen(id: string): boolean {
@@ -657,6 +677,11 @@ export class Story {
     }
     this.group.add(g);
     this.house = { g, beams, lamps, glow, at: new THREE.Vector3(lh.x, lh.h + 0.85, lh.z), op: 0.25 + lit * 0.04 };
+  }
+
+  /** The Lighthouse's own sweeping beams (hidden while a kid works the lamp in beacon.ts). */
+  showBeams(on: boolean): void {
+    if (this.house?.beams) this.house.beams.visible = on;
   }
 
   private animate(dt: number, now: StoryNow): void {

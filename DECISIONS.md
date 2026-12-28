@@ -3,6 +3,38 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: Shine the Light: work the lighthouse's great lamp and guide lost boats home (the user asked for "not just walking about")
+
+- **Why:** finishing the story lit the Lighthouse, but then there was nothing more to do with it. The story's whole idea is light that helps people find their way, so the reward for lighting the lamp is being allowed to work it. It's a real little game (aim, hold, find), it's quick, and it can be played again. That keeps kids coming back without any streaks or timers.
+- **How it plays** (`src/game/beacon.ts`):
+  - Bounce up to the top of the lighthouse (the spring is beside it). On the gallery the button offers "🔦 Shine the light".
+  - Fog rolls in and the day dims to a misty dusk. Five little sailboats (red, blue, green, yellow, purple) are lost in the fog, two at a time, each with a big ❓ that shows through the fog.
+  - Turn the great beam with ◀ ▶, A/D, the stick or a drag, and hold it on a boat. Its lantern warms up, and after a moment it lights, toots, turns and sails off round the island for home (+3 coins).
+  - All five home: +10 coins, a cheer with the time, and "Let your light so shine before men" (Matthew 5:16). The fastest round is kept on this device ("That's your best yet!"), which is gentle self-competition with nothing to lose.
+  - Then the fog clears and play goes on. E or the 🚪 Stop button ends a round at any time. Leaving the level ends it too, and the weather is put back first.
+- **Design details:**
+  - The camera stands behind the lamp and looks along the beam, so turning the beam turns the view. Boats out of sight get the story's arrow at the edge of the screen, and the top line counts the boats home.
+  - The kid stays at the lamp (no walking or jumping off the gallery while working it). Story pages wait until the round is over.
+  - The beam picks the side of the lighthouse with the most open sea, and never swings back over the land. Boats only appear on water.
+  - Only after the story's ending, so the great lamp is dark until the kid has lit it (with the story off, as on test links, it's always there). Villagers mention it after the ending: "Keeper Kai says you can work the great lamp yourself!"
+- **Tests:** `scripts/shots-beacon.mjs`:
+  - the button on the gallery; the fog and dimming; boats over water in front of the lamp; the top line
+  - D turns the beam right on screen, A left, and a drag turns it too; the kid stays put
+  - guiding all five home; the coins; the cheer and the best time; the fog clearing afterwards
+  - playing again; E to stop; no jumping; not offered before the story's ending, offered after it
+
+## 2026-12-28: The story in the world: villagers talk about the lamps, and Skipper Sue's lost boat (the user asked to "continue until you are satisfied")
+
+- **Why:** the story had a line at the top and chapter pages, but the places themselves didn't know about it. A theme "in everything" means the people and the sea should feel the storm too, and the ending should change something you can see.
+- **Villagers talk about the story.** After hello, everyone in a place who isn't busy with a job, a quest or the current step says one line about the storm and their lamp, once a visit. Neighbours say different things, then go back to their own chatter. Before the lamp is found they give hints ("I think that lamp landed somewhere really high up. Maybe on top of a tall tower?"). Afterwards they thank you, or tell the Bible story ("God gave Nineveh a second chance. He is kind and full of love."). Adventure Island counts the lamps coming home ("3 of the Lighthouse's lamps are home!"), sends you to Keeper Kai when all nine are back, and thanks you after the ending. Lines are in `CHATTER` in `src/game/storydata.ts`.
+- **Skipper Sue's lost boat** (`src/game/lostboat.ts`): a fishing boat drawn in code, with a red and white hull, a blue-roofed wheelhouse, a mast with a flag and a lantern, crates, rope and a lifebuoy.
+  - From the start, it drifts in slow circles outside the harbour mouth, rocking on the waves, with its lantern dark and a big ❓ over it. You can see it from the dock and the beach. The circle is clear of the pirate ship's.
+  - Sail out, or wade (the bay is shallow), and Skipper Sue calls out: "The storm blew out the Lighthouse, and now I can't find my way into the harbour! Please help Keeper Kai find the lamps!" As lamps come home she says how many she can see twinkling.
+  - At the finale its lantern lights, and it sails in round a curve and ties up beside the dock ("⛵ Look! Skipper Sue can see the Lighthouse. Her boat is sailing home!"). The first time you're near after that, she thanks you with 20 coins from her catch, once.
+  - This gives the story a reason you can see from the first minute (a lost boat needs the Lighthouse) and an ending that changes the island.
+  - She is a real villager standing on the boat, so she can be talked to, but she is never picked as a stop for letter deliveries. She's called Skipper Sue because the island already has a Guard Gus. With the story off (test links) her boat is simply tied up at home.
+- **Tests:** `scripts/shots-lostboat.mjs`: the boat lost and drifting with Sue aboard, her call-out up close, villager chatter once a visit, the lamps counted, the trip home at the finale, mooring at the dock, the 20-coin thank-you once, and the story-off case.
+
 ## 2026-12-28: The Lighthouse Lamps: one story through every place (the user asked to "Add a theme and story line to everything", "and not just walking about")
 
 - **The story:** a storm blew the nine lamps out of the island's Lighthouse. They flew away through the travel gates, to places all over the world and even to long, long ago. Now the Lighthouse is dark, and the boats can't find their way home. Keeper Kai needs a helper. In every place, the child helps the people there, finds that place's lamp, and sends it home. When all nine are back, the Lighthouse shines again.

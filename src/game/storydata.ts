@@ -332,7 +332,131 @@ export const FINALE = {
   lines: [
     "All nine lamps are home, and the Lighthouse is shining brighter than ever. Its light reaches right across the sea, and every boat can find its way home.",
     "Keeper Kai says: \"You found every lamp by helping people. That's how God's light shines through us!\"",
-    "Thank you, helper. Keep shining!",
+    "Thank you, helper. Keep shining! And when the fog comes in, bounce up to the top of the Lighthouse: you can shine the great light yourself and guide the little boats home.",
   ],
   verse: { text: "Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven.", ref: "Matthew 5:16" },
+};
+
+/**
+ * What everyone else in a place says about the story: each villager once a visit, after hello, in
+ * turn (so neighbours say different things). "before" until that place's lamp is home, "after" once
+ * it is; {n} is how many lamps are home. Adventure Island has its own lines for the very end.
+ */
+export const CHATTER: Record<string, { before: string[]; after: string[] }> = {
+  island: {
+    before: [
+      "What a storm last night! The wind blew so hard, it blew my hat right into the sea!",
+      "The Lighthouse has gone dark. Keeper Kai must be so worried.",
+      "I saw something shiny fly over Lookout Hill in the storm. A lamp, maybe?",
+      "Skipper Sue was out fishing in the storm. Now her boat can't find the harbour. Look, it's still out there!",
+    ],
+    after: [
+      "{n} of the Lighthouse's lamps are home! I can see them twinkling from here.",
+      "Keeper Kai says the other lamps flew through the travel gates. You'll find them, I know you will!",
+      "Poor Skipper Sue is still out at sea. She needs the Lighthouse to shine so she can find her way home.",
+      "You helped Shepherd Sam find his lambs. You're a real helper!",
+    ],
+  },
+  city: {
+    before: [
+      "Did you see? A lamp from the Lighthouse bounced right over the rooftops in the storm!",
+      "I think that lamp landed somewhere really high up. Maybe on top of a tall tower?",
+      "Poor Granny Whiskers! Her kittens ran away when the thunder started.",
+      "Mayor Marigold is by the bus stop. She knows everything that happens in this city.",
+    ],
+    after: [
+      "The lamp flew home to the Lighthouse! What a kind helper you are.",
+      "Granny Whiskers is so happy to have her kittens home again.",
+      "Somebody gave Officer Ollie flowers! Kindness makes the whole city smile.",
+    ],
+  },
+  moon: {
+    before: [
+      "Beep boop! A shiny lamp went floating past our moon base. Very strange!",
+      "On the Moon you can jump super high, even up onto the floating rocks!",
+      "Look up at all the stars! God made every single one.",
+    ],
+    after: [
+      "Bleep! The lamp zoomed home across the sky. What a wonder!",
+      "When I look at the stars, I think about how big God is.",
+    ],
+  },
+  ark: {
+    before: [
+      "God told Noah to build a great big boat, and now the animals are coming, two by two!",
+      "A shiny lamp landed on the deck of the ark, just before the rain started.",
+      "Shem has lost his doves. They flew off when the clouds came.",
+    ],
+    after: [
+      "Look at the rainbow! God always keeps His promises.",
+      "The lamp flew home over the water. Everyone on the ark cheered!",
+    ],
+  },
+  jonah: {
+    before: [
+      "Did you hear? A big fish swallowed a man called Jonah, and then it spat him out on the beach!",
+      "Something shiny is stuck on the big fish's back. There's a spring by its tail.",
+      "God sent Jonah to Nineveh with a message. Will the king listen?",
+    ],
+    after: [
+      "God gave Nineveh a second chance. He is kind and full of love.",
+      "The lamp flew off the big fish's back, all the way home!",
+    ],
+  },
+  david: {
+    before: [
+      "A giant called Goliath is shouting at King Saul's army. Everyone is scared!",
+      "Young David isn't scared. He says God is with him.",
+      "David's brothers are at the camp. Jesse has bread and cheese to send them.",
+    ],
+    after: [
+      "David was brave because he trusted God. We can be brave too!",
+      "King Saul sent the lamp home. What a day!",
+    ],
+  },
+  resort: {
+    before: [
+      "A lamp crashed down onto the hotel roof in the storm!",
+      "The storm made such a mess of the beach. Lifeguard Leo needs some help.",
+      "Grandma Ruth lost her silver coins in the storm. She's looking everywhere!",
+    ],
+    after: [
+      "The beach is clean and the lamp flew home. What a joyful day!",
+      "Grandma Ruth found her coins and threw a party for everyone!",
+    ],
+  },
+  sky: {
+    before: [
+      "A lamp blew all the way up here into the clouds!",
+      "Keep going! Collect every star and the portal will open.",
+    ],
+    after: [
+      "You never gave up, and the lamp flew home. Hooray!",
+    ],
+  },
+  bethlehem: {
+    before: [
+      "Have you seen the bright star over Bethlehem? It's the brightest one in the sky!",
+      "The shepherds say angels sang to them in the fields last night!",
+      "Wise Men have come from far away, following the star.",
+    ],
+    after: [
+      "Baby Jesus is the Light of the world!",
+      "The star's lamp flew home. Now every lamp is shining!",
+    ],
+  },
+};
+
+/** Adventure Island at the very end: every lamp home (go and see Keeper Kai), then the Lighthouse shining. */
+export const FINALE_CHATTER = {
+  waiting: [
+    "All nine lamps are back? Hurry, go and see Keeper Kai at the Lighthouse!",
+  ],
+  after: [
+    "The Lighthouse is shining brighter than ever! Thank you, helper!",
+    "Skipper Sue's boat came home safe! She says the Lighthouse showed her the way.",
+    "Keeper Kai says you can work the great lamp yourself! Bounce up to the top of the Lighthouse when the fog comes in.",
+    "You let your light shine by helping people, just like Jesus said.",
+    "Every boat can find its way home at night now. Thank you!",
+  ],
 };

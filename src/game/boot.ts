@@ -45,6 +45,8 @@ import { PhotoMode } from "./photo";
 import { PaintPad } from "./paint";
 import { Quests, type QuestEvent } from "./quests";
 import { Story, type StoryCard, type StoryNow } from "./story";
+import { LostBoat } from "./lostboat";
+import { Beacon, BEACON_BOATS } from "./beacon";
 import { SKY } from "./storydata";
 import { QUESTS } from "./questdata";
 import { Spots } from "./interact";
@@ -415,6 +417,18 @@ export function startGame(canvas: HTMLCanvasElement): void {
     story.enabled = q.get("story") === "1" || (!q.has("level") && q.get("story") !== "0");
   }
   scene.add(story.group);
+  // Skipper Sue's fishing boat, lost outside the harbour until the Lighthouse shines (lostboat.ts)
+  const lostBoat = new LostBoat();
+  scene.add(lostBoat.group);
+  // "Shine the Light": work the lighthouse's great lamp and guide lost boats home through the fog (beacon.ts)
+  const beacon = new Beacon();
+  scene.add(beacon.group);
+  /** When the round that just finished hands back to ordinary play (-1: not yet). */
+  let beaconEndAt = -1;
+  /** The weather before the fog rolled in, to put back afterwards. */
+  const beaconSave = { bg: null as THREE.Scene["background"], fog: new THREE.Color(), near: 0, far: 0, sun: 0, hemi: 0, env: 0 };
+  /** What Skipper Sue last called out (state, lamps), so she says it once a visit and again when there's news. */
+  let skipperSaid = "", boatToastAt = -1;
   /** Story pages waiting to show (after the moment that brought them has played out). */
   const storyQueue: { card: StoryCard; seen?: string }[] = [];
   let storyQueueAt = 0, storyOpen = false, storyOpenAt = 0, finaleBursts = 0, finaleBurstAt = 0;
@@ -1412,6 +1426,13 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (p.riding) continue;
       const q = quests.actionNear(p.pos);
       if (q) return { kid: p, icon: q.icon, label: q.label, go: () => questEvents(q.act()) };
+    }
+    {
+      // at the top of the lighthouse, once it shines again: work the great lamp
+      const p = players[0], lh = beaconHouse();
+      if (lh && !p.riding && !beacon.active && Math.hypot(p.pos.x - lh.x, p.pos.z - lh.z) < 2.7 && p.pos.y > lh.h - 0.8 && (!story.enabled || story.finished)) {
+        return { kid: p, icon: "🔦", label: "Shine the light", go: startBeacon };
+      }
     }
     for (const p of players) {
       if (p.riding) continue;
@@ -2904,6 +2925,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   }
 
   function loadLevel(i: number): void {
+    if (beacon.active) stopBeacon(); // (before the new level sets its own sky and fog)
     levelIdx = i;
     selfie = null;
     sightsee = null;
@@ -2966,6 +2988,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
       }
       storyQueueAt = elapsed + 0.9;
       hud.setStory(null);
+      if (world.def.lostBoat && world.def.sea !== undefined) lostBoat.place(world.def.lostBoat, world.def.sea, !story.enabled || story.finished);
+      else lostBoat.hide();
+      skipperSaid = "";
+      boatToastAt = -1;
     }
     scrolls.build((world.def.scrolls ?? []).flatMap(([x, y, z, ref]) => {
       const k = LIBRARY.findIndex((v) => v.ref === ref);
@@ -3815,7 +3841,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (onlineMenuOpen || dressOpen || teachOpen) return; // those screens are waiting on a button, not Space
       startRun(startLevel(), false);
     } else if (sm.is("playing")) {
-      pendingJump = true;
+      if (!beacon.active) pendingJump = true;
     } else if (sm.is("paused")) {
       if (storyOpen) closeStory();
       else if (!bookOpen && !travelOpen && !photo.open && !paint.open) resumePlay(); // (the verse book and travel gate close with their own buttons)
@@ -3886,6 +3912,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
   function toggleCar(): void {
     if (!sm.is("playing") || launchT >= 0) return;
+    if (beacon.active) { stopBeacon(); return; }
     for (const p of players) if (mountOff(p)) return;
     for (const v of rides) {
       const rider = v.group.visible ? players.find((p) => v.has(p)) : undefined;
@@ -3978,6 +4005,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
       particles.burst(npc.p.pos.x, npc.p.pos.y + 1.6, npc.p.pos.z, 0xff6b9d, 24, 3, 0.9, 4);
       hud.showToast("💐 You made someone happy! +5 coins. \"And be ye kind one to another.\" (Ephesians 4:32)");
       story.note({ e: "flowers" });
+    } else if (npc.def.boat && lostBoat.active) {
+      text = skipperSays();
+      skipperSaid = skipperKey();
     } else if (storyLine !== null) {
       text = storyLine;
     } else if ((questLine = askQuest())) {
@@ -3998,6 +4028,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
       } else {
         text = `This ${sells.what} is for sale: ${sells.price} coins. You have ${bank}. Collect coins, do jobs and sink pirate ships to save up!`;
       }
+    } else if (!said.firstTime) {
+      // after hello, everyone has something to say about the lamps (once a visit)
+      const chat = story.rumor(npc.def.name);
+      if (chat) text = chat;
     }
     hud.showDialog(said.name, text);
     audio.sfx("talk");
@@ -4045,7 +4079,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     const houses = (world.def.buildings ?? []).filter((b) => !b.church).map((b) => ({ x: b.x, z: b.z, w: b.w, d: b.d, top: (world.groundAt(b.x, b.z, 2)?.y ?? 0) + b.h }));
     const text = jobs.start(id, {
       boss: villagerOf(npc),
-      villagers: npcs.items.filter((n) => n !== npc).map(villagerOf),
+      villagers: npcs.items.filter((n) => n !== npc && !n.def.boat).map(villagerOf),
       spots: npc.def.spots ?? [],
       houses,
       ground: jobGround,
@@ -4165,8 +4199,14 @@ export function startGame(canvas: HTMLCanvasElement): void {
         hud.showToast("🗼 The Lighthouse shines! +100 coins");
         storyQueue.push({ card: story.card("finale") });
         storyQueueAt = elapsed + 4;
+        // and out at sea, Skipper Sue can see the way home at last
+        if (lostBoat.active) {
+          lostBoat.sailHome();
+          boatToastAt = elapsed + 5;
+        }
       }
     }
+    updateLostBoat(dt);
     // fireworks over the Lighthouse
     if (finaleBursts > 0 && elapsed >= finaleBurstAt) {
       finaleBursts--;
@@ -4178,9 +4218,168 @@ export function startGame(canvas: HTMLCanvasElement): void {
         if (finaleBursts % 2 === 0) audio.sfx("fireworks");
       }
     }
-    hud.setStory(story.label(now));
-    storyArrow(story.target(now));
-    if (storyQueue.length && elapsed >= storyQueueAt && sm.is("playing") && !selfie && !photo.open && !paint.open) openStory(storyQueue.shift()!);
+    if (beacon.active) {
+      hud.setStory(beacon.label());
+      storyArrow(beacon.target());
+    } else {
+      hud.setStory(story.label(now));
+      storyArrow(story.target(now));
+    }
+    if (storyQueue.length && elapsed >= storyQueueAt && sm.is("playing") && !selfie && !photo.open && !paint.open && !beacon.active) openStory(storyQueue.shift()!);
+  }
+
+  // ── Shine the Light ──────────────────────────────────────────────────────
+  /** This level's lighthouse, when it stands by the sea. */
+  function beaconHouse(): { x: number; z: number; h: number } | null {
+    if (world.def.sea === undefined) return null;
+    return (world.def.buildings ?? []).find((b) => b.lighthouse) ?? null;
+  }
+
+  /** Fog rolls in at dusk while the lamp is worked (and the old sky comes back after). */
+  function beaconWeather(on: boolean): void {
+    const fog = scene.fog instanceof THREE.Fog ? scene.fog : null;
+    if (on) {
+      beaconSave.bg = scene.background;
+      beaconSave.sun = sun.intensity;
+      beaconSave.hemi = hemi.intensity;
+      beaconSave.env = scene.environmentIntensity;
+      if (fog) {
+        beaconSave.fog.copy(fog.color);
+        beaconSave.near = fog.near;
+        beaconSave.far = fog.far;
+        fog.color.setHex(0x7f8ba3);
+        fog.near = 6;
+        fog.far = 58;
+      }
+      scene.background = new THREE.Color(0x5f6d88);
+      sun.intensity *= 0.4;
+      hemi.intensity *= 0.6;
+      scene.environmentIntensity *= 0.55;
+    } else {
+      scene.background = beaconSave.bg;
+      sun.intensity = beaconSave.sun;
+      hemi.intensity = beaconSave.hemi;
+      scene.environmentIntensity = beaconSave.env;
+      if (fog) {
+        fog.color.copy(beaconSave.fog);
+        fog.near = beaconSave.near;
+        fog.far = beaconSave.far;
+      }
+    }
+  }
+
+  function startBeacon(): void {
+    const lh = beaconHouse(), sea = world.def.sea;
+    if (!lh || sea === undefined || beacon.active || !sm.is("playing")) return;
+    beacon.start(new THREE.Vector3(lh.x, lh.h + 0.85, lh.z), sea, (x, z) => {
+      const g = world.groundAt(x, z, 60);
+      return !g || g.y < sea - 0.15;
+    });
+    beaconEndAt = -1;
+    beaconWeather(true);
+    story.showBeams(false);
+    rings.group.visible = false; // (the hoops to fly through: one hangs right where the camera stands)
+    audio.sfx("powerup");
+    hud.showToast(`🔦 Fog! ${BEACON_BOATS} little boats are lost. Turn the light with ◀ ▶ (or drag) and shine it on each ❓`);
+  }
+
+  function stopBeacon(): void {
+    if (!beacon.active) return;
+    beacon.stop();
+    beaconEndAt = -1;
+    beaconWeather(false);
+    story.showBeams(true);
+    rings.group.visible = true;
+    audio.sfx("ui");
+  }
+
+  function updateBeacon(dt: number): void {
+    if (!beacon.active) return;
+    const steer = sm.is("playing") ? THREE.MathUtils.clamp(input.moveX + input.move2X, -1, 1) : 0;
+    for (const e of beacon.update(dt, steer)) {
+      if (e.e === "found") {
+        earn(3);
+        score += 50;
+        hud.setCoins(bank);
+        hud.setScore(score);
+        audio.sfx("honk");
+        audio.sfx("star");
+        particles.burst(e.x, e.y, e.z, 0xffe27a, 26, 4, 1, 4);
+        hud.showToast(`⛵ Toot toot! That boat can see the way home! ${e.n} of ${BEACON_BOATS} · +3`);
+      } else {
+        const secs = Math.max(1, Math.round(e.secs));
+        const best = storage.get("beaconBest", 0);
+        if (!best || secs < best) storage.set("beaconBest", secs);
+        earn(10);
+        score += 300;
+        hud.setCoins(bank);
+        hud.setScore(score);
+        audio.sfx("win");
+        cheerNear(players[0].pos, 30);
+        const note = !best ? "" : secs < best ? " That's your best yet!" : ` (Your best: ${best} s)`;
+        hud.showToast(`⛵ All ${BEACON_BOATS} boats are home safe in ${secs} seconds!${note} +10 · "Let your light so shine before men." (Matthew 5:16)`);
+        beaconEndAt = elapsed + 4.5;
+      }
+    }
+    // the kid turns with the light
+    const p = players[0];
+    p.facing = beacon.angle;
+    p.group.rotation.y = beacon.angle;
+    if (beaconEndAt > 0 && elapsed >= beaconEndAt) stopBeacon();
+  }
+
+  /** High behind the lamp, looking down past it along the beam (so the lamp room never hides the boat in the light). */
+  function beaconCamera(): void {
+    const o = beacon.origin, dx = Math.sin(beacon.angle), dz = Math.cos(beacon.angle);
+    camDesired.set(o.x - dx * 7, o.y + 8.5, o.z - dz * 7);
+    camTarget.set(o.x + dx * 22, (world.def.sea ?? 0) + 1, o.z + dz * 22);
+  }
+
+  /** Skipper Sue's news: lost (and how the lamps are doing), sailing home, or home (thanks, once with a gift). */
+  function skipperKey(): string {
+    return `${lostBoat.state}:${story.lit}:${storage.get("skipperThanks", false)}`;
+  }
+  function skipperSays(): string {
+    const lit = story.lit;
+    if (lostBoat.state === "lost") {
+      if (lit >= 9) return "All the lamps are home? Then go and see Keeper Kai at the Lighthouse, and its light will show me the way!";
+      return `Ahoy! I'm Skipper Sue. The storm blew out the Lighthouse, and now I can't find my way into the harbour! ${lit === 0 ? "Please help Keeper Kai find the lamps!" : `${lit} of the 9 lamps are back. I can see them twinkling. Keep going!`}`;
+    }
+    if (lostBoat.state === "coming") return "Hooray! I can see the Lighthouse shining! I'm sailing home!";
+    if (story.enabled && !storage.get("skipperThanks", false)) {
+      storage.set("skipperThanks", true);
+      earn(20);
+      hud.setCoins(bank);
+      audio.sfx("win");
+      particles.burst(lostBoat.deck.x, lostBoat.deck.y + 1.6, lostBoat.deck.z, 0x5cb8ff, 28, 4, 1, 4);
+      hud.showToast("🐟 Skipper Sue gave you 20 coins from her catch! +20");
+      return "Ahoy, helper! The Lighthouse showed me the way home. Thank you! Here's something from my catch.";
+    }
+    return "Ahoy, helper! Every night the Lighthouse shines, and every boat comes home safe. Thank you!";
+  }
+
+  /** The lost boat drifts (or sails home) with Skipper Sue aboard, and she calls out to a kid who comes close. */
+  function updateLostBoat(dt: number): void {
+    if (!lostBoat.active) return;
+    lostBoat.update(dt);
+    const sue = npcs.items.find((n) => n.def.boat);
+    if (sue) {
+      sue.def.x = lostBoat.deck.x;
+      sue.def.y = lostBoat.deck.y;
+      sue.def.z = lostBoat.deck.z;
+    }
+    if (boatToastAt > 0 && elapsed >= boatToastAt && sm.is("playing") && !storyOpen) {
+      boatToastAt = -1;
+      hud.showToast("⛵ Look! Skipper Sue can see the Lighthouse. Her boat is sailing home!");
+    }
+    // sailing or wading up close (talking needs feet on the ground, so he calls out instead)
+    const at = rideOf(players[0])?.pos ?? players[0].pos;
+    if (sue && sm.is("playing") && Math.hypot(at.x - lostBoat.deck.x, at.z - lostBoat.deck.z) < 7.5 && skipperKey() !== skipperSaid) {
+      const line = skipperSays(); // (may hand over her thank-you gift, which is news too)
+      skipperSaid = skipperKey();
+      hud.showDialog("Skipper Sue", line);
+      audio.sfx("talk");
+    }
   }
 
   /** Off screen (or behind): an arrow at the edge points the way. On screen, the beam shows it. */
@@ -5067,8 +5266,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
     }
 
     // ── playing ──
-    camYaw += look.yaw;
-    camPitch = THREE.MathUtils.clamp(camPitch + look.pitch, -0.1, 1.05);
+    if (beacon.active) beacon.turn(look.yaw);
+    else {
+      camYaw += look.yaw;
+      camPitch = THREE.MathUtils.clamp(camPitch + look.pitch, -0.1, 1.05);
+    }
 
     // while driving or sailing the camera swings in behind the ride, so "up" is always "go"
     const myRide = players.length === 1 ? rideOf(players[0]) : null;
@@ -5085,6 +5287,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
     // per-player axes: in 1P mode arrows merge into P1; in co-op arrows belong to P2
     const axesOf = (idx: number) => {
+      if (idx === 0 && beacon.active) return { wishX: 0, wishZ: 0 };
       let mx: number, mz: number;
       if (idx === 0) {
         mx = p2 ? input.moveX : input.moveX + input.move2X;
@@ -5430,6 +5633,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     const canMount = !ride && !mounted ? mountInReach() : null;
     const useNow = !ride && !mounted ? useInReach() : null;
     if (launchT >= 0) hud.setCarUi(null);
+    else if (beacon.active) hud.setCarUi("out", "🚪", "Stop");
     else if (ride) hud.setCarUi(inRide ? "out" : "in", RIDE_ICON[ride.kind]);
     else if (mounted === "slide" || mounted === "zip" || mounted === "pole") hud.setCarUi(null);
     else if (mounted === "train") {
@@ -5472,6 +5676,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
     updateJobs(dt);
     updateStory(dt);
+    updateBeacon(dt);
 
     // the travel gate: walk into it to choose where to go next
     if (world.stationPos) {
@@ -5885,6 +6090,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       updateSelfie(dt);
       if (selfie) selfieCamera();
     }
+    if (beacon.active) beaconCamera();
     camera.position.lerp(camDesired, Math.min(1, dt * 9));
     if (shake > 0) {
       shake = Math.max(0, shake - dt * 1.8);
@@ -5986,6 +6192,13 @@ export function startGame(canvas: HTMLCanvasElement): void {
     gardenSkip: (ms: number) => { gardenClock.skew += ms; },
     story: () => ({ ...story.debug(storyNow()), open: storyOpen, card: storyOpen ? document.getElementById("story-title")?.textContent ?? null : null, pill: document.getElementById("hud-story")?.style.display === "none" ? null : document.getElementById("hud-story")?.textContent ?? null, arrow: document.getElementById("story-arrow")?.style.display !== "none", queue: storyQueue.length, lit: story.lit }),
     storyStep: () => story.debugStep(),
+    /** Where a point `da` round from the beam lands across the screen (-1 left … 1 right). */
+    beaconAhead: (da: number) => {
+      const o = beacon.origin, a = beacon.angle + da;
+      return arrowV.set(o.x + Math.sin(a) * 20, world.def.sea ?? 0, o.z + Math.cos(a) * 20).project(camera).x;
+    },
+    beacon: () => ({ active: beacon.active, home: beacon.home, time: beacon.time, angle: beacon.angle, out: beacon.out, boats: beacon.debug(), fogFar: scene.fog instanceof THREE.Fog ? scene.fog.far : null, best: storage.get("beaconBest", 0), sun: sun.intensity }),
+    lostBoat: () => ({ active: lostBoat.active, state: lostBoat.state, at: lostBoat.pos.toArray(), deck: lostBoat.deck.toArray(), skipper: npcs.items.find((n) => n.def.boat)?.p.pos.toArray() ?? null, thanked: storage.get("skipperThanks", false) }),
     storyNote: (e: { e: "job"; id: string } | { e: "quest"; id: string } | { e: "flowers" } | { e: "clear" }) => story.note(e),
     city: () => ({ action: useInReach()?.label ?? null, shops: world.shops.map((o) => ({ sign: o.sign, at: o.at.toArray() })), flights: pigeons.flights, feeding: pigeons.feeding, flowers: flowersHeld, hearts, speedT: players[0].speedT, jumpT: players[0].jumpT, bigT: players[0].bigT, floatT: players[0].floatT }),
     wear: (kind: GiftKind, i: number) => wearGift(shine.gift(kind, i) ?? { kind, index: i, icon: "", name: "" }),

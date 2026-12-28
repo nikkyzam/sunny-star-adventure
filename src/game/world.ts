@@ -26,6 +26,7 @@ import { mulberry32, pick } from "./rng";
 import type { PropDefs } from "./props";
 import type { FoodDef } from "./food";
 import type { ShipDef } from "./ships";
+import type { LostBoatDef } from "./lostboat";
 import { makeTextSprite, disposeSprite } from "./social";
 import { envReady, hasModel, brickTexture, Placer } from "./env";
 import type { JobId } from "./jobs";
@@ -116,6 +117,8 @@ export interface NpcDef {
   quest?: string;
   /** Places their job uses: garden rows, litter, fishing spots, bus stops, drop rings… */
   spots?: [number, number, number][];
+  /** Stands on the level's lost fishing boat (lostboat.ts moves them with it; never sent letters). */
+  boat?: boolean;
 }
 export interface BuildingDef {
   x: number; z: number; w: number; d: number; h: number; color: number;
@@ -182,6 +185,8 @@ export interface LevelDef {
    */
   sea?: number;
   boatSpawn?: [number, number, number]; // x, z, heading
+  /** Skipper Sue's fishing boat: lost outside the harbour until the Lighthouse shines (story.ts). */
+  lostBoat?: LostBoatDef;
   heliSpawn?: [number, number, number, number]; // x, y, z, heading
   jetSpawn?: [number, number, number, number];
   /** A rocket to board: it flies to the Moon (or back to the island from a space level). */
@@ -1071,6 +1076,8 @@ const ADVENTURE_ISLAND: LevelDef = {
   spawn: [0, 0, 12],
   sea: -0.5,
   boatSpawn: [9.4, 21, 0],
+  // lost out past the harbour mouth (clear of the pirate ship's circle round 0, 50); home beside the dock
+  lostBoat: { lost: [30, 56, 3.5], home: [0.6, 24.5, Math.PI] },
   carSpawn: [-6, 0, 11, Math.PI / 2],
   food: [
     ["pizza", 40.5, 1.3, -58.2], ["icecream", 43.5, 1.3, -58.2], ["cupcake", 47, 1.3, -59],   // the snack hut
@@ -1510,6 +1517,15 @@ const ADVENTURE_ISLAND: LevelDef = {
       lines: [
         "You found Shell Islet! Not many sailors come this far south.",
         "There's a treasure chest behind me. It's all yours!",
+      ],
+    },
+    // last in the list, so the villagers before her keep their places
+    {
+      // on her fishing boat (lostboat.ts moves her with it); boot.ts says what she says about the storm
+      name: "Skipper Sue", x: 0.6, y: 0.56, z: 26.3, outfit: 3, hat: 2, skin: 2, boat: true,
+      lines: [
+        "Ahoy! I'm Skipper Sue. I catch fish for the whole island.",
+        "Every night the Lighthouse shines, and every boat comes home safe.",
       ],
     },
   ],
