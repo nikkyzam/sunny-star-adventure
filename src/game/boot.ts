@@ -451,6 +451,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
   let puddleDryAt = -1, puddleDry = 1 / 20;
   /** The last little splash under each kid's feet (so running through splashes in time with the steps). */
   const splashAt = new Map<Player, number>();
+  /** Clouds gathering before a shower (how grey, 0..0.25), and how grey it was when the rain began. */
+  let cloudK = 0, rainK0 = 0;
+  /** Showers so far this visit, and what each villager last said about the weather (once each, each time). */
+  let showerNo = 0;
+  const weatherSaid = new Map<string, string>();
   /** When (in `elapsed`) the next shower is due (-1: none here), and how long this one has rained (-1: dry). */
   let showerAt = -1, showerT = -1;
   /** The sky clearing after a shower (s left), when the rainbow comes out (-1: not coming), and when it goes. */
@@ -4072,8 +4077,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
         text = `This ${sells.what} is for sale: ${sells.price} coins. You have ${bank}. Collect coins, do jobs and sink pirate ships to save up!`;
       }
     } else if (!said.firstTime) {
-      // after hello, everyone has something to say about the lamps (once a visit)
-      const chat = story.rumor(npc.def.name);
+      // after hello: the weather, if there's any to talk about; otherwise the lamps (once a visit)
+      const chat = weatherLine(npc.def.name) ?? story.rumor(npc.def.name);
       if (chat) text = chat;
     }
     hud.showDialog(said.name, text);
@@ -4400,11 +4405,14 @@ export function startGame(canvas: HTMLCanvasElement): void {
   function startShower(): void {
     showerT = 0;
     showerAt = -1;
+    showerNo++;
+    rainK0 = cloudK;
+    cloudK = 0;
     audio.rain(true);
     puddles.lay(puddleSpots());
     puddleDryAt = -1;
     puddleDry = 1 / 20;
-    hud.showToast("🌧️ Pitter-patter! A little rain shower. Keep watching the sky for a rainbow afterwards! 🌈");
+    hud.showToast("🌧️ Pitter-patter! A little rain shower. Up go the umbrellas! ☂️ Keep watching the sky for a rainbow afterwards! 🌈");
     // the villagers put their umbrellas up, a moment apart
     for (const n of npcs.items) if (!n.fallen) umbrellaAt.set(n.p, { at: elapsed + 0.4 + Math.random() * 2.2, up: true });
   }
@@ -4423,7 +4431,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
   /** No rain and no rainbow, at once (a new world; the lighthouse game wants the sky). */
   function clearWeather(): void {
-    if (showerT >= 0 || clearT > 0) skyMood(null);
+    if (showerT >= 0 || clearT > 0 || cloudK > 0) skyMood(null);
+    cloudK = 0;
+    for (const p of players) if (p.underUmbrella) p.setUmbrella(false);
     showerT = -1;
     clearT = 0;
     rainbowAt = -1;
@@ -4458,6 +4468,42 @@ export function startGame(canvas: HTMLCanvasElement): void {
     return !npcs.items.some((n) => n.p.pos.distanceTo(v) < 1.8);
   }
   const STAND_V = new THREE.Vector3();
+
+  /** What a villager says about the weather just now (once each, each time it changes), or null. */
+  function weatherLine(name: string): string | null {
+    const i = Math.max(0, npcs.items.findIndex((n) => n.def.name === name));
+    let phase: string, lines: string[];
+    if (rainbow.out && !rainbow.found) {
+      phase = "rainbow";
+      lines = [
+        "Look, a rainbow! 🌈 They say there's a treasure where it touches the ground. Run and see!",
+        "A rainbow! God put it in the sky as a promise. Can you find where it touches the ground?",
+        "Ooh, all seven colours! Red, orange, yellow, green, blue, indigo, violet. 🌈",
+      ];
+    } else if (showerT >= 0) {
+      phase = "rain";
+      lines = [
+        "Lovely rain! ☔ The flowers and the frogs are so happy.",
+        "\"Who giveth rain upon the earth, and sendeth waters upon the fields.\" (Job 5:10) ☔",
+        "Splish splash! Have you jumped in a puddle yet? 💦",
+        "I love the sound of rain on my umbrella. Pitter, patter, pitter, patter!",
+      ];
+    } else if (puddles.count) {
+      phase = "puddles";
+      lines = ["Have you jumped in a puddle yet? SPLASH! 💦", "Everything smells so fresh after the rain!"];
+    } else if (cloudK > 0) {
+      phase = "clouds";
+      lines = [
+        "Look at those clouds! I think it's going to rain soon. ☁️",
+        "My knees say rain is coming! They're never wrong.",
+        "Can you smell that? Rain's on the way! Better find an umbrella. ☂️",
+      ];
+    } else return null;
+    const key = `${showerNo}:${phase}`;
+    if (weatherSaid.get(name) === key) return null;
+    weatherSaid.set(name, key);
+    return lines[(i + showerNo) % lines.length];
+  }
 
   /** A dozen spots for puddles round the kid: open, flat ground, not in the water, a little apart. */
   function puddleSpots(): THREE.Vector3[] {
@@ -4561,8 +4607,17 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (showerT >= SHOWER_LEN) endShower();
     }
     const raining = showerT >= 0;
-    // the sky greys over in the first seconds, and clears again afterwards
-    if (raining) skyMood(SHOWERY, Math.min(1, showerT / SKY_IN));
+    // clouds gather in the half minute before it rains (a little grey), then it greys over and clears again
+    const soon = showerAt >= 0 && showerAt - elapsed < 25 && !raining && clearT <= 0 && sm.is("playing")
+      && !beacon.active && !storm.active && !stormPending;
+    if (soon) {
+      cloudK = 0.25 * THREE.MathUtils.clamp(1 - (showerAt - elapsed) / 25, 0, 1);
+      skyMood(SHOWERY, cloudK);
+    } else if (cloudK > 0 && !raining && clearT <= 0 && !beacon.active && !storm.active) {
+      cloudK = 0;
+      skyMood(null);
+    }
+    if (raining) skyMood(SHOWERY, rainK0 + (1 - rainK0) * Math.min(1, showerT / SKY_IN));
     else if (clearT > 0) {
       clearT = Math.max(0, clearT - dt);
       if (clearT > 0) skyMood(SHOWERY, clearT / SKY_OUT);
@@ -4573,6 +4628,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
     showerRain.mesh.material.opacity = 0.5 * amt;
     showerRain.mesh.visible = amt > 0.01 && !world.isInside(players[0].pos) && camera.position.y > (world.def.sea ?? -1e9);
     if (showerRain.mesh.visible) showerRain.update(dt, camera.position, flatRight());
+    // the kid gets an umbrella too (put away to ride or sit on anything)
+    players.forEach((p, k) => {
+      const want = raining && !p.riding && !p.seated;
+      if (p.underUmbrella !== want) p.setUmbrella(want, k === 0 ? 0xffd93d : 0x7ad0ff);
+    });
     // the villagers' umbrellas
     for (const [p, u] of umbrellaAt) {
       if (elapsed < u.at) continue;
@@ -6613,6 +6673,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (cmd === "soon" && world.def.showers && showerT < 0) showerAt = elapsed + 0.5;
       if (cmd === "stop") endShower();
       if (cmd === "dry") { puddleDryAt = elapsed; puddleDry = 1; }
+      if (cmd?.startsWith("in:") && world.def.showers && showerT < 0) showerAt = elapsed + Number(cmd.slice(3));
       const k = players[0].pos;
       const under = npcs.items.filter((n) => n.p.underUmbrella).sort((a, b) => a.p.pos.distanceTo(k) - b.p.pos.distanceTo(k));
       const f = rainbow.foot, sea = world.def.sea;
@@ -6624,6 +6685,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
         near: under[0] ? { at: under[0].p.pos.toArray(), over: under[0].p.umbrellaOverHead() } : null,
         rainbow: { out: rainbow.out, found: rainbow.found, foot: f.toArray(), land: sea === undefined || f.y > sea + 0.2 },
         puddles: puddles.debug().map((q) => ({ ...q, land: sea === undefined || q.at[1] > sea + 0.2 })),
+        kidUmbrella: players[0].underUmbrella, kidUmbrellaOver: players[0].umbrellaOverHead(), clouds: cloudK,
+        villager: npcs.items.length ? npcs.items.reduce((a, b) => (b.p.pos.distanceTo(k) < a.p.pos.distanceTo(k) ? b : a)).p.pos.toArray() : null,
       };
     },
     storm: () => ({ active: storm.active, pending: stormPending, t: storm.t, spread: storm.spread(), bg: scene.background instanceof THREE.Color ? scene.background.getHexString() : null }),

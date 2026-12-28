@@ -3,6 +3,18 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: Clouds gather before a shower, villagers talk about the weather, and the kid gets an umbrella (round 8)
+
+- **Why:** a shower that just switches on feels mechanical. Real weather is noticed and talked about, and the people in the world are the best way to show it ("make characters more real"). Kids also want to be part of it.
+- **Clouds gather:** in the half minute before a shower the sky greys a little (up to a quarter of the way to the shower's grey). The rain then carries on from however grey it had got, so the sky never jumps.
+- **Villagers talk about it** (`weatherLine` in `boot.ts`): after hello, a villager mentions the weather when there's some to mention, once each per phase per shower. Otherwise they talk about the lamps as before. Different villagers say different things:
+  - **Before the rain:** "Look at those clouds! I think it's going to rain soon. ☁️", "My knees say rain is coming! They're never wrong."
+  - **During it:** "Lovely rain! ☔ The flowers and the frogs are so happy.", Job 5:10 (KJV), "Splish splash! Have you jumped in a puddle yet? 💦"
+  - **While puddles last:** a nudge to jump in one.
+  - **While the rainbow is out:** "They say there's a treasure where it touches the ground. Run and see!", and the seven colours.
+- **The kid's umbrella:** while it rains, each kid holds one up too: yellow for player 1, sky blue for player 2. It's put away whenever they ride or sit on anything, and comes down when the rain stops. The toast says "Up go the umbrellas! ☂️".
+- **Tests:** `shots-showers.mjs` now brings the shower 14 s forward and checks that the clouds gather first and that a villager mentions the rain coming. It checks the kid's umbrella is held over their head in the rain and goes away after.
+
 ## 2026-12-28: Puddles to jump in after a shower (round 7 of "continue until you are satisfied")
 
 - **Why:** jumping in puddles is one of the simplest joys there is for small children, and a shower is the perfect time for it. It turns the shower into something to do, not just something to watch ("not just walking about").

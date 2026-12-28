@@ -65,9 +65,25 @@ try {
     const bank0 = (await dbg(page)).bank;
     const sky0 = w.bg;
 
-    // (brought forward: it starts the way it would, when its time comes)
-    await wx(page, "soon");
-    w = await waitW(page, (x) => x.raining, 5000);
+    // (brought forward to 14 s from now: it comes the way it would, when its time comes)
+    await wx(page, "in:14");
+    await page.waitForTimeout(6000);
+    w = await wx(page);
+    check(!w.raining && w.clouds > 0.04 && w.mood, "first the clouds gather (the sky greys a little)", `clouds ${w.clouds.toFixed(2)}, raining ${w.raining}`);
+    if (w.villager) {
+      // and the villagers notice (the first time anyone is met they say hello, so ask twice)
+      const [vx, vy, vz] = w.villager;
+      await warp(page, vx + 1.1, vz + 0.6, vy + 0.3);
+      await page.waitForTimeout(500);
+      let said = "";
+      for (let i = 0; i < 2 && !/rain|cloud|umbrella/i.test(said); i++) {
+        await page.keyboard.press("KeyF");
+        await page.waitForTimeout(600);
+        said = await page.evaluate(() => document.getElementById("dialog-text")?.textContent ?? "");
+      }
+      check(/rain|cloud|umbrella/i.test(said), "a villager notices the rain coming", said);
+    }
+    w = await waitW(page, (x) => x.raining, 15000);
     check(w.raining, "a little shower begins when its time comes");
     await page.waitForTimeout(4500);
     w = await wx(page);
@@ -78,6 +94,7 @@ try {
     check(d.toasts.some((t) => /Pitter-patter/.test(t)), "\"Pitter-patter!\"", d.toasts.slice(-1)[0]);
     check(w.villagers > 3 && w.umbrellas >= Math.ceil(w.villagers * 0.8), "the villagers put up their umbrellas", `${w.umbrellas} of ${w.villagers}`);
     check(w.near && w.near.over, "an umbrella is held up over the head", JSON.stringify(w.near));
+    check(w.kidUmbrella && w.kidUmbrellaOver, "the kid gets an umbrella too", `${w.kidUmbrella} ${w.kidUmbrellaOver}`);
     await page.screenshot({ path: shot("rain") });
     {
       const kid = await dbg(page);
@@ -111,7 +128,7 @@ try {
     check(d.toasts.some((t) => /rainbow/i.test(t)), "\"A rainbow! Run to where it touches the ground\"", d.toasts.slice(-1)[0]);
     await page.waitForTimeout(3500);
     w = await wx(page);
-    check(w.umbrellas === 0 && !w.mood && w.bg === sky0, "the umbrellas come down and the sky clears", `${w.umbrellas} up, sky ${w.bg}`);
+    check(w.umbrellas === 0 && !w.kidUmbrella && !w.mood && w.bg === sky0, "the umbrellas come down and the sky clears", `${w.umbrellas} up, the kid's ${w.kidUmbrella}, sky ${w.bg}`);
     // the whole rainbow, from a little way off
     {
       const k = await dbg(page);
