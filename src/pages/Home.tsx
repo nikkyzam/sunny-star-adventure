@@ -50,12 +50,15 @@ export default function Home() {
         </div>
         {/* Shine Levels (src/game/shine.ts): a celebration card, and the book of gifts and the Treasure Shop */}
         <button id="shine-pop" className="shine-pop" aria-label="Wear your new gift" />
+        <div id="seek-count" className="seek-count" aria-live="polite"><div id="seek-big" className="seek-big" /><div id="seek-small" className="seek-small" /></div>
         <div id="shine-book" className="sticker-book shine-book" style={{ display: 'none' }}>
           <div className="sticker-card shine-card">
             <button id="shine-close" className="sticker-close" aria-label="Close">✖</button>
             <h2 id="shine-title">✨ My Shine</h2>
             <div className="shine-bar"><div id="shine-fill" className="shine-fill" /><span id="shine-bar-text" /></div>
             <p id="shine-sub" className="sticker-sub" />
+            <h3 className="shine-h">🌟 My adventures</h3>
+            <div id="shine-stats" className="shine-stats" />
             <h3 className="shine-h">🎁 Shine gifts</h3>
             <div id="shine-gifts" className="sticker-grid shine-grid" />
             <h3 className="shine-h">🛍️ Treasure Shop <span id="shine-coins" /></h3>

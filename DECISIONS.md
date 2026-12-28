@@ -3,6 +3,171 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: Neighbours visit each other (round 17)
+
+- **Why:** villagers stood on their spots all day; even with glances and chats, a village where nobody ever goes anywhere looks like a stage set. People pop round to see each other.
+- **What:** now and then (about one village-life moment in six, at most two at once), a free villager 9–30 m from the kid strolls over to a neighbour 5–16 m away:
+  - at 1.5 m/s, along a walkable line (no walls, drops or deep water), stopping 1.3 m short, as people stand to talk
+  - they turn to each other: "👋 Hello, neighbour!", a wave back, "😄 Come in, come in!", then a couple of chat bubbles
+  - after 6.5 s: "👋 Bye!" and home again (put straight back if that's out of sight and far from the kid)
+  - nobody sets off again for 75 s, so it's never the same two over and over
+- **Who:**
+  - workers, shopkeepers, quest givers, boat folk and anyone the story needs stay put; the neighbour being visited stays put too
+  - 👉 asked of either one gets "😊 I'm visiting a friend!" / "😊 My friend is visiting!"
+- **Code:** two new parade modes, `visit` (stroll to the end) and `chat` (stand and talk, then home with a goodbye), plus a `visit` event when they arrive.
+- **Test:** `shots-village.mjs` starts a visit with the debug hook, then checks the villager sets off, arrives within 2.2 m of the neighbour to chat, and ends up home again. It also takes a side-on picture of the chat.
+
+## 2026-12-28: A kind word about the kid's pet or hat (round 16)
+
+- **Why:** the kid chooses a pet and a hat on the dress-up screen (and earns more as Shine gifts), but nobody in the world ever noticed. Being noticed is what makes characters feel real, and it rewards dressing up.
+- **What:** after hello, and after any weather, lamp rumour or news about the kid's adventures, a villager may say one kind word, once per visit (`kidPraise`). Examples:
+  - "What a lovely puppy! 🐶 I can see they love you."
+  - "Is that your fox? 🦊 How sweet! God made every creature."
+  - "I love your crown! 👑 You look wonderful."
+  - "What a splendid sailor hat! ⚓"
+- **Who says it:**
+  - the kid's friends always do, and about one villager in three
+  - so it stays a nice surprise and villagers keep their own lines
+  - neighbours pick different things (the pet or the hat, and different wording)
+- Every pet and hat has a plain name (husky puppy, little lamb, knight's helmet, star crown…). Nothing is said about the kid's body, skin, hair or clothes: only things they picked to show off.
+- **Test:** `shots-village.mjs` talks to a free villager (one in three) and checks for a kind word.
+
+## 2026-12-28: Villagers glance about, and watch a kid run past (round 15)
+
+- **Why:** a crowd that stares straight ahead until you're 6 m away looks like shop dummies. Real people glance at each other, at something across the field, and turn their heads when a child runs by.
+- **What changed** (`npcs.ts`, `lookFor`), in order of what wins:
+  1. A kid within 6 m: looked at in the face (as before; the body turns too).
+  2. A kid running or riding past within 15 m (faster than 2.5 m/s, smoothed): heads follow them as they go by. Head only, so it reads as noticing, not staring. Only about 3 in 5 villagers do this (chosen by name), so a whole street doesn't turn at once.
+  3. Otherwise, every 1.3–6.5 s a villager picks a glance and turns their head back again:
+     - 30%: at the nearest neighbour's face (within 6 m)
+     - 28%: at something 9 m off, at eye level or up at the sky, within a wide cone in front
+     - otherwise: straight ahead for a while
+- The head turn is the same neck-and-head turn the models already had (±1.1 rad, never behind them), so it can't look broken. Walking villagers and far-off ones (beyond 45 m, which animate less often) don't glance.
+- **Test:** `shots-village.mjs` samples the head turns of the villagers 9–40 m from a kid standing still for 6 s, and checks at least two of them looked about.
+
+## 2026-12-28: 😆 Catch me! (tag with the friends who follow you) (round 14)
+
+- **Why:** running about is what small children love most in a playground, and chasing is the oldest game there is. It's an active game anywhere there's open ground, with nothing to read.
+- **How it plays:** the game button now goes round three friends' games: 🙈 Hide and seek (two or more friends) → 🙌 Copy me → 😆 Catch me → round again. With one friend it's Copy me and Catch me in turn.
+  - The friends (up to three) giggle "😆 Catch me!" and run off, each its own way: 6–10 m away from the kid, zig-zagging off again whenever the kid comes close.
+  - They stay within 22 m of where the game began, never into deep water, up a drop or through a wall (the same walking checks as the parade).
+  - A friend who has got away and stands far off waves "😆 Over here!".
+  - Touch one (within 1.4 m) and they're caught: "😆 You got me!", a dance, and they follow the kid again.
+- **Fair for small legs:**
+  - They run at 4.8 m/s, against the kid's 7.
+  - After about 5 s of being chased they tire ("😮‍💨 Puff, puff!") and slow to 3.7 m/s, so a determined toddler always gets them.
+  - Nobody can be caught in the first 1.2 s, so it's never over before it starts.
+- **The end:**
+  - Everyone caught: +3 play coins and 1 Corinthians 9:24, "So run, that ye may obtain."
+  - After 75 s without catching everyone: "😅 Phew! You caught 2 of 3. Well run!", with no penalty, and everyone comes back to follow.
+  - It stops quietly if the kid rides off, wanders away (34 m) or a storm comes.
+  - Counted in My adventures (😆 Catch me).
+- **Code:** a new parade mode `flee` (a walk along a given line at a given speed that stands at its end). `rejoin` takes over from `unhide`, so both hiders and runners come back the same way.
+- **Tests:** `shots-village.mjs` checks:
+  - after Copy me the button offers Catch me
+  - the start toast
+  - the friends run more than 3.5 m away
+  - a friend chased for a while gets tired
+  - each catch is cheered
+  - the 1 Corinthians toast and +3 coins
+  - the Shine book count
+  - It also takes a picture of the friends running off.
+
+## 2026-12-28: 🙌 Copy me! (follow the leader with the friends who follow you) (round 13)
+
+- **Why:** walking about with a parade is nice, but the friends needed something to *do* together even where there's nowhere to hide. Copy me works anywhere, needs no aiming or speed, and teaches the sticker buttons by playing.
+- **How it plays:** with one or more villagers following, the game button offers "🙌 Copy me". With two or more it takes turns with 🙈 Hide and seek, offering whichever wasn't played last, so both get found.
+  - Over six rounds, a friend does a move: 👋 a wave, ⭐ a star, 🎉 a cheer (both with a happy hop), 💃 a dance, or ⬆️ a jump. They show it in a bubble ("💃 Dance!").
+  - The kid copies with the same button: stickers 1, 2 and 5, dance 7 or Space on a keyboard; on a phone, the same sticker buttons and JUMP.
+  - With several friends, they take turns leading.
+- **Kind to small players:**
+  - A wrong move gets "🙂 Try again!" and the right button starts to glow: a slow grow-and-shrink, never a flash.
+  - The button also glows after 2.6 s of waiting. After 7 s the friend shows the move again ("👀 Like this!"), then moves on with "🙂 Next one!".
+  - No penalties and no timer on screen.
+- **The end:** everyone dances. Four or more copied: +3 play coins and Ephesians 5:1, "Be ye therefore followers of God, as dear children." Fewer: "Well done! Play again any time." Games are counted (`copyGames`) in My adventures (🙌).
+- During the game, the wave, star and cheer stickers count as moves and don't set off the usual villager answers, and the kid's dance doesn't start a dance party.
+- **Tests:** `shots-village.mjs` checks:
+  - after hide and seek the button offers Copy me
+  - the start toast
+  - a wrong move gets "Try again" with a glowing button
+  - all six moves copied
+  - the leader's happy hop
+  - the Ephesians toast and +3 coins
+  - the count in the Shine book
+  - It also takes a side-on picture of a friend doing a move.
+
+## 2026-12-28: The pet sniffs out hiders, and villagers have heard what the kid has done (round 12)
+
+- **The pet helps at hide and seek:** after 35 s of looking, the kid's pet (everyone starts with a puppy) sniffs out whoever is still hiding nearest. It runs to them with a happy chirp ("🐾 Sniff, sniff… your pet has found someone! Follow them!"), then spins when it gets there. It does this again every 16 s.
+  - Pets jump straight to the kid when more than 14 m away, so the pet is led there a few metres at a time and never just appears beside the hider.
+  - Hiding giggles still come first, at 25 s.
+- **Villagers have heard about the kid** (`kidNews`): after hello, when there's no weather or lamp news to share, a villager mentions something the kid has done. Each villager says one thing per visit, and different villagers pick different things:
+  - "I heard you've found 3 rainbows! God always keeps His promises. 🌈"
+  - "Was that you splashing in all those puddles?"
+  - "I heard you found everyone at hide and seek!"
+  - "The sailors say you guided 5 boats home…"
+  - "Everyone's talking about you: 4 friends!"
+  - "6 jobs done! You're such a good helper."
+  - Only things the kid has actually done are mentioned, so the village feels like one place that notices and is proud of them.
+- **Tests:** `shots-village.mjs` skips ahead to the sniffing and checks the pet runs toward a hider (with the toast). It checks a villager mentions the hide and seek win after hello.
+
+## 2026-12-28: Village life from a distance, friends who say hello, and "My adventures" in the Shine book (round 11)
+
+- **Why:** more of "make characters more real" and "draw and keep players on". A village where everyone stands still facing the same way, until you walk right up to them, doesn't feel lived in. And the things a kid has done (friends made, rainbows found, games won) were only ever mentioned once in a toast.
+- **Which way villagers face** (`npcs.build`): before anyone comes close, each villager faces a neighbour standing within 5 m, as if chatting. Otherwise they face roughly where kids arrive, each a little differently. Before, everyone was created facing the same way (north).
+- **Village life** (`updateVillageLife`): every couple of seconds, someone 9–30 m from the kid does something small. The distance means it's seen across the field and never gets in the way of talking or tests.
+  - **A snack or a drink:** the hand comes up to the mouth.
+  - **A wave across the field:** only from someone the kid has met this visit or made a friend of. They turn to face the kid first.
+  - **A little chat:** two neighbours turn to each other and swap sticker bubbles ("🌸 Lovely day!", "🐟 Big fish today!", "🙏 God is good!"…).
+  - Nobody walking with the kid, hiding, under an umbrella or busy with a gesture is picked. A new `turnTo` lets a villager turn smoothly when the kid isn't close.
+- **Friends say hello:** the first time each visit that the kid comes within 6 m of a friend (❤️), the friend waves and says "👋 Hi, friend!".
+- **My adventures** (Shine book): a row of chips under the Shine bar shows lamps home (of 9), friends, rainbows, big splashes, hide and seek games won, boats guided home, jobs done, Daily Stars and castle stickers (of 20). Zeros are shown softly, as a gentle invitation, never a warning; everything is counted on this device only.
+- **Tests:**
+  - `shots-village.mjs` checks the Shine book shows a friend, a hide and seek win and 0/9 lamps (`99-village-adventures.png`).
+  - On a phone, it checks that a friend from before waves hello on meeting.
+
+## 2026-12-28: Hide and seek with the villagers following (round 10)
+
+- **Why:** hide and seek is the game every young child knows. It's "not just walking about" in the purest way: looking, peeking round corners, the thrill of finding someone. It builds on the villagers who now follow the kid.
+- **How it plays:**
+  - **Starting:** with two or more villagers following, the use button offers "🙈 Hide and seek".
+  - **Counting:** the screen goes dark while the kid counts to ten with their eyes shut ("No peeking!", 5 s, and the kid can't move). Each friend says "🙈 OK!" and slips away to hide.
+  - **Seeking:** "Ready or not, here I come!" A friend is found when the kid gets close, or sees them on screen (not behind anything) for a moment. They say "😄 You found me!" and follow again.
+  - **The end:** finding everyone brings +5 play coins and Matthew 7:7 ("Seek, and ye shall find."), and games won are counted on this device.
+  - **Hints:** after 25 s, anyone still hidden giggles now and then ("👀 Hee hee!" in a bubble that shows through walls, with a giggle sound).
+  - **No pressure:** after 2½ minutes, or if the kid goes far away or rides off, the game ends gently ("👋 Here I am!") with nothing lost.
+- **Hiding places** (`hidingSpots` in `boot.ts`): just behind a building, wall, hedge or stall that's taller than a person, 6–30 m away, on the far side from the kid, or a little round to either side.
+  - The spot must be on dry ground the kid can reach and not indoors. It must be clear of walls and other people, at least 4 m from other hiding places, and out of sight of both the kid's eyes and the camera (head and knees).
+  - Sight is checked with a ray against the world's solid boxes.
+  - A hider's name tag is hidden while they hide: at 2.3 m up it would peek over a hedge.
+- **Tests:** `shots-village.mjs` checks the offer, the dark counting screen, that the kid can't walk off while counting, that every friend is out of sight at their spot, "Ready or not", finding each one (cheered), and Matthew 7:7 with +5. Pictures: `99-village-counting.png`, `99-village-hiding.png`.
+
+## 2026-12-28: The villagers answer the kid's stickers: they come along, run to help, dance along and make friends (round 9)
+
+- **Why:** the user asked to "make characters more real" and for "not just walking about". Villagers only ever stood on their spot and turned to face the kid. Most children play offline, where five of the seven sticker buttons (⭐ 👉 🆘 🎉 ❤️ and 💃) did nothing but put a bubble over the kid's own head. Now every button is a way to play with the villagers, with no typing: they answer in short fixed sticker phrases.
+- **What each button does:**
+  - **👉 Follow me!** The nearest villager within 8 m says "👍 OK!" and comes along. Up to five can follow, two by two behind the kid. Three make a parade, with Psalm 133:1 ("Behold, how good and how pleasant it is for brethren to dwell together in unity!").
+    - **Who can't come:** people at work stay put: shopkeepers and job givers ("💼 Sorry, I'm working!"), Skipper Sue ("⛵ I must mind my boat!"), quest givers, whoever the story needs just now, and Goliath.
+    - **Going home:** after 75 s they say "👋 Bye!" with a wave and walk home. They also turn back if the kid rides off, swims or is carried more than 20 m away, or stays on a ride for 25 s.
+  - **🆘 Help!** The nearest villager within 15 m who has a clear way across says "💛 Coming!" and runs over. They pat the kid on the shoulder and say "Are you all right? There, there…". If a heart is missing, they give one back (at most once a minute). The first time brings Galatians 6:2.
+  - **❤️ Friends!** The nearest villager answers "❤️ Friends!" and becomes the kid's friend. Friends are counted once each, on this device. The first brings Proverbs 17:17; 5, 10, 25 and 50 friends bring +5 play coins once each.
+  - **💃 Dance:** everyone within 10 m joins in. Three or more make a dance party, with confetti and Psalm 149:3 the first time.
+  - **👋 Hi!** Villagers close by wave back with a real wave (the hand up beside the head, three waves), and the nearest two say "👋 Hi!" ("👋 Hi, friend!" to a friend). The kid waves too, and so does a friend's kid online.
+  - **🎉 Yay! and ⭐ Wow!** Villagers cheer, or say "⭐ Wow!".
+- **How they walk** (`parade.ts`): everyone walks a path of points half a metre apart, with no path-finding.
+  - A follower walks the short straight line from home to the kid (only if it's clear of walls, drops and deep water), then the kid's own footsteps, so they go round corners the way the kid did.
+  - The kid's steps are only recorded on foot and out of deep water.
+  - They walk a step to either side of the path. This keeps the middle clear: the first test pictures showed a follower straight behind the kid hiding them from the camera. The side spot is only used where there's room to stand.
+  - Going home, they walk the same path back with any loops cut out. Anyone walking home who is out of sight and 14 m behind the kid is simply put back.
+- **Not done:** villagers still don't stroll about on their own. Jobs, quests, the story arrow and many tests rely on them standing at their spots; a follower is only away for a minute or so, by the kid's choice.
+- **Tests:** new `shots-village.mjs`.
+  - **Parade:** three villagers joining one by one (with the parade toast); walking behind the kid two by two; nobody between the camera and the kid.
+  - **Stickers:** the kid and the villagers waving; the dance party; a friend counted only once.
+  - **Going home:** followers turning back when the kid goes far away, and all getting home.
+  - **🆘 Help:** someone running over and giving a heart with Galatians 6:2.
+  - **Workers and phones:** a job giver staying at work; 👉 on a phone's sticker bar.
+  - **Pictures:** `99-village-*.png`.
+
 ## 2026-12-28: Clouds gather before a shower, villagers talk about the weather, and the kid gets an umbrella (round 8)
 
 - **Why:** a shower that just switches on feels mechanical. Real weather is noticed and talked about, and the people in the world are the best way to show it ("make characters more real"). Kids also want to be part of it.

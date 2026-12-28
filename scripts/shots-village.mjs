@@ -1,0 +1,540 @@
+/**
+ * shots-village.mjs — the villagers answer the kid's stickers (parade.ts).
+ * On Adventure Island: "👉 Follow me!" near villagers and they come along, three make a parade, and
+ * they walk behind the kid in a line along the kid's own path. 💃 with three or more close by is a
+ * dance party. 👋 and the villagers wave back (a real wave, the kid waves too). ❤️ makes a friend
+ * (counted once each, on this device). 🆘 and someone runs over with a pat on the shoulder and a heart.
+ * Shopkeepers and job givers stay at work. When the kid goes far away the followers say bye and go home.
+ * No errors. Pictures: 99-village-*.png. DIST=dist-x to test another build.
+ */
+import { chromium } from "playwright";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const DIST = join(ROOT, process.env.DIST ?? "dist");
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
+const server = createServer(async (req, res) => {
+  try {
+    let raw = req.url.split("?")[0];
+    if (raw === "/") raw = "/index.html";
+    const file = resolve(DIST, "." + decodeURIComponent(raw));
+    if (file !== DIST && !file.startsWith(DIST + sep)) { res.writeHead(403).end(); return; }
+    res.writeHead(200, { "content-type": MIME[extname(file)] || "application/octet-stream" }).end(await readFile(file));
+  } catch { res.writeHead(404).end(); }
+});
+await new Promise((r) => server.listen(0, r));
+const port = server.address().port;
+const browser = await chromium.launch({ args: ["--no-sandbox", "--use-angle=metal", "--enable-gpu"] });
+const errors = [];
+let fails = 0;
+const check = (ok, what, info = "") => { console.log(`${ok ? "PASS" : "FAIL"}  ${what}${info ? " — " + info : ""}`); if (!ok) fails++; };
+const shot = (name) => join(ROOT, `verification-shots/99-village-${name}.png`);
+
+async function open(level, viewport = { width: 1000, height: 640 }) {
+  const ctx = await browser.newContext({ viewport });
+  await ctx.addInitScript(() => { localStorage.setItem("game.profile", JSON.stringify({ skin: 1, body: 1, clothes: 2, hair: 1 })); });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(String(e.stack || e)));
+  await page.goto(`http://127.0.0.1:${port}/?level=${level}&time=day&season=none&story=0`, { waitUntil: "load" });
+  await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 120000 });
+  await page.click("[data-action=play]");
+  await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 60000 });
+  await page.waitForTimeout(1500);
+  return { ctx, page };
+}
+const vg = (page, cmd) => page.evaluate((c) => window.__gameDebug().village(c), cmd ?? null);
+const dbg = (page) => page.evaluate(() => { const d = window.__gameDebug(); return { px: d.px, py: d.py, pz: d.pz, bank: d.bank, toasts: d.toasts, use: d.use }; });
+const warp = (page, x, z, y) => page.evaluate(([x, z, y]) => window.__gameDebug().warp(x, z, y), [x, z, y]);
+const lookAt = (page, eye, at, fov = 50) => page.evaluate(([eye, at, fov]) => {
+  window.__filmCam = (c) => { c.fov = fov; c.position.set(eye[0], eye[1], eye[2]); c.lookAt(at[0], at[1], at[2]); };
+}, [eye, at, fov]);
+const freeCam = (page) => page.evaluate(() => { window.__filmCam = undefined; });
+const lastToast = async (page) => { const t = (await dbg(page)).toasts; return t[t.length - 1] ?? ""; };
+const hasToast = async (page, re) => (await dbg(page)).toasts.some((t) => re.test(t));
+const dist2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+const press = async (page, key, n = 1) => { for (let i = 0; i < n; i++) { await page.keyboard.press(key); await page.waitForTimeout(350); } };
+
+try {
+  const { ctx, page } = await open(9);
+  let v = await vg(page);
+  const free = v.villagers.filter((n) => n.can);
+  check(v.villagers.length > 10 && free.length >= 3, "Adventure Island has villagers who can come along", `${free.length} of ${v.villagers.length}`);
+
+  // ── villagers glance about (at a neighbour, at something far off) while the kid stands well away ──
+  {
+    const k0 = await dbg(page);
+    const watch = v.villagers.filter((n) => { const d = dist2(n.at, [k0.px, 0, k0.pz]); return d > 9 && d < 40; }).map((n) => n.name);
+    const yaws = async () => Object.fromEntries((await page.evaluate(() => window.__gameDebug().heads())).filter(([n]) => watch.includes(n)));
+    const seen = new Map();
+    for (let i = 0; i < 12; i++) {
+      for (const [n, y] of Object.entries(await yaws())) {
+        const s = seen.get(n) ?? { lo: y, hi: y };
+        seen.set(n, { lo: Math.min(s.lo, y), hi: Math.max(s.hi, y) });
+      }
+      await page.waitForTimeout(500);
+    }
+    const moved = [...seen].filter(([, s]) => s.hi - s.lo > 0.15).map(([n]) => n);
+    check(moved.length >= 2, "villagers glance about now and then (heads turning)", `${moved.length} of ${watch.length}: ${moved.slice(0, 4).join(", ")}`);
+  }
+
+  // ── village life: someone strolls over to visit a neighbour, they chat, and they walk home ──
+  {
+    await vg(page, "visit");
+    let vv = null;
+    const tv0 = Date.now();
+    // (one may have set off by itself already: any visit will do, on its way or chatting)
+    while (Date.now() - tv0 < 6000) { const all = (await vg(page)).visits ?? []; vv = all.find((x) => x.mode === "visit") ?? all[0]; if (vv) break; await page.waitForTimeout(250); }
+    check(!!vv && (vv.mode === "visit" || vv.mode === "chat"), "now and then a villager strolls over to visit a neighbour", vv ? `${vv.who} → ${vv.to} (${vv.mode})` : "none");
+    if (vv) {
+      let arrived = null;
+      const ta = Date.now();
+      while (Date.now() - ta < 20000) {
+        const x = (await vg(page)).visits?.find((y) => y.who === vv.who);
+        if (x?.mode === "chat") { arrived = x; break; }
+        await page.waitForTimeout(300);
+      }
+      check(!!arrived && dist2(arrived.at, arrived.pal) < 2.2, "they get there and stop for a chat", arrived ? `${dist2(arrived.at, arrived.pal).toFixed(1)} m apart` : "never got there");
+      if (arrived) {
+        // a picture of the two of them chatting, from the side
+        const mx = (arrived.at[0] + arrived.pal[0]) / 2, mz = (arrived.at[2] + arrived.pal[2]) / 2;
+        const ex = arrived.pal[0] - arrived.at[0], ez = arrived.pal[2] - arrived.at[2], el = Math.hypot(ex, ez) || 1;
+        // (from a little higher, over signs and fences, once the day's challenge note has gone)
+        for (let i = 0; i < 16 && (await page.evaluate(() => document.getElementById("toast")?.classList.contains("show"))); i++) await page.waitForTimeout(250);
+        await page.waitForTimeout(300);
+        await lookAt(page, [mx - (ez / el) * 5, arrived.at[1] + 3.3, mz + (ex / el) * 5], [mx, arrived.at[1] + 1.0, mz], 50);
+        await page.waitForTimeout(250);
+        await page.screenshot({ path: shot("visit") });
+        await freeCam(page);
+        // and home again
+        const th = Date.now();
+        let back = false;
+        while (Date.now() - th < 40000) {
+          if (!(await vg(page)).visits.some((y) => y.who === vv.who)) { back = true; break; }
+          await page.waitForTimeout(500);
+        }
+        await page.waitForTimeout(600); // (put back out of sight: a moment to settle on the spot)
+        const hv = (await vg(page)).villagers.find((y) => y.name === vv.who);
+        check(back && dist2(hv.at, hv.home) < 0.6, "then they walk home again", `${vv.who} ${dist2(hv.at, hv.home).toFixed(1)} m from home`);
+      }
+    }
+    // (no more visits from here on: the rest of the test needs the villagers where it expects them)
+    await vg(page, "visits-off");
+  }
+
+  // ── a kind word: villagers notice the kid's pet or hat (one in three, after hello) ──
+  {
+    const vi = v.villagers.findIndex((x, i) => i % 3 === 0 && x.can);
+    if (vi >= 0) {
+      const who = v.villagers[vi];
+      await warp(page, who.home[0] + 1.4, who.home[2], who.home[1] + 0.4);
+      await page.waitForTimeout(700);
+      let said = "";
+      for (let i = 0; i < 4 && !/lovely|sweet|love your|splendid/i.test(said); i++) {
+        await page.keyboard.press("KeyF");
+        await page.waitForTimeout(450);
+        said = await page.evaluate(() => document.getElementById("dialog-text")?.textContent ?? "");
+      }
+      check(/lovely|sweet|love your|splendid/i.test(said), "villagers notice the kid's pet or hat (a kind word)", `${who.name}: ${said}`);
+    }
+  }
+
+  // ── a parade: three villagers a short walk apart; 👉 by each in turn ──
+  let best = null;
+  for (const a of free) {
+    const b = free.filter((x) => x !== a && Math.abs(x.home[1] - a.home[1]) < 1.5).sort((x, y) => dist2(x.home, a.home) - dist2(y.home, a.home))[0];
+    if (!b) continue;
+    const c = free.filter((x) => x !== a && x !== b && Math.abs(x.home[1] - b.home[1]) < 1.5).sort((x, y) => dist2(x.home, b.home) - dist2(y.home, b.home))[0];
+    if (!c) continue;
+    const len = dist2(a.home, b.home) + dist2(b.home, c.home);
+    if (!best || len < best.len) best = { a, b, c, len };
+  }
+  check(!!best && best.len < 50, "three villagers who can come along live a short walk apart", best ? `${best.a.name}, ${best.b.name}, ${best.c.name}: ${best.len.toFixed(1)} m` : "");
+  /** Walk the kid (in small steps) to 1.6 m short of a villager's spot. */
+  const walkTo = async (to) => {
+    const k = await dbg(page);
+    const dx = to.home[0] - k.px, dz = to.home[2] - k.pz, dl = Math.hypot(dx, dz);
+    const n = Math.max(1, Math.ceil((dl - 1.6) / 1.5));
+    for (let i = 1; i <= n; i++) {
+      const f = ((dl - 1.6) * i) / n / dl;
+      await warp(page, k.px + dx * f, k.pz + dz * f, Math.max(k.py, to.home[1]) + 0.4);
+      await page.waitForTimeout(260);
+    }
+    await page.waitForTimeout(400);
+  };
+  if (best) {
+    const b1 = best.b, b2 = best.c;
+    const ax = best.b.home[0] - best.a.home[0], az = best.b.home[2] - best.a.home[2], al = Math.hypot(ax, az) || 1;
+    await warp(page, best.a.home[0] + (ax / al) * 1.6, best.a.home[2] + (az / al) * 1.6, best.a.home[1] + 0.4);
+    await page.waitForTimeout(800);
+    await press(page, "Digit3");
+    v = await vg(page);
+    check(v.followers === 1 && (await hasToast(page, /is coming with you/)), "👉 Follow me! A villager comes along", `${v.followers} following · ${await lastToast(page)}`);
+    await walkTo(b1);
+    await press(page, "Digit3");
+    await walkTo(b2);
+    await press(page, "Digit3");
+    await page.waitForTimeout(400);
+    v = await vg(page);
+    check(v.followers === 3, "more villagers join in", `${v.followers} following: ${v.walks.map((w) => `${w.name} ${w.mode} ${w.kid.toFixed(1)} m`).join(", ")}`);
+    if (v.followers >= 3) check(await hasToast(page, /A parade!/), "three make a parade (Psalm 133:1)", await lastToast(page));
+
+    // walk off: they follow along the kid's path, in a line
+    const k0 = await dbg(page);
+    await page.keyboard.down("KeyW");
+    await page.waitForTimeout(2600);
+    await page.keyboard.up("KeyW");
+    await page.waitForTimeout(1800);
+    const k1 = await dbg(page);
+    v = await vg(page);
+    const moved = Math.hypot(k1.px - k0.px, k1.pz - k0.pz);
+    const fol = v.walks.filter((w) => w.mode === "follow");
+    const kids = fol.map((w) => w.kid.toFixed(1));
+    check(moved > 5 && fol.length >= 2 && fol.every((w) => w.kid < 7.5 && dist2(w.at, w.home) > 3), "they walk behind the kid", `kid moved ${moved.toFixed(1)} m; behind by ${kids.join(", ")} m; from home ${fol.map((w) => dist2(w.at, w.home).toFixed(1)).join(", ")} m`);
+    const apart = fol.every((a, i) => fol.every((b, j) => j <= i || dist2(a.at, b.at) > 0.7));
+    check(apart, "two by two, not in a heap", fol.map((w) => w.at.map((x) => x.toFixed(1)).join(",")).join(" · "));
+    // (the middle stays clear: nobody right behind the kid, where the camera looks along at them)
+    const cam = v.cam;
+    const kk = [k1.px, k1.py, k1.pz];
+    if (cam) {
+      const cx = cam[0] - kk[0], cz = cam[2] - kk[2], cl = Math.hypot(cx, cz) || 1;
+      const inWay = fol.filter((w) => { const ax = w.at[0] - kk[0], az = w.at[2] - kk[2]; const along = (ax * cx + az * cz) / cl; const off = Math.abs(ax * cz - az * cx) / cl; return along > 0.5 && along < cl && off < 0.45; });
+      check(inWay.length === 0, "nobody walks between the camera and the kid", inWay.map((w) => w.name).join(", "));
+    }
+
+    // a picture from in front and above, looking back along the parade (once the message has gone)
+    await page.waitForTimeout(2500);
+    const k = kk;
+    const back = fol.length ? fol.reduce((a, b) => (a.kid > b.kid ? a : b)).at : [k[0], k[1], k[2] - 4];
+    const ux = k[0] - back[0], uz = k[2] - back[2], ul = Math.hypot(ux, uz) || 1;
+    await lookAt(page, [k[0] + (ux / ul) * 6.5 + (uz / ul) * 2.2, k[1] + 3.6, k[2] + (uz / ul) * 6.5 - (ux / ul) * 2.2], [(k[0] + back[0]) / 2, k[1] + 1.2, (k[2] + back[2]) / 2], 55);
+    await press(page, "Digit1");
+    await page.waitForTimeout(350);
+    v = await vg(page);
+    const waving = v.villagers.filter((n) => n.gesture === "wave").length;
+    check(waving >= 1 && v.kidGesture === "wave", "👋 the kid waves, and the villagers wave back", `${waving} waving, the kid: ${v.kidGesture}`);
+    await page.screenshot({ path: shot("parade") });
+
+    // 💃 everyone dances: a dance party
+    await press(page, "Digit7");
+    await page.waitForTimeout(900);
+    check(await hasToast(page, /dance party/i), "💃 three or more dancing make a dance party (Psalm 149:3)", await lastToast(page));
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: shot("dance") });
+    await freeCam(page);
+
+    // ❤️ friends, once each
+    await press(page, "Digit6");
+    v = await vg(page);
+    check(v.friends === 1 && (await hasToast(page, /friends now/)), "❤️ makes a friend (Proverbs 17:17)", `${v.friends} · ${await lastToast(page)}`);
+    await press(page, "Digit6");
+    v = await vg(page);
+    check(v.friends === 1, "the same friend only counts once", `${v.friends}`);
+    const tags = v.villagers.filter((x) => /❤️/.test(x.tag ?? "")).map((x) => x.tag);
+    check(tags.length === 1, "a friend's name tag wears a heart", tags.join(", "));
+
+    // 🙈 hide and seek with the friends following
+    v = await vg(page);
+    const use = await page.evaluate(() => window.__gameDebug().use ?? "");
+    check(v.followers >= 2 && /Hide and seek/.test(use), "with friends following, there's 🙈 Hide and seek to play", `${v.followers} following, offered "${use}"`);
+    const bank0 = (await dbg(page)).bank;
+    await page.keyboard.press("KeyE");
+    await page.waitForTimeout(700);
+    v = await vg(page);
+    const dark = await page.evaluate(() => document.getElementById("seek-count")?.classList.contains("show") ?? false);
+    check(v.seek?.phase === "count" && dark, "the kid shuts their eyes and counts (the screen goes dark)", JSON.stringify(v.seek && { phase: v.seek.phase, n: v.seek.hiders.length }));
+    const c0 = await dbg(page);
+    await page.keyboard.down("KeyW");
+    await page.waitForTimeout(900);
+    await page.keyboard.up("KeyW");
+    const c1 = await dbg(page);
+    check(Math.hypot(c1.px - c0.px, c1.pz - c0.pz) < 0.2, "no walking off while counting", `${Math.hypot(c1.px - c0.px, c1.pz - c0.pz).toFixed(2)} m`);
+    await page.screenshot({ path: shot("counting") });
+    const t0s = Date.now();
+    while (Date.now() - t0s < 8000 && (await vg(page)).seek?.phase === "count") await page.waitForTimeout(200);
+    await page.waitForTimeout(300);
+    v = await vg(page);
+    const hiders = v.seek?.hiders ?? [];
+    check(v.seek?.phase === "seek" && (await hasToast(page, /Ready or not/)), "ready or not, here I come!", await lastToast(page));
+    check(hiders.length >= 2 && hiders.every((h) => h.hidden && dist2(h.at, h.spot) < 0.3), "they're hiding out of sight, behind walls and houses", hiders.map((h) => `${h.name} ${h.hidden ? "hidden" : "IN SIGHT"} ${dist2(h.at, h.spot).toFixed(1)} m from the spot`).join(", "));
+    if (hiders.length) {
+      // two pictures: what the kid sees (just a wall), and round the back (there they are!)
+      const h0 = hiders[0], kq = await dbg(page);
+      const hx = h0.spot[0] - kq.px, hz = h0.spot[2] - kq.pz, hl = Math.hypot(hx, hz) || 1;
+      await lookAt(page, [kq.px - (hx / hl) * 2.6 + (hz / hl) * 0.7, kq.py + 2.2, kq.pz - (hz / hl) * 2.6 - (hx / hl) * 0.7], [h0.spot[0], h0.spot[1] + 1.2, h0.spot[2]], 60);
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: shot("hiding-kid") });
+      await lookAt(page, [h0.spot[0] + (hx / hl) * 3.4 - (hz / hl) * 1.6, h0.spot[1] + 2.1, h0.spot[2] + (hz / hl) * 3.4 + (hx / hl) * 1.6], [h0.spot[0] - (hx / hl) * 0.8, h0.spot[1] + 1.1, h0.spot[2] - (hz / hl) * 0.8], 55);
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: shot("hiding") });
+      await freeCam(page);
+    }
+    // a while later the pet sniffs one out: it runs toward them
+    if (hiders.length) {
+      const p0 = (await vg(page)).pet;
+      const near = [...hiders].sort((a, b) => dist2(a.spot, [kk[0], 0, kk[2]]) - dist2(b.spot, [kk[0], 0, kk[2]]));
+      await vg(page, "sniff");
+      await page.waitForTimeout(3500);
+      v = await vg(page);
+      const target = v.sniff ? [v.sniff.to[0], 0, v.sniff.to[1]] : near[0].spot;
+      const before = dist2(p0, target), after = dist2(v.pet, target);
+      check(!!v.sniff && (after < before - 2 || v.sniff.found) && (await hasToast(page, /Sniff, sniff/)), "🐾 the pet sniffs out someone hiding, and runs to them", `pet ${before.toFixed(1)} → ${after.toFixed(1)} m from them${v.sniff?.found ? " (there!)" : ""}`);
+    }
+    // find them one by one
+    for (const h of hiders) {
+      await warp(page, h.spot[0] + 1.4, h.spot[2], h.spot[1] + 0.4);
+      await page.waitForTimeout(900);
+    }
+    await page.waitForTimeout(500);
+    v = await vg(page);
+    const bank1 = (await dbg(page)).bank;
+    check(!v.seek && v.hideSeekWon === 1 && (await hasToast(page, /You found everyone!.*Matthew 7:7/)), "found everyone: Matthew 7:7", await lastToast(page));
+    check(bank1 - bank0 === 5, "and +5 play coins", `${bank0} → ${bank1}`);
+    check((await dbg(page)).toasts.some((t) => /You found .*more to find/.test(t)), "each one found is cheered", (await dbg(page)).toasts.filter((t) => /found/.test(t)).join(" | "));
+    // and the villagers have heard about it (after hello, the next thing they say)
+    await page.waitForTimeout(1200);
+    let heard = "";
+    for (let i = 0; i < 3 && !/hide and seek/.test(heard); i++) {
+      await page.keyboard.press("KeyF");
+      await page.waitForTimeout(500);
+      heard = await page.evaluate(() => document.getElementById("dialog-text")?.textContent ?? "");
+    }
+    check(/hide and seek/.test(heard), "a villager has heard about the kid's hide and seek win", heard);
+
+    // (the test hopped from hider to hider, which looks like a kid zooming off, so the friends found
+    // first went home: gather the three again, walking, the way a kid would)
+    await warp(page, best.a.home[0] + (ax / al) * 1.6, best.a.home[2] + (az / al) * 1.6, best.a.home[1] + 0.4);
+    const tw = Date.now();
+    // (neighbours out visiting don't count: just the three)
+    const three = [best.a.name, b1.name, b2.name];
+    while (Date.now() - tw < 25000 && (await vg(page)).walks.some((w) => three.includes(w.name))) await page.waitForTimeout(500);
+    await page.waitForTimeout(400);
+    await press(page, "Digit3");
+    await walkTo(b1);
+    await press(page, "Digit3");
+    await walkTo(b2);
+    await press(page, "Digit3");
+    await page.waitForTimeout(1200);
+
+    // 🙌 Copy me!: the game button takes turns, so after hide and seek it offers Copy me
+    let cd = await dbg(page);
+    check(cd.use === "Copy me", "after hide and seek, the button offers 🙌 Copy me", `offered "${cd.use}"`);
+    const coins0 = cd.bank;
+    await page.keyboard.press("KeyE");
+    await page.waitForTimeout(300);
+    check(await hasToast(page, /Copy me! Watch/), "🙌 Copy me! starts: watch your friends and do the same", (await dbg(page)).toasts.filter((t) => /Copy me/.test(t))[0]);
+    const KEY = { wave: "Digit1", star: "Digit2", yay: "Digit5", dance: "Digit7", jump: "Space" };
+    let copied = 0, wrongTried = false, wrongOk = false, glow = null, pic = false, lastRound = -1, hopped = false;
+    const leadersSeen = new Set();
+    const tc = Date.now();
+    while (Date.now() - tc < 45000) {
+      const v = await vg(page);
+      if (!v.copy) break;
+      if ((v.copy.phase === "show" || v.copy.phase === "wait") && v.copy.round !== lastRound) {
+        const lead = v.villagers.find((x) => x.name === v.copy.leaders[v.copy.round % v.copy.leaders.length]);
+        if (lead) leadersSeen.add(lead.name);
+        if (["star", "yay", "jump"].includes(v.copy.move) && !hopped && lead) {
+          // (a happy hop: the leader's feet leave the ground)
+          let top = 0;
+          for (let i = 0; i < 6; i++) { const w = await vg(page); const l = w.villagers.find((x) => x.name === lead.name); top = Math.max(top, l.at[1] - lead.home[1]); await page.waitForTimeout(40); }
+          hopped = top > 0.2 || hopped;
+        }
+        const toastUp = await page.evaluate(() => document.getElementById("toast")?.classList.contains("show"));
+        if (!pic && lead && v.copy.round >= 3 && (!toastUp || v.copy.round >= 5)) {
+          // a picture from the side: the leader doing the move, the kid watching
+          const kq = await dbg(page);
+          const dx = kq.px - lead.at[0], dz = kq.pz - lead.at[2], dl = Math.hypot(dx, dz) || 1;
+          const mx = (kq.px + lead.at[0]) / 2, mz = (kq.pz + lead.at[2]) / 2;
+          await lookAt(page, [mx - (dz / dl) * 4.6 + (dx / dl) * 1.4, kq.py + 2.1, mz + (dx / dl) * 4.6 + (dz / dl) * 1.4], [mx, kq.py + 1.1, mz], 55);
+          await page.waitForTimeout(250);
+          await page.screenshot({ path: shot("copy") });
+          await freeCam(page);
+          pic = true;
+        }
+        if (!wrongTried) {
+          wrongTried = true;
+          await page.keyboard.press(KEY[v.copy.move === "star" ? "wave" : "star"]);
+          await page.waitForTimeout(250);
+          const w = await vg(page);
+          wrongOk = w.copy?.note === "try" && w.copy?.miss === 1;
+          glow = w.copy?.hint;
+        }
+        await page.keyboard.press(KEY[v.copy.move]);
+        await page.waitForTimeout(200);
+        const r = await vg(page);
+        if (!r.copy || r.copy.note === "yes") { copied++; lastRound = v.copy.round; }
+        if (!r.copy) break;
+      }
+      await page.waitForTimeout(120);
+    }
+    check(wrongOk, "a wrong move gets a kind 🙂 Try again, and the right button glows", `glowing: ${glow}`);
+    check(copied === 6, "the kid copies all six moves (a wave, a star, a cheer, a dance, a jump…)", `${copied} of 6`);
+    check(leadersSeen.size >= 2, "the friends take turns to lead", [...leadersSeen].join(", "));
+    check(hopped, "the friends do happy hops", String(hopped));
+    await page.waitForTimeout(1500);
+    cd = await dbg(page);
+    check(await hasToast(page, /You copied 6 of 6 moves! \+3 .*Ephesians 5:1/), "six of six: Ephesians 5:1", cd.toasts.filter((t) => /copied/.test(t))[0]);
+    check(cd.bank === coins0 + 3, "and +3 play coins", `${coins0} → ${cd.bank}`);
+    check((await vg(page)).copyGames === 1 && !(await vg(page)).copy, "the game is over, and counted", JSON.stringify({ games: (await vg(page)).copyGames }));
+
+    // 😆 Catch me!: the button's next game; the friends run off and the kid chases them
+    await page.waitForTimeout(700);
+    cd = await dbg(page);
+    check(cd.use === "Catch me", "after Copy me, the button offers 😆 Catch me", `offered "${cd.use}"`);
+    const coinsT = cd.bank, kt = [cd.px, cd.py, cd.pz];
+    await page.keyboard.press("KeyE");
+    await page.waitForTimeout(900);
+    let tv = await vg(page);
+    check(!!tv.tag && (await hasToast(page, /Catch me!.*running away/)), "😆 Catch me! starts", (await dbg(page)).toasts.filter((t) => /Catch me/.test(t))[0]);
+    if (tv.tag) {
+      // a picture: the friends running off (from behind the kid, a little above)
+      const cx = tv.tag.runners.reduce((a, r) => a + r.at[0], 0) / tv.tag.runners.length;
+      const cz = tv.tag.runners.reduce((a, r) => a + r.at[2], 0) / tv.tag.runners.length;
+      const dx = cx - kt[0], dz = cz - kt[2], dl = Math.hypot(dx, dz) || 1;
+      await lookAt(page, [kt[0] - (dx / dl) * 4.5, kt[1] + 3.4, kt[2] - (dz / dl) * 4.5], [(kt[0] + cx) / 2, kt[1] + 0.9, (kt[2] + cz) / 2], 55);
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: shot("catch") });
+      await freeCam(page);
+      await page.waitForTimeout(700);
+      tv = await vg(page);
+      const off = tv.tag.runners.map((r) => dist2(r.at, kt));
+      check(tv.tag.runners.every((r) => r.mode === "flee") && Math.min(...off) > 3.5, "the friends run away from the kid", off.map((x) => x.toFixed(1)).join(", ") + " m away");
+      // chase the first one for a while: they get tired
+      const first = tv.tag.runners[0].name;
+      let tired = false;
+      const tch = Date.now();
+      while (Date.now() - tch < 9000 && !tired) {
+        const q = await dbg(page), r = (await vg(page)).tag?.runners.find((x) => x.name === first);
+        if (!r) break;
+        const ex = r.at[0] - q.px, ez = r.at[2] - q.pz, el = Math.hypot(ex, ez) || 1;
+        await warp(page, r.at[0] - (ex / el) * 2.4, r.at[2] - (ez / el) * 2.4, r.at[1] + 0.4);
+        await page.waitForTimeout(350);
+        tired = !!(await vg(page)).tag?.runners.find((x) => x.name === first)?.tired;
+      }
+      check(tired, "chased a while, they get tired (😮‍💨 Puff, puff!)", `${first} tired: ${tired}`);
+      // and catch them all
+      for (let i = 0; i < 12; i++) {
+        const t2 = (await vg(page)).tag;
+        const r = t2?.runners.find((x) => !x.caught);
+        if (!r) break;
+        await warp(page, r.at[0] + 0.5, r.at[2], r.at[1] + 0.4);
+        await page.waitForTimeout(450);
+      }
+      await page.waitForTimeout(400);
+      cd = await dbg(page);
+      check(cd.toasts.some((t) => /You caught .*more to catch/.test(t)) || tv.tag.runners.length === 1, "each one caught is cheered", cd.toasts.filter((t) => /caught/.test(t)).join(" | "));
+      check(cd.toasts.some((t) => /You caught everyone! \+3 .*1 Corinthians 9:24/.test(t)), "caught everyone: 1 Corinthians 9:24", cd.toasts.filter((t) => /everyone/.test(t)).slice(-1)[0]);
+      // (+3, and maybe a coin picked up on the way round)
+      check(cd.bank >= coinsT + 3 && cd.bank <= coinsT + 5 && (await vg(page)).tagGames === 1, "and +3 play coins (and counted)", `${coinsT} → ${cd.bank}`);
+    }
+
+    // the Shine book shows what the kid has done
+    await page.click("#hud-shine");
+    await page.waitForTimeout(500);
+    const stats = await page.evaluate(() => document.getElementById("shine-stats")?.innerText ?? "");
+    check(/❤️\s*1\s*friend/.test(stats) && /🙈\s*1\s*hide and seek/.test(stats) && /🙌\s*1\s*Copy me/.test(stats) && /😆\s*1\s*Catch me/.test(stats) && /🪔\s*0\/9/.test(stats), "the Shine book shows my adventures (friends, hide and seek, lamps…)", stats.replace(/\s+/g, " "));
+    await page.screenshot({ path: shot("adventures") });
+    await page.click("#shine-close");
+    await page.waitForTimeout(400);
+
+    // far away: they say bye and go home
+    const kf = await dbg(page);
+    await warp(page, kf.px + 40, kf.pz + 40, kf.py + 8);
+    await page.waitForTimeout(1500);
+    v = await vg(page);
+    check(v.followers === 0, "when the kid goes far away the followers turn back", `${v.walks.map((w) => `${w.name} ${w.mode}`).join(", ")}`);
+    const t0 = Date.now();
+    const ours = [best.a.name, b1.name, b2.name];
+    while (Date.now() - t0 < 20000 && (await vg(page)).walks.some((w) => ours.includes(w.name))) await page.waitForTimeout(500);
+    await page.waitForTimeout(600);
+    v = await vg(page);
+    const home = v.villagers.filter((n) => [best.a.name, b1.name, b2.name].includes(n.name));
+    check(!v.walks.some((w) => ours.includes(w.name)) && home.every((n) => !n.away && dist2(n.at, n.home) < 0.5), "and they're all home again", home.map((n) => `${n.name} ${dist2(n.at, n.home).toFixed(1)} m`).join(", "));
+  }
+
+  // ── 🆘 someone runs over with a hug and a heart ──
+  {
+    v = await vg(page, "hurt");
+    const h0 = v.hearts;
+    // (somewhere open, 8 m from a villager)
+    let k = null;
+    for (const n of v.villagers.filter((x) => x.can)) {
+      for (const [ox, oz] of [[8, 0], [-8, 0], [0, 8], [0, -8]]) {
+        await warp(page, n.home[0] + ox, n.home[2] + oz, n.home[1] + 0.5);
+        await page.waitForTimeout(500);
+        k = await dbg(page);
+        if (Math.abs(Math.hypot(k.px - n.home[0], k.pz - n.home[2]) - 8) < 0.6 && Math.abs(k.py - n.home[1]) < 0.6) break;
+        k = null;
+      }
+      if (k) break;
+    }
+    await page.evaluate(() => document.getElementById("dialog-text") && (document.getElementById("dialog-text").textContent = ""));
+    await page.keyboard.press("Digit4");
+    await page.waitForTimeout(150);
+    v = await vg(page);
+    const helper = v.walks.find((w) => w.mode === "help" || w.mode === "hug");
+    check(!!helper && helper.path > 6, "🆘 Help! Someone runs over", helper ? `${helper.name}, ${helper.kid.toFixed(1)} m away, ${helper.mode}` : JSON.stringify(v.walks));
+    const t0 = Date.now();
+    while (Date.now() - t0 < 8000 && (await vg(page)).hearts === h0) await page.waitForTimeout(250);
+    v = await vg(page);
+    const said = await page.evaluate(() => document.getElementById("dialog-text")?.textContent ?? "");
+    check(v.hearts === h0 + 1 && /all right/.test(said), "a pat on the shoulder, kind words and a heart", `hearts ${h0} → ${v.hearts} · ${said}`);
+    check(await hasToast(page, /Galatians 6:2/), "the first time: Galatians 6:2", await lastToast(page));
+    k = await dbg(page);
+    const hw = v.walks[0];
+    if (hw) {
+      // (from above and to the side of the two of them)
+      const hx = hw.at[0] - k.px, hz = hw.at[2] - k.pz, hl = Math.hypot(hx, hz) || 1;
+      await lookAt(page, [k.px + hx / 2 - (hz / hl) * 4.5, k.py + 4, k.pz + hz / 2 + (hx / hl) * 4.5], [(k.px + hw.at[0]) / 2, k.py + 1, (k.pz + hw.at[2]) / 2], 50);
+      await page.waitForTimeout(250);
+      await page.screenshot({ path: shot("help") });
+      await freeCam(page);
+    }
+  }
+
+  // ── people at work stay at work ──
+  {
+    v = await vg(page);
+    const busy = v.villagers.find((x) => !x.can && !v.villagers.some((o) => o !== x && dist2(o.home, x.home) < 9));
+    if (busy) {
+      await warp(page, busy.home[0] + 1.8, busy.home[2], busy.home[1] + 0.5);
+      await page.waitForTimeout(900);
+      await press(page, "Digit3");
+      v = await vg(page);
+      check(v.followers === 0 && !v.villagers.find((x) => x.name === busy.name).away, "a shopkeeper or job giver stays at work", busy.name);
+    } else console.log("(no worker standing on their own; skipped)");
+  }
+
+  // ── a phone, and the online sticker bar ──
+  await ctx.close();
+  {
+    const { ctx: c2, page: p2 } = await open(9, { width: 390, height: 844 });
+    const vv = await vg(p2);
+    const a = vv.villagers.find((x) => x.can);
+    // (a friend from before: they wave hello the first time the kid comes near)
+    await p2.evaluate((name) => localStorage.setItem("game.friends", JSON.stringify([name])), a.name);
+    await warp(p2, a.home[0] + 1.6, a.home[2], a.home[1] + 0.4);
+    await p2.waitForTimeout(800);
+    const g = await vg(p2);
+    check(g.greeted.includes(a.name) && g.villagers.find((x) => x.name === a.name)?.gesture === "wave", "a friend from before waves hello", `${a.name}: greeted ${g.greeted.join(",")}, ${g.villagers.find((x) => x.name === a.name)?.gesture}`);
+    const btn = await p2.$$("#sticker-bar button");
+    check(btn.length >= 7, "the sticker bar has all seven buttons on a phone", `${btn.length}`);
+    if (btn.length >= 3) await btn[2].click();
+    await p2.waitForTimeout(500);
+    check((await vg(p2)).followers === 1, "tapping 👉 on a phone brings a villager along");
+    await p2.keyboard.down("KeyW");
+    await p2.waitForTimeout(1500);
+    await p2.keyboard.up("KeyW");
+    await p2.waitForTimeout(1200);
+    await p2.screenshot({ path: shot("phone") });
+    await c2.close();
+  }
+} finally {
+  check(errors.length === 0, "no errors", errors.slice(0, 3).join(" | "));
+  console.log(fails ? `SHOTS-VILLAGE: ${fails} FAILED` : "SHOTS-VILLAGE OK");
+  await browser.close();
+  server.close();
+  process.exit(fails ? 1 : 0);
+}

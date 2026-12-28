@@ -18,8 +18,8 @@ import { makeHuman, type Human, type Move } from "./humans";
 const REACH_V = new THREE.Vector3();
 const UMB_V = new THREE.Vector3(), UMB_W = new THREE.Vector3();
 /** What the right hand does when the kid uses something: reach out, pat (a few soft pats), or eat (hand to mouth). */
-export type Gesture = "reach" | "pat" | "eat";
-const GESTURE_TIME: Record<Gesture, number> = { reach: 0.75, pat: 1.25, eat: 1.3 };
+export type Gesture = "reach" | "pat" | "eat" | "wave";
+const GESTURE_TIME: Record<Gesture, number> = { reach: 0.75, pat: 1.25, eat: 1.3, wave: 1.5 };
 import { makeAdult, type Adult, type AdultKind, type RobeLook } from "./people";
 import { makeUmbrella } from "./umbrella";
 
@@ -928,6 +928,16 @@ export class Player {
       if (head) REACH_V.set(head.x + sf * out - cf * 0.03 * s, head.y - 0.12 * s, head.z + cf * out + sf * 0.03 * s);
       else REACH_V.set(sf * out, 1.0 * s, cf * out).add(this.pos);
       return { at: REACH_V, w: w * w * (3 - 2 * w) * 0.95 };
+    }
+    if (this.gesture === "wave") {
+      // the hand up beside the head, waving side to side three times
+      const head = this.human?.headPos();
+      const w = t < 0.18 ? t / 0.18 : t < 0.8 ? 1 : Math.max(0, 1 - (t - 0.8) / 0.2);
+      const u = Math.min(1, Math.max(0, (t - 0.18) / 0.62));
+      const side = (0.3 + Math.sin(u * Math.PI * 6) * 0.11) * s;
+      if (head) REACH_V.set(head.x - cf * side + sf * 0.12 * s, head.y + 0.2 * s, head.z + sf * side + cf * 0.12 * s);
+      else REACH_V.set(-cf * side + sf * 0.12 * s, 1.75 * s, sf * side + cf * 0.12 * s).add(this.pos);
+      return { at: REACH_V, w: w * w * (3 - 2 * w) * 0.92 };
     }
     const hold = this.gesture === "pat" ? [0.22, 0.82] : [0.35, 0.6];
     const w = t < hold[0] ? t / hold[0] : t < hold[1] ? 1 : Math.max(0, 1 - (t - hold[1]) / (1 - hold[1]));

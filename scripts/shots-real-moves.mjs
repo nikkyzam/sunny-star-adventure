@@ -121,24 +121,34 @@ try {
     await page.evaluate(() => document.querySelectorAll(".toast, #hud-toast").forEach((t) => (t.style.display = "none")));
   }
 
-  // 6) patting an animal: the hand goes out and pats (a cow: E next to a donkey or horse means a ride)
-  // a cow with no horse or bull close by (E next to those means something else)
+  // 6) patting an animal: the hand goes out and pats (a cow: a donkey or horse within reach (2.3 m)
+  // means a ride, which wins, so try the cows furthest from those first, look again just before
+  // pressing E, and try another cow if one wanders up anyway)
   const all = (await dbg()).herds ?? [];
-  const alone = (h) => all.every((o) => o === h || o.kind === "cow" || Math.hypot(o.x - h.x, o.z - h.z) > 3.5);
-  const herd = all.find((h) => h.kind === "cow" && h.mode === "eat" && alone(h)) ?? all.find((h) => h.kind === "cow" && alone(h)) ?? all.find((h) => h.kind === "cow");
-  if (herd) {
-    await page.evaluate(({ x, z }) => window.__gameDebug().warp(x + 0.9, z, 2), herd);
+  const room = (x, z, list) => Math.min(99, ...list.filter((o) => o.kind !== "cow").map((o) => Math.hypot(o.x - x, o.z - z)));
+  const cows = all.filter((h) => h.kind === "cow").sort((a, b) => room(b.x, b.z, all) - room(a.x, a.z, all));
+  let herd = null, patting = false, pre = null, tries = 0;
+  for (const c of cows) {
+    if (patting || tries >= 4) break;
+    const now = (await dbg()).herds ?? [];
+    const h = now.find((o) => o.kind === "cow" && Math.hypot(o.x - c.x, o.z - c.z) < 2) ?? c;
+    herd = h;
+    await page.evaluate(({ x, z }) => window.__gameDebug().warp(x + 0.9, z, 2), h);
     await page.waitForTimeout(400);
-    const pre = await dbg();
+    pre = await dbg();
+    if (pre.use !== "Pat the cow" || room(pre.px, pre.pz, pre.herds ?? []) < 2.6) continue;
+    tries++;
     await page.keyboard.press("KeyE");
-    let patting = false;
     for (let k = 0; k < 30; k++) {
       const d = await dbg();
       if (d.gesture === "pat") { if (!patting) setTimeout(() => page.screenshot({ path: shot("patting") }).catch(() => {}), 450); patting = true; }
       await page.waitForTimeout(30);
     }
-    check(patting, "E next to an animal pats it", `${herd.kind}; offered "${pre.use}", riding ${(await dbg()).riding}`);
-  } else console.log("(no animals on Palm Cay: pat check skipped)");
+    if (!patting) { await page.keyboard.press("KeyE"); await page.waitForTimeout(400); } // (off whatever they got on)
+  }
+  if (herd) {
+    check(patting && tries > 0, "E next to an animal pats it", `${herd.kind}; offered "${pre?.use}", ${tries} tr${tries === 1 ? "y" : "ies"}`);
+  } else console.log("(no cows on Palm Cay: pat check skipped)");
   check(errors.length === 0, "no page errors", errors[0]);
 } finally {
   await browser.close();

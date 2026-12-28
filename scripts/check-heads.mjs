@@ -6,7 +6,7 @@ import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-const DIST = join(ROOT, "dist");
+const DIST = join(ROOT, process.env.DIST ?? "dist");
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 const server = createServer(async (req, res) => {
   try {
@@ -26,7 +26,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
   page.on("pageerror", (e) => errors.push(String(e.stack || e)));
   for (const level of [9, 11, 12, 14, 15]) {
-    await page.goto(`http://127.0.0.1:${port}/?level=${level}`, { waitUntil: "load" });
+    await page.goto(`http://127.0.0.1:${port}/?level=${level}&time=day&season=none&story=0`, { waitUntil: "load" });
     await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 90000 });
     await page.click("[data-action=play]");
     await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 30000 });
@@ -58,3 +58,4 @@ try {
 }
 console.log(errors.length ? "ERRORS\n" + errors.join("\n") : "no errors");
 console.log(bad ? "HEADS BAD" : "HEADS OK");
+process.exit(bad || errors.length ? 1 : 0);

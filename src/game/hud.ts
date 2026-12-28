@@ -416,6 +416,14 @@ export class Hud {
     });
   }
 
+  /** Gently pulses the button to press (a sticker by its index, -1 for JUMP), or none (null). */
+  hintButton(i: number | null): void {
+    this.stickerBar.querySelectorAll(".hint").forEach((b) => b.classList.remove("hint"));
+    el("btn-jump").classList.remove("hint");
+    if (i === null) return;
+    (i < 0 ? el("btn-jump") : this.stickerBar.children[i])?.classList.add("hint");
+  }
+
   /** Outfit color swatches on the title screen. */
   buildOutfits(colors: number[], selected: number, cb: (i: number) => void): void {
     this.buildChoices("outfits", colors.length, selected, cb, (b, i) => {
@@ -558,6 +566,16 @@ export class Hud {
   fillWin(score: number, best: number): void {
     el("win-score").textContent = `${score}`;
     el("win-best").textContent = `${best}`;
+  }
+
+  /** Hide and seek's counting screen (null hides it). */
+  showSeek(big: string | null, small = ""): void {
+    const box = document.getElementById("seek-count");
+    if (!box) return;
+    box.classList.toggle("show", big !== null);
+    if (big === null) return;
+    el("seek-big").textContent = big;
+    el("seek-small").textContent = small;
   }
 
   /** The last few messages shown (newest last), for tests. */

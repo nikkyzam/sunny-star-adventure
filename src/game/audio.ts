@@ -12,7 +12,7 @@
 export type SfxId =
   | "jump" | "doublejump" | "land" | "boing" | "stomp" | "star" | "hurt"
   | "portal" | "checkpoint" | "ui" | "win" | "lose" | "unlock" | "fall"
-  | "coin" | "chest" | "buddy" | "powerup" | "honk" | "splash" | "talk" | "pet" | "munch" | "baa" | "rustle" | "meow" | "coo" | "dig" | "bell" | "roar" | "whee" | "fireworks" | "burner" | "pop" | "quack" | "clatter" | "woof" | "plip" | "plop" | "crackle" | "click" | "buzz" | "cluck" | "peep" | "maa" | "whistle" | "chuff" | "squawk" | "dolphin" | "storm" | "whoosh";
+  | "coin" | "chest" | "buddy" | "powerup" | "honk" | "splash" | "talk" | "pet" | "munch" | "baa" | "rustle" | "meow" | "coo" | "dig" | "bell" | "roar" | "whee" | "fireworks" | "burner" | "pop" | "quack" | "clatter" | "woof" | "plip" | "plop" | "crackle" | "click" | "buzz" | "cluck" | "peep" | "maa" | "whistle" | "chuff" | "squawk" | "dolphin" | "storm" | "whoosh" | "giggle";
 
 export type TrackId = "meadow" | "island" | "city" | "snow";
 
@@ -663,6 +663,13 @@ export class AudioSystem {
           this.blip("sine", 140, 45, at + 1.3, 0.35, 0.22);
           this.hiss("bandpass", 3000, 1200, at + 1.3, 0.5, 0.08);
           for (let c = 0; c < 4; c++) this.blip("square", 2000 + Math.random() * 1500, 1500, at + 1.55 + c * 0.07 + Math.random() * 0.05, 0.02, 0.025);
+        }
+        break;
+      case "giggle":
+        // a hiding child trying not to laugh: "hee-hee-hee-hee", bouncing down a little
+        for (let i = 0; i < 4; i++) {
+          this.blip("triangle", 980 - i * 60, 820 - i * 60, t + i * 0.12, 0.07, 0.09);
+          this.blip("sine", 1960 - i * 120, 1640 - i * 120, t + i * 0.12, 0.05, 0.025);
         }
         break;
       case "coo":

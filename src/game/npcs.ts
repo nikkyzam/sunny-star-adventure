@@ -13,7 +13,7 @@ import type { NpcDef } from "./world";
 
 const TALK_RADIUS = 2.6;
 
-interface Npc {
+export interface Npc {
   def: NpcDef;
   p: Player;
   tag: THREE.Sprite;
@@ -21,9 +21,35 @@ interface Npc {
   met: boolean;
   /** Knocked flat on their back (Goliath, once David's stone has flown). */
   fallen?: boolean;
+  /** Away from their spot (following the kid, come to help, or walking home): where they are and how fast they're going. */
+  away?: { pos: THREE.Vector3; vel: THREE.Vector3; mode?: string };
+  /** A way to turn and face (to chat with a neighbour, or wave across the field), when the kid isn't close. */
+  turnTo?: number | null;
+  /** A happy hop in the air (Copy me!): seconds left of it. */
+  hop?: number;
+  /** A little glance about (at a neighbour, at something far off, or straight ahead) and until when. */
+  glance?: { at: THREE.Vector3 | null; until: number };
+  /** Where they're looking (reused each frame). */
+  lookV?: THREE.Vector3;
 }
 
-function makeVillager(def: NpcDef): { p: Player; tag: THREE.Sprite } {
+/** How long a villager's happy hop lasts (seconds). */
+export const HOP_TIME = 0.55;
+
+/** A villager's name tag: job givers wear a briefcase, and the kid's friends a heart (on pink). */
+function nameTag(def: NpcDef, friend: boolean): THREE.Sprite {
+  const text = `${def.job ? "💼 " : ""}${friend ? "❤️ " : ""}${def.name}`;
+  const bg = def.job ? "rgba(41,98,255,0.92)" : friend ? "rgba(236,72,153,0.92)" : "rgba(255,169,77,0.92)";
+  const tag = makeTextSprite(text, { bg, fg: "#ffffff", size: 44, height: 0.4 });
+  tag.position.y = 2.3;
+  // hidden behind walls and trees like everything else (not drawn through them)
+  (tag.material as THREE.SpriteMaterial).depthTest = true;
+  tag.scale.multiplyScalar(0.8);
+  tag.userData.text = text;
+  return tag;
+}
+
+function makeVillager(def: NpcDef, friend = false): { p: Player; tag: THREE.Sprite } {
   // villagers get a mix of hair, glasses and clothes from their other choices
   const p = new Player({ ...lookOf(safeLook({
     body: (def.outfit + def.skin + def.hat) % 2,
@@ -36,12 +62,7 @@ function makeVillager(def: NpcDef): { p: Player; tag: THREE.Sprite } {
   p.pos.set(def.x, def.y, def.z);
   p.facing = 0;
   if (def.scale) p.group.scale.setScalar(def.scale);
-  // job givers wear a briefcase on their name tag
-  const tag = makeTextSprite(def.job ? `💼 ${def.name}` : def.name, { bg: def.job ? "rgba(41,98,255,0.92)" : "rgba(255,169,77,0.92)", fg: "#ffffff", size: 44, height: 0.4 });
-  tag.position.y = 2.3;
-  // hidden behind walls and trees like everything else (not drawn through them)
-  (tag.material as THREE.SpriteMaterial).depthTest = true;
-  tag.scale.multiplyScalar(0.8);
+  const tag = nameTag(def, friend);
   p.group.add(tag);
   return { p, tag };
 }
@@ -52,10 +73,32 @@ export class Npcs {
   /** Test hook (robe checks): villagers made to walk or run on the spot, or ride (an animal seats them). */
   readonly posed = new Map<string, { speed: number; ride: boolean }>();
 
-  build(defs: NpcDef[]): void {
+  /** The kid's friends (their name tags wear a heart). */
+  private friends = new Set<string>();
+  /** Seconds since the start (for glances), and how fast the kid is going (a running kid gets watched). */
+  private clock = 0;
+  private kidSpeed = 0;
+  private lastLook = new THREE.Vector3(NaN, 0, 0);
+
+  build(defs: NpcDef[], spawn?: [number, number, number], friends?: Iterable<string>): void {
     this.clear();
-    this.items = defs.map((def) => ({ def, ...makeVillager(def), nextLine: 0, met: false }));
+    this.friends = new Set(friends ?? []);
+    this.items = defs.map((def) => ({ def, ...makeVillager(def, this.friends.has(def.name)), nextLine: 0, met: false }));
     for (const n of this.items) this.group.add(n.p.group);
+    // which way each one faces before anyone comes close: toward a neighbour standing near (as if
+    // chatting), or else roughly toward where kids arrive, each a little differently (not a crowd all
+    // looking the same way)
+    for (const n of this.items) {
+      const d = n.def;
+      const pal = this.items.filter((o) => o !== n && Math.hypot(o.def.x - d.x, o.def.z - d.z) < 5 && Math.abs(o.def.y - d.y) < 1.2)
+        .sort((a, b) => Math.hypot(a.def.x - d.x, a.def.z - d.z) - Math.hypot(b.def.x - d.x, b.def.z - d.z))[0];
+      let h = 0;
+      for (let i = 0; i < d.name.length; i++) h = (h * 31 + d.name.charCodeAt(i)) % 1000;
+      const to = pal ? pal.def : spawn ? { x: spawn[0], z: spawn[2] } : null;
+      if (!to || (Math.abs(to.x - d.x) < 0.01 && Math.abs(to.z - d.z) < 0.01)) continue;
+      n.p.facing = Math.atan2(to.x - d.x, to.z - d.z) + (pal ? 0 : (h / 1000 - 0.5) * 1.4);
+      n.p.group.rotation.y = n.p.facing;
+    }
   }
 
   /** New models for the same villagers (e.g. once the human models have loaded): who has been
@@ -65,11 +108,58 @@ export class Npcs {
     this.clear();
     for (const n of kept) {
       const facing = n.p.facing;
-      Object.assign(n, makeVillager(n.def));
+      Object.assign(n, makeVillager(n.def, this.friends.has(n.def.name)));
       n.p.facing = facing;
       this.group.add(n.p.group);
     }
     this.items = kept;
+  }
+
+  /**
+   * Where a villager looks: a kid close by, in the face; a kid running or riding past (within 15 m),
+   * watched as they go by; otherwise now and then a glance about, at a neighbour or at something
+   * off in the distance, and back again, the way people do.
+   */
+  private lookFor(n: Npc, d2: number, kid: THREE.Vector3, walking: boolean): THREE.Vector3 | null {
+    if (n.fallen) return null;
+    const v = (n.lookV ??= new THREE.Vector3());
+    if (d2 < 36) return v.set(kid.x, kid.y + 1.35, kid.z);
+    // (not everyone: some are busy with their own thoughts)
+    if (d2 < 225 && this.kidSpeed > 2.5 && (n.def.name.length + n.def.name.charCodeAt(0)) % 5 < 3) return v.set(kid.x, kid.y + 1.0, kid.z);
+    if (walking || !n.p.near) return null;
+    if (!n.glance || this.clock > n.glance.until) n.glance = this.nextGlance(n);
+    return n.glance.at ? v.copy(n.glance.at) : null;
+  }
+
+  private nextGlance(n: Npc): { at: THREE.Vector3 | null; until: number } {
+    const r = Math.random();
+    let at: THREE.Vector3 | null = null;
+    if (r < 0.3) {
+      let best: Npc | null = null, bd = 36;
+      for (const o of this.items) {
+        if (o === n) continue;
+        const d = o.p.pos.distanceToSquared(n.p.pos);
+        if (d < bd && Math.abs(o.p.pos.y - n.p.pos.y) < 1.5) { bd = d; best = o; }
+      }
+      if (best) at = new THREE.Vector3(best.p.pos.x, best.p.pos.y + 1.5 * (best.def.scale ?? 1), best.p.pos.z);
+    } else if (r < 0.58) {
+      const a = n.p.facing + (Math.random() - 0.5) * 2;
+      at = new THREE.Vector3(n.p.pos.x + Math.sin(a) * 9, n.p.pos.y + 1.1 + Math.random() * 3, n.p.pos.z + Math.cos(a) * 9);
+    }
+    return { at, until: this.clock + (at ? 1.3 + Math.random() * 2.2 : 2 + Math.random() * 4.5) };
+  }
+
+  /** A new friend: their name tag gets its heart straight away. */
+  markFriend(name: string): void {
+    this.friends.add(name);
+    const n = this.items.find((x) => x.def.name === name);
+    if (!n || String(n.tag.userData.text ?? "").includes("❤️")) return;
+    const t = nameTag(n.def, true);
+    t.visible = n.tag.visible;
+    (t.material as THREE.SpriteMaterial).opacity = (n.tag.material as THREE.SpriteMaterial).opacity;
+    disposeSprite(n.tag);
+    n.p.group.add(t);
+    n.tag = t;
   }
 
   private clear(): void {
@@ -132,6 +222,12 @@ export class Npcs {
 
   /** Idle animation; villagers turn to face a kid who comes close. */
   update(dt: number, look: THREE.Vector3): void {
+    this.clock += dt;
+    if (Number.isFinite(this.lastLook.x) && dt > 0) {
+      const sp = Math.min(30, Math.hypot(look.x - this.lastLook.x, look.z - this.lastLook.z) / dt);
+      this.kidSpeed += (sp - this.kidSpeed) * Math.min(1, dt * 4);
+    }
+    this.lastLook.copy(look);
     for (const n of this.items) {
       const dx = look.x - n.p.pos.x, dz = look.z - n.p.pos.z;
       const d2 = dx * dx + dz * dz;
@@ -139,23 +235,43 @@ export class Npcs {
       n.p.group.visible = d2 < 70 * 70; // and very far ones (a speck on screen) aren't drawn at all
       if (!n.p.group.visible) continue;
       // the name shows when you're close enough to say hello (fading in from 11 m to 8 m), like a real meeting
-      const show = Math.min(1, Math.max(0, (11 - Math.sqrt(d2)) / 3));
+      // (not while hiding in hide and seek: it would peek over the wall)
+      const show = n.away?.mode === "hide" ? 0 : Math.min(1, Math.max(0, (11 - Math.sqrt(d2)) / 3));
       n.tag.visible = show > 0.02;
       (n.tag.material as THREE.SpriteMaterial).opacity = show;
-      if (dx * dx + dz * dz < 64) {
+      // (someone walking somewhere faces the way they're going)
+      const walking = !!n.away && Math.hypot(n.away.vel.x, n.away.vel.z) > 0.6;
+      if (dx * dx + dz * dz < 64 && !walking) {
         let d = Math.atan2(dx, dz) - n.p.facing;
         while (d > Math.PI) d -= Math.PI * 2;
         while (d < -Math.PI) d += Math.PI * 2;
         n.p.facing += d * Math.min(1, dt * 5);
         n.p.group.rotation.y = n.p.facing;
+        n.turnTo = null;
+      } else if (n.turnTo != null && !walking) {
+        let d = n.turnTo - n.p.facing;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        n.p.facing += d * Math.min(1, dt * 3);
+        n.p.group.rotation.y = n.p.facing;
+        if (Math.abs(d) < 0.02) n.turnTo = null;
       }
-      // look the kid in the face when they come close
-      if (d2 < 36 && !n.fallen) n.p.lookTarget = (n.p.lookTarget ?? new THREE.Vector3()).set(look.x, look.y + 1.35, look.z);
-      else n.p.lookTarget = null;
+      n.p.lookTarget = this.lookFor(n, d2, look, walking);
       const posed = this.posed.get(n.def.name);
       if (posed?.ride) { n.p.riding = true; n.p.rideTick(dt); continue; }
       const v = posed?.speed ?? 0;
-      n.p.applyRemote(dt, n.def.x, n.def.y, n.def.z, 0, 0, v, true, false, false, n.p.facing, false);
+      const a = n.away;
+      // (a happy hop: up and down again, feet off the ground)
+      let hy = 0, hv = 0;
+      if (n.hop && n.hop > 0) {
+        n.hop = Math.max(0, n.hop - dt);
+        const f = 1 - n.hop / HOP_TIME;
+        hy = Math.sin(Math.PI * f) * 0.62;
+        hv = f < 0.5 ? 3 : -3;
+      }
+      const air = hy > 0.02;
+      if (a) n.p.applyRemote(dt, a.pos.x, a.pos.y + hy, a.pos.z, a.vel.x, hv, a.vel.z, !air, false, false, n.p.facing, false);
+      else n.p.applyRemote(dt, n.def.x, n.def.y + hy, n.def.z, 0, hv, v, !air, false, false, n.p.facing, false);
       if (n.def.scale) n.p.group.scale.setScalar(n.def.scale); // (the kid model resets its own size each frame)
       const lean = n.fallen ? -Math.PI / 2 : 0;
       n.p.group.rotation.x += (lean - n.p.group.rotation.x) * Math.min(1, dt * 4);

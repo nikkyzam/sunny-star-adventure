@@ -469,6 +469,13 @@ export class Story {
     this.advance();
   }
 
+  /** Does the story want this villager just now (to talk to, or for their job or quest)? */
+  needs(name: string): boolean {
+    if (!this.enabled || !this.w) return false;
+    if (this.finaleHere) return name === FINALE.who;
+    return (this.step as { who?: string } | null)?.who === name;
+  }
+
   // ── where to go ──
   /** Where the arrow and the beam point (null: nowhere just now): the sailboat first, when it's needed. */
   target(now: StoryNow): THREE.Vector3 | null {

@@ -55,13 +55,17 @@ export class Bubble {
   private sprite: THREE.Sprite | null = null;
   private life = 0;
 
-  constructor(private parent: THREE.Object3D, private y: number) {}
+  constructor(private parent: THREE.Object3D, public y: number) {}
 
   show(index: number): void {
     const s = STICKERS[index];
-    if (!s) return;
+    if (s) this.say(`${s.emoji} ${s.text}`);
+  }
+
+  /** A few words with an emoji (always from a fixed list in the game, never typed). */
+  say(text: string): void {
     this.clear();
-    this.sprite = makeTextSprite(`${s.emoji} ${s.text}`, { bg: "rgba(255,255,255,0.95)", fg: "#4a3b6b", size: 56, height: 0.62 });
+    this.sprite = makeTextSprite(text, { bg: "rgba(255,255,255,0.95)", fg: "#4a3b6b", size: 56, height: 0.62 });
     this.sprite.position.y = this.y;
     this.parent.add(this.sprite);
     this.life = BUBBLE_LIFE;

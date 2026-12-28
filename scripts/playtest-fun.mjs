@@ -78,6 +78,14 @@ try {
     await page.keyboard.up(key);
   };
   await holdUntil("KeyW", (d) => d.pz < 2.9);
+  // (a slow frame can carry the kid past the balloon's row: line up with it before stepping sideways)
+  {
+    const d = await page.evaluate(() => window.__gameDebug());
+    if (Math.abs(d.pz - 2) > 0.5) {
+      await page.evaluate(([x, y]) => window.__gameDebug().warp(x, 2, y + 0.2), [Math.min(d.px, 1.5), d.py]);
+      await page.waitForTimeout(400);
+    }
+  }
   await holdUntil("KeyD", (d) => d.px > 4.2 || d.py > 1);
   const t = Date.now();
   while (Date.now() - t < 2500) {

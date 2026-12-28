@@ -519,6 +519,9 @@ body.touch.playing .stick-base { display: flex; }
   cursor: pointer;
 }
 .sticker-btn:active { transform: scale(0.88); }
+/* Copy me!: the button to press grows a little and shrinks again, slowly (never a flash) */
+.sticker-btn.hint, .jump-btn.hint { animation: hint-pulse 1.3s ease-in-out infinite; border-color: #ffd93d; }
+@keyframes hint-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.16); } }
 
 @media (max-width: 640px) {
   .sticker-btn { width: 42px; height: 42px; font-size: 20px; }
@@ -749,6 +752,16 @@ body.touch.playing .stick-base { display: flex; }
 /* "#ui-overlay button" turns taps on for every button: a hidden pop-up must not catch them (it sat on ▶ Play on an upright iPad) */
 #ui-overlay .shine-pop:not(.show) { pointer-events: none; }
 .shine-pop-title { font-size: 24px; font-weight: 900; color: #b35c00; }
+/* hide and seek: the screen goes dark while the kid counts with their eyes shut */
+.seek-count {
+  position: absolute; inset: 0; z-index: 24; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 45%, rgba(40, 30, 70, 0.9), rgba(12, 8, 28, 0.97));
+  color: #fff6d6; text-align: center; pointer-events: none; opacity: 0; visibility: hidden;
+  transition: opacity 0.4s, visibility 0s linear 0.4s;
+}
+.seek-count.show { opacity: 1; visibility: visible; transition: opacity 0.4s, visibility 0s; }
+.seek-big { font-size: clamp(64px, 16vw, 140px); font-weight: 900; text-shadow: 0 4px 0 rgba(0, 0, 0, 0.25); }
+.seek-small { margin-top: 8px; font-size: clamp(18px, 4.5vw, 28px); font-weight: 800; color: #ffd76a; }
 .shine-pop-gift { margin-top: 6px; font-size: 20px; font-weight: 800; color: #6c3fc4; }
 .shine-pop-verse { margin-top: 8px; font-size: 14px; font-weight: 700; color: #7a5a20; }
 .shine-bar { position: relative; height: 26px; margin: 6px 8px 8px; border-radius: 14px; background: #f3e9d2; border: 3px solid #ffd93d; overflow: hidden; }
@@ -756,6 +769,10 @@ body.touch.playing .stick-base { display: flex; }
 .shine-bar span { position: relative; font-weight: 900; color: #6b4300; line-height: 20px; }
 .shine-h { margin: 12px 0 8px; color: #6c3fc4; font-size: 18px; }
 .shine-h span { color: #b27a00; font-size: 15px; }
+.shine-stats { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.shine-stat { background: #fff7d6; border: 2px solid #ffd76a; border-radius: 999px; padding: 4px 11px; font-weight: 800; color: #7a4a00; font-size: 14px; white-space: nowrap; }
+.shine-stat b { color: #6c3fc4; }
+.shine-stat.zero { opacity: 0.55; }
 .shine-gift { cursor: pointer; font-family: inherit; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .shine-gift .shine-name { color: inherit; }
 .shine-gift .shine-tag { font-size: 12px; color: #9a7a40; }

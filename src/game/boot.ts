@@ -49,6 +49,8 @@ import { LostBoat } from "./lostboat";
 import { Beacon, BEACON_BOATS } from "./beacon";
 import { Storm, STORM_GUST, STORM_LEN } from "./storm";
 import { Rain, Rainbow, Puddles } from "./weather";
+import { Parade, lineOver, straight, PARADE_MAX } from "./parade";
+import type { Npc } from "./npcs";
 import { SKY } from "./storydata";
 import { QUESTS } from "./questdata";
 import { Spots } from "./interact";
@@ -79,7 +81,7 @@ import { Toaster } from "./shorefun";
 import { Fireflies } from "./meadowfun";
 import { buildBottle, type Bottle } from "./shorefun";
 import { BOTTLE_BEACHES, BOTTLE_NOTES, Daily, type DailyEvent } from "./surprises";
-import { Npcs } from "./npcs";
+import { Npcs, HOP_TIME } from "./npcs";
 import { Jobs, JOBS, type Villager } from "./jobs";
 import { Traffic } from "./traffic";
 import { Scrolls } from "./scrolls";
@@ -453,6 +455,60 @@ export function startGame(canvas: HTMLCanvasElement): void {
   const splashAt = new Map<Player, number>();
   /** Clouds gathering before a shower (how grey, 0..0.25), and how grey it was when the rain began. */
   let cloudK = 0, rainK0 = 0;
+  // villagers who answer the kid's stickers: follow, run to help, dance along, make friends
+  const parade = new Parade<Npc>();
+  /** Hide and seek with the villagers following: counting with eyes shut, then looking for them. */
+  let seek: { phase: "count" | "seek"; t: number; hiders: { n: Npc; spot: THREE.Vector3; found: boolean; seen: number }[]; hint: number; placed: boolean; sniffAt: number } | null = null;
+  /** The kid's pet sniffing out someone still hiding (a hint): where, and until when. */
+  let sniff: { x: number; z: number; until: number; found: boolean } | null = null;
+  /** Villagers who have already said what they've heard about the kid this visit, and a kind word. */
+  const newsSaid = new Set<string>();
+  const praiseSaid = new Set<string>();
+  const PET_NAMES = ["", "puppy", "kitten", "duckling", "baby dragon", "husky puppy", "little lamb", "fox", "bunny", "fawn", "dove", "pony", "turtle", "penguin", "alpaca"];
+  const HAT_NAMES = ["cap", "crown", "bunny ears", "wizard hat", "flower crown", "knight's helmet", "sun hat", "big bow", "star crown", "cowboy hat", "sunflower hat", "sailor hat", "top hat"];
+  /** Copy me! (follow the leader): a friend who's following does a move, and the kid copies it. */
+  type CopyMove = "wave" | "star" | "yay" | "dance" | "jump";
+  const COPY_MOVES: { m: CopyMove; say: string; btn: number }[] = [
+    { m: "wave", say: "👋 Wave!", btn: 0 },
+    { m: "star", say: "⭐ Star!", btn: 1 },
+    { m: "yay", say: "🎉 Yay!", btn: 4 },
+    { m: "dance", say: "💃 Dance!", btn: 6 },
+    { m: "jump", say: "⬆️ Jump!", btn: -1 },
+  ];
+  const COPY_ROUNDS = 6;
+  let copy: {
+    leaders: Npc[]; round: number; move: CopyMove | null; phase: "intro" | "show" | "wait" | "cheer";
+    t: number; got: number; miss: number; again: boolean; last: CopyMove | null; note: string;
+  } | null = null;
+  /** Catch me! (tag): the friends run off, and the kid chases them and touches each one. */
+  let tag: {
+    t: number; centre: THREE.Vector3;
+    runners: { n: Npc; caught: boolean; chased: number; puff: boolean; re: number; call: number }[];
+  } | null = null;
+  const TAG_LEN = 75, TAG_RANGE = 22, TAG_GRACE = 1.2, FLEE = 4.8, FLEE_TIRED = 3.7;
+  /** The friends' game played last (the game button offers the next one round: 🙈 → 🙌 → 😆). */
+  let lastGame: "seek" | "copy" | "tag" | null = null;
+  const SEEK_COUNT = 5, SEEK_LEN = 150, SEEK_V = new THREE.Vector3(), SEEK_EYE = new THREE.Vector3();
+  const npcBubbles = new Map<Npc, { b: Bubble; g: THREE.Object3D }>();
+  /** Little things to do in a moment (villagers answering one after another, not all at once). */
+  const queued: { at: number; fn: () => void }[] = [];
+  /** What's been explained this visit, when a heart was last given, and how long the kid has been on a ride. */
+  const paradeTold = new Set<string>();
+  let heartGiftAt = -99, rideWait = 0;
+  /** Friends who have said hello this visit (a friend waves the first time the kid comes near), and when we last looked. */
+  const greeted = new Set<string>();
+  let greetT = 0;
+  /** Village life: when someone far off next does something small (a snack, a wave, a chat with a neighbour). */
+  let lifeT = 3;
+  const CHAT = ["😄 Hello!", "🌸 Lovely day!", "🐟 Big fish today!", "🎵 La la la!", "🍎 Yum!", "☀️ So sunny!", "😂 Ha ha!", "🐶 Cute dog!", "🙏 God is good!", "🎈 Fun!"];
+  /** Villagers out visiting a neighbour: who they're visiting (that neighbour stays put for them). */
+  const visiting = new Map<Npc, Npc>();
+  /** When each villager last set off on a visit (nobody pops round twice in a minute or so). */
+  const visitedAt = new Map<string, number>();
+  let forceVisit = false, visitsOff = false; // (visitsOff: a test switch)
+  const PARADE_V = new THREE.Vector3();
+  const paradeFrustum = new THREE.Frustum();
+  const paradeM = new THREE.Matrix4();
   /** Showers so far this visit, and what each villager last said about the weather (once each, each time). */
   let showerNo = 0;
   const weatherSaid = new Map<string, string>();
@@ -700,7 +756,28 @@ export function startGame(canvas: HTMLCanvasElement): void {
       ...p, coins: bank,
       gifts: GIFTS.map((g) => ({ gift: g, has: shine.has(g.kind, g.index), wearing: wearing(g) })),
       verse: LIGHT_VERSES[Math.max(0, p.level - 2) % LIGHT_VERSES.length],
+      stats: adventureStats(),
     };
+  }
+
+  /** The kid's adventures so far, for the Shine book: lamps, friends, rainbows, splashes and more. */
+  function adventureStats(): ShineView["stats"] {
+    const n = (key: string) => Math.max(0, Math.floor(storage.get<number>(key, 0)) || 0);
+    const friends = storage.get<string[]>("friends", []).length;
+    const daily = storage.get<{ stars?: number }>("dailyChallenge", {}).stars ?? 0;
+    return [
+      { icon: "🪔", n: story.lit, of: 9, label: "lamps home" },
+      { icon: "❤️", n: friends, label: friends === 1 ? "friend" : "friends" },
+      { icon: "🌈", n: n("rainbows"), label: n("rainbows") === 1 ? "rainbow" : "rainbows" },
+      { icon: "💦", n: n("splashes"), label: "big splashes" },
+      { icon: "🙈", n: n("hideSeek"), label: "hide and seek" },
+      { icon: "🙌", n: n("copyGames"), label: "Copy me" },
+      { icon: "😆", n: n("tagGames"), label: "Catch me" },
+      { icon: "⛵", n: n("beaconTotal"), label: "boats home" },
+      { icon: "🧰", n: jobsDone, label: "jobs done" },
+      { icon: "⭐", n: daily, label: "Daily Stars" },
+      { icon: "🏰", n: CASTLE_STICKERS.filter((x) => book.has(x.id)).length, of: CASTLE_STICKERS.length, label: "castle stickers" },
+    ];
   }
 
   /** Put on a gift (or bring a pet along), from the celebration card or the Shine book. */
@@ -2170,6 +2247,22 @@ export function startGame(canvas: HTMLCanvasElement): void {
         hud.showToast(r.text);
       } };
     }
+    {
+      // villagers following: play a game with them (two or more can play hide and seek, and the
+      // button takes turns between that and Copy me!)
+      const p = players[0];
+      if (parade.followers >= 1 && !seek && !copy && !tag && !p.riding && !p.seated && p.onGround && !storm.active && !beacon.active) {
+        const order = ["seek", "copy", "tag"] as const;
+        const from = lastGame ? order.indexOf(lastGame) + 1 : 0;
+        for (let i = 0; i < order.length; i++) {
+          const g = order[(from + i) % order.length];
+          if (g === "seek" && parade.followers < 2) continue;
+          if (g === "seek") return { kid: p, icon: "🙈", label: "Hide and seek", go: startSeek };
+          if (g === "copy") return { kid: p, icon: "🙌", label: "Copy me", go: startCopy };
+          return { kid: p, icon: "😆", label: "Catch me", go: startTag };
+        }
+      }
+    }
     return null;
   }
 
@@ -2963,6 +3056,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
   }
 
   function loadLevel(i: number): void {
+    paradeHome();
+    greeted.clear();
     if (beacon.active) stopBeacon(); // (before the new level sets its own sky and fog)
     stopStorm();
     stormPending = false;
@@ -3128,7 +3223,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     fleet.build(world.def.pirates ?? [], world.def.sea ?? 0);
 
     if (humansPending) swapInHumans();
-    npcs.build(world.def.npcs ?? []);
+    npcs.build(world.def.npcs ?? [], world.def.spawn, storage.get<string[]>("friends", []));
     jobs.clear();
     hud.setJob(null);
     pet.setKind(profile.pet);
@@ -3888,7 +3983,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (onlineMenuOpen || dressOpen || teachOpen) return; // those screens are waiting on a button, not Space
       startRun(startLevel(), false);
     } else if (sm.is("playing")) {
-      if (!beacon.active && !storm.active) pendingJump = true;
+      if (!beacon.active && !storm.active && seek?.phase !== "count") pendingJump = true;
     } else if (sm.is("paused")) {
       if (storyOpen) closeStory();
       else if (!bookOpen && !travelOpen && !photo.open && !paint.open) resumePlay(); // (the verse book and travel gate close with their own buttons)
@@ -3960,7 +4055,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   function toggleCar(): void {
     if (!sm.is("playing") || launchT >= 0) return;
     if (beacon.active) { stopBeacon(); return; }
-    if (storm.active) return;
+    if (storm.active || seek?.phase === "count") return;
     for (const p of players) if (mountOff(p)) return;
     for (const v of rides) {
       const rider = v.group.visible ? players.find((p) => v.has(p)) : undefined;
@@ -4078,7 +4173,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       }
     } else if (!said.firstTime) {
       // after hello: the weather, if there's any to talk about; otherwise the lamps (once a visit)
-      const chat = weatherLine(npc.def.name) ?? story.rumor(npc.def.name);
+      const chat = weatherLine(npc.def.name) ?? story.rumor(npc.def.name) ?? kidNews(npc.def.name) ?? kidPraise(npc.def.name);
       if (chat) text = chat;
     }
     hud.showDialog(said.name, text);
@@ -4469,6 +4564,807 @@ export function startGame(canvas: HTMLCanvasElement): void {
   }
   const STAND_V = new THREE.Vector3();
 
+  // ── Villagers who answer the kid's stickers ──────────────────────────
+  /** A villager answers in a sticker bubble over their head (lifted above an umbrella). */
+  function npcSay(n: Npc, text: string): void {
+    let e = npcBubbles.get(n);
+    if (!e || e.g !== n.p.group) {
+      e?.b.clear();
+      e = { b: new Bubble(n.p.group, 2.85), g: n.p.group };
+      npcBubbles.set(n, e);
+    }
+    e.b.y = n.p.underUmbrella ? 3.75 : 2.85;
+    e.b.say(text);
+  }
+
+  function later(s: number, fn: () => void): void {
+    queued.push({ at: elapsed + s, fn });
+  }
+
+  /** The nearest villager within `reach` of a point who's standing (and passes `ok`). */
+  function villagerNear(at: THREE.Vector3, reach: number, ok: (n: Npc) => boolean = () => true): Npc | null {
+    let best: Npc | null = null, bd = reach * reach;
+    for (const n of npcs.items) {
+      const d = n.p.pos.distanceToSquared(at);
+      if (d < bd && !n.fallen && Math.abs(n.p.pos.y - at.y) < 3 && ok(n)) { bd = d; best = n; }
+    }
+    return best;
+  }
+
+  const groundOrNull = (x: number, z: number, y: number): number | null => world.groundAt(x, z, y)?.y ?? null;
+  /** Can a villager walk from a to b: no wall, no drop, not into deep water? */
+  function stepOk(a: THREE.Vector3, b: THREE.Vector3): boolean {
+    if (Math.abs(b.y - a.y) > 0.75) return false;
+    const sea = world.def.sea;
+    if (sea !== undefined && b.y < sea - 0.35) return false;
+    const t = PARADE_V.set(b.x, b.y + 0.1, b.z);
+    world.resolveSolids(t, 0.3);
+    return Math.hypot(t.x - b.x, t.z - b.z) < 0.01;
+  }
+
+  /** Room to stand at p, beside the kid's path: ground within a step of p's height, no wall, not in deep water. */
+  function placeBeside(p: THREE.Vector3): boolean {
+    const g = world.groundAt(p.x, p.z, p.y + 0.6)?.y;
+    const sea = world.def.sea;
+    if (g === undefined || Math.abs(g - p.y) > 0.35 || (sea !== undefined && g < sea - 0.35)) return false;
+    const t = PARADE_V.set(p.x, g + 0.1, p.z);
+    world.resolveSolids(t, 0.3);
+    if (Math.hypot(t.x - p.x, t.z - p.z) > 0.01) return false;
+    p.y = g;
+    return true;
+  }
+
+  /** Why a villager can't leave their spot (a few words), or null if they can come along. */
+  function staysPut(n: Npc): string | null {
+    const d = n.def;
+    if (d.scale) return "😊 I'll stay here!";
+    if (d.boat) return "⛵ I must mind my boat!";
+    if (d.sells || d.job) return "💼 Sorry, I'm working!";
+    if (d.quest || story.needs(d.name)) return "😊 I'll stay here!";
+    return null;
+  }
+
+  /** 👉 Follow me! The nearest villager comes along (up to five make a parade). */
+  function followMe(): void {
+    const k = players[0];
+    if (k.riding || k.seated) return;
+    const n = villagerNear(k.pos, 8, (v) => !parade.isAway(v) || visiting.has(v));
+    if (!n) return;
+    const pals = new Set(visiting.values());
+    const why = parade.followers >= PARADE_MAX ? "🎉 Next time!" : visiting.has(n) ? "😊 I'm visiting a friend!" : pals.has(n) ? "😊 My friend is visiting!" : staysPut(n);
+    const line = why ? null : lineOver(n.p.pos.clone(), k.pos.clone(), groundOrNull, stepOk);
+    if (!line) {
+      npcSay(n, why ?? "😊 I'll wait here!");
+      return;
+    }
+    parade.follow(n, line);
+    n.away = parade.walkOf(n);
+    npcSay(n, "👍 OK!");
+    audio.sfx("buddy");
+    const f = parade.followers;
+    if (f >= 3 && !paradeTold.has("parade")) {
+      paradeTold.add("parade");
+      audio.sfx("win");
+      particles.burst(k.pos.x, k.pos.y + 1.8, k.pos.z, 0xffd93d, 30, 4, 1, 5);
+      hud.showToast(`🎉 A parade! ${f} friends are following you! "Behold, how good and how pleasant it is for brethren to dwell together in unity!" (Psalm 133:1)`);
+    } else if (!paradeTold.has("follow")) {
+      paradeTold.add("follow");
+      hud.showToast(`👉 ${n.def.name} is coming with you! Show them round, or ${onTouch() ? "tap 🙌" : "press E"} to play a game together. Say 👉 near someone else to start a parade!`);
+    } else if (f === 2 && !paradeTold.has("seekTip")) {
+      paradeTold.add("seekTip");
+      hud.showToast(`👉 ${n.def.name} is coming too! With two friends following you can play 🙈 Hide and seek: ${onTouch() ? "tap the 🙈 button" : "press E"}!`);
+    } else hud.showToast(f > 1 ? `👉 ${n.def.name} is coming too! ${f} friends are following you.` : `👉 ${n.def.name} is coming with you!`);
+  }
+
+  /** 🆘 Help! Someone close by runs over to check the kid is all right (a heart too, now and then). */
+  function helpMe(): void {
+    const k = players[0];
+    const near = npcs.items
+      .filter((n) => !n.fallen && !n.def.scale && !parade.isAway(n) && Math.abs(n.p.pos.y - k.pos.y) < 3 && n.p.pos.distanceTo(k.pos) < 15)
+      .sort((a, b) => a.p.pos.distanceToSquared(k.pos) - b.p.pos.distanceToSquared(k.pos));
+    for (const n of near.slice(0, 4)) {
+      const dir = PARADE_V.subVectors(n.p.pos, k.pos).setY(0);
+      if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1);
+      dir.normalize();
+      const spot = k.pos.clone().addScaledVector(dir, 1.2);
+      const line = lineOver(n.p.pos.clone(), spot, groundOrNull, stepOk);
+      if (!line) continue;
+      parade.help(n, line);
+      n.away = parade.walkOf(n);
+      npcSay(n, "💛 Coming!");
+      return;
+    }
+    const n = villagerNear(k.pos, 25);
+    if (n) npcSay(n, "💛 Are you OK?");
+  }
+
+  /** Someone who came running has reached the kid: a pat on the shoulder, kind words, maybe a heart. */
+  function helpArrived(n: Npc): void {
+    const k = players[0];
+    n.p.reach(PARADE_V.set(k.pos.x, k.pos.y + 1.25 * k.group.scale.y, k.pos.z), "pat");
+    const give = hearts < maxHearts && elapsed - heartGiftAt > 60;
+    if (give) {
+      heartGiftAt = elapsed;
+      hearts++;
+      hud.setHearts(hearts, maxHearts);
+      audio.sfx("powerup");
+      particles.burst(k.pos.x, k.pos.y + 1.6, k.pos.z, 0xff6b9d, 14, 2.4, 0.8, 4);
+    } else audio.sfx("talk");
+    hud.showDialog(n.def.name, give
+      ? "Are you all right? There, there. Here's a big hug, and a heart to keep you going! ❤️"
+      : "Are you all right? There, there, I'm here. You're never on your own! 💛");
+    if (!paradeTold.has("help")) {
+      paradeTold.add("help");
+      hud.showToast(`🆘 ${n.def.name} came running to help! "Bear ye one another's burdens, and so fulfil the law of Christ." (Galatians 6:2)`);
+    }
+  }
+
+  /** ❤️ Friends! The nearest villager is the kid's friend (counted on this device). */
+  function befriend(): void {
+    const k = players[0];
+    const n = villagerNear(k.pos, 6);
+    if (!n) return;
+    npcSay(n, "❤️ Friends!");
+    n.p.dance();
+    particles.burst(n.p.pos.x, n.p.pos.y + 2.2, n.p.pos.z, 0xff6b9d, 12, 2, 0.8, 4);
+    greeted.add(n.def.name);
+    const friends = new Set(storage.get<string[]>("friends", []));
+    if (friends.has(n.def.name)) return;
+    friends.add(n.def.name);
+    storage.set("friends", [...friends].slice(-400));
+    npcs.markFriend(n.def.name);
+    const c = friends.size;
+    audio.sfx("buddy");
+    if (c === 5 || c === 10 || c === 25 || c === 50) {
+      earn(5);
+      hud.setCoins(bank);
+      hud.showToast(`❤️ ${c} friends! ${c >= 25 ? "Everyone loves you!" : "What a friendly kid!"} +5`);
+    } else if (c === 1) hud.showToast(`❤️ You and ${n.def.name} are friends now! "A friend loveth at all times." (Proverbs 17:17)`);
+    else hud.showToast(`❤️ You and ${n.def.name} are friends now! That's ${c} friends.`);
+  }
+
+  /** The kid waved, cheered or said wow: the villagers close by answer. */
+  function villagersAnswer(i: number): void {
+    const k = players[0];
+    const em = STICKERS[i].emoji;
+    const near = npcs.items
+      .filter((n) => !n.fallen && n.p.pos.distanceToSquared(k.pos) < 81 && Math.abs(n.p.pos.y - k.pos.y) < 3)
+      .sort((a, b) => a.p.pos.distanceToSquared(k.pos) - b.p.pos.distanceToSquared(k.pos));
+    const friends = new Set(storage.get<string[]>("friends", []));
+    near.forEach((n, j) => later(0.25 + j * 0.18, () => {
+      if (em === "👋") {
+        n.p.reach(null, "wave");
+        if (j < 2) npcSay(n, friends.has(n.def.name) ? "👋 Hi, friend!" : "👋 Hi!");
+      } else if (em === "🎉") {
+        n.p.dance();
+        if (j < 3) npcSay(n, "🎉 Yay!");
+      } else if (em === "⭐" && j < 2) {
+        npcSay(n, j ? "😮 Ooh!" : "⭐ Wow!");
+      }
+    }));
+  }
+
+  /** The kid danced: everyone close by joins in, and three or more make a dance party. */
+  function danceAlong(): void {
+    const k = players[0];
+    let n = 0;
+    for (const v of npcs.items) {
+      if (v.fallen || v.p.pos.distanceToSquared(k.pos) > 100 || Math.abs(v.p.pos.y - k.pos.y) > 3) continue;
+      n++;
+      later(0.3 + Math.random() * 0.5, () => v.p.dance());
+    }
+    if (n < 3) return;
+    later(0.6, () => {
+      audio.sfx("win");
+      particles.burst(k.pos.x, k.pos.y + 2, k.pos.z, 0xff6b9d, 20, 4, 1.1, 5);
+      particles.burst(k.pos.x, k.pos.y + 2, k.pos.z, 0x7ad0ff, 20, 4, 1.1, 5);
+      if (!paradeTold.has("party")) {
+        paradeTold.add("party");
+        hud.showToast(`💃 A dance party! Everyone's dancing with you! "Let them praise his name in the dance." (Psalm 149:3)`);
+      }
+    });
+  }
+
+  /**
+   * Village life, far from the kid (9–30 m, so it's seen from a distance and never gets in the way):
+   * now and then someone has a snack, waves across the field at a kid they know, or turns to a
+   * neighbour for a little chat in sticker bubbles.
+   */
+  function updateVillageLife(dt: number): void {
+    if ((lifeT -= dt) > 0) return;
+    lifeT = 1.5 + Math.random() * 2;
+    if (!sm.is("playing") || storm.active || beacon.active || seek) return;
+    const k = players[0].pos;
+    const busy = new Set(visiting.values());
+    const idle = (n: Npc) => !n.away && !n.fallen && !n.p.underUmbrella && n.p.group.visible && n.p.debugGesture() === "" && !n.def.boat && !busy.has(n);
+    const far = npcs.items.filter((n) => { const d = n.p.pos.distanceTo(k); return d > 9 && d < 30 && idle(n); });
+    if (!far.length) return;
+    // now and then someone strolls over to visit a neighbour (two at a time at most)
+    if ((forceVisit || (!visitsOff && Math.random() < 0.16)) && visiting.size < 2) {
+      for (const v of [...far].sort(() => Math.random() - 0.5)) {
+        if (staysPut(v) || (!forceVisit && elapsed - (visitedAt.get(v.def.name) ?? -999) < 75)) continue;
+        const pal = npcs.items.find((o) => {
+          if (o === v || !idle(o) || Math.abs(o.p.pos.y - v.p.pos.y) > 1.2 || o.p.pos.distanceTo(k) < 9) return false;
+          const d = o.p.pos.distanceTo(v.p.pos);
+          return d > 5 && d < 16;
+        });
+        if (!pal) continue;
+        // (to just short of them, as people stand to talk)
+        const to = pal.p.pos.clone().sub(v.p.pos);
+        to.multiplyScalar((to.length() - 1.3) / to.length()).add(v.p.pos);
+        const line = lineOver(v.p.pos.clone(), to, groundOrNull, stepOk);
+        if (!line || line.length < 4) continue;
+        parade.visit(v, line);
+        v.away = parade.walkOf(v);
+        visiting.set(v, pal);
+        visitedAt.set(v.def.name, elapsed);
+        forceVisit = false;
+        return;
+      }
+      if (forceVisit) { lifeT = 0.2; return; }
+    }
+    const n = far[Math.floor(Math.random() * far.length)];
+    const r = Math.random();
+    const friends = storage.get<string[]>("friends", []);
+    const pal = npcs.items.find((o) => o !== n && idle(o) && o.p.pos.distanceTo(n.p.pos) < 5 && Math.abs(o.p.pos.y - n.p.pos.y) < 1.2 && o.p.pos.distanceTo(k) > 9);
+    if (r < 0.3 && (n.met || friends.includes(n.def.name))) {
+      // hello from across the field
+      n.turnTo = Math.atan2(k.x - n.p.pos.x, k.z - n.p.pos.z);
+      later(0.8, () => { n.p.reach(null, "wave"); npcSay(n, "👋"); });
+    } else if (r < 0.65 && pal) {
+      n.turnTo = Math.atan2(pal.p.pos.x - n.p.pos.x, pal.p.pos.z - n.p.pos.z);
+      pal.turnTo = Math.atan2(n.p.pos.x - pal.p.pos.x, n.p.pos.z - pal.p.pos.z);
+      const a = CHAT[Math.floor(Math.random() * CHAT.length)];
+      let b = CHAT[Math.floor(Math.random() * CHAT.length)];
+      if (b === a) b = "😄 Ha ha!";
+      later(0.7, () => npcSay(n, a));
+      later(2.2, () => npcSay(pal, b));
+    } else n.p.eat(); // a snack or a drink
+  }
+
+  /** Visiting a neighbour: they turn to each other and have a little chat (then it's home again). */
+  function visitArrived(n: Npc): void {
+    const pal = visiting.get(n);
+    if (!pal) return;
+    n.turnTo = Math.atan2(pal.p.pos.x - n.p.pos.x, pal.p.pos.z - n.p.pos.z);
+    pal.turnTo = Math.atan2(n.p.pos.x - pal.p.pos.x, n.p.pos.z - pal.p.pos.z);
+    const a = CHAT[Math.floor(Math.random() * CHAT.length)];
+    let b = CHAT[Math.floor(Math.random() * CHAT.length)];
+    if (b === a) b = "😄 Ha ha!";
+    npcSay(n, "👋 Hello, neighbour!");
+    later(0.6, () => pal.p.reach(null, "wave"));
+    later(1.6, () => npcSay(pal, "😄 Come in, come in!"));
+    later(3.2, () => npcSay(n, a));
+    later(4.8, () => npcSay(pal, b));
+  }
+
+  /** The kid's footsteps for the followers, people walking home, hugs and goodbyes. */
+  function updateParade(dt: number): void {
+    updateVillageLife(dt);
+    for (const e of npcBubbles.values()) e.b.update(dt);
+    // a friend waves hello the first time the kid comes near (twice a second is plenty to look)
+    if ((greetT += dt) > 0.5 && sm.is("playing") && !storm.active && !beacon.active && !seek) {
+      greetT = 0;
+      const k = players[0].pos;
+      const friends = storage.get<string[]>("friends", []);
+      if (friends.length) {
+        for (const n of npcs.items) {
+          if (greeted.has(n.def.name) || n.fallen || n.p.pos.distanceToSquared(k) > 36 || !friends.includes(n.def.name)) continue;
+          greeted.add(n.def.name);
+          n.p.reach(null, "wave");
+          npcSay(n, "👋 Hi, friend!");
+          break;
+        }
+      }
+    }
+    for (let i = queued.length - 1; i >= 0; i--) {
+      if (elapsed < queued[i].at) continue;
+      const f = queued[i].fn;
+      queued.splice(i, 1);
+      f();
+    }
+    if (!parade.walks.length) return;
+    const k = players[0];
+    if (parade.followers) {
+      if (k.riding || k.seated) {
+        // (they wait a while for a kid on a swing or a ride, but not for one who rides away)
+        rideWait += dt;
+        const w = parade.walks.find((x) => x.mode === "follow");
+        if (rideWait > 25 || (w && w.pos.distanceTo(k.pos) > 16)) parade.allHome();
+      } else {
+        rideWait = 0;
+        const sea = world.def.sea;
+        if (k.onGround && (sea === undefined || k.pos.y > sea - 0.35)) parade.step(k.pos);
+      }
+      // (a kid who has swum, flown or been carried far away: they can't keep up, and turn back)
+      if (parade.walks.some((w) => w.mode === "follow" && w.pos.distanceTo(k.pos) > 20)) parade.allHome();
+    }
+    parade.update(dt, placeBeside);
+    // someone walking home, out of sight and well behind the kid, is simply put back
+    paradeFrustum.setFromProjectionMatrix(paradeM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const w of [...parade.walks]) {
+      if (w.mode === "home" && w.pos.distanceTo(k.pos) > 14 && !paradeFrustum.containsPoint(PARADE_V.copy(w.pos).setY(w.pos.y + 1))) parade.sendHome(w.who);
+    }
+    for (const e of parade.events) {
+      if (e.e === "home") { e.who.away = undefined; visiting.delete(e.who); }
+      else if (e.e === "visit") visitArrived(e.who);
+      else if (e.e === "hug") helpArrived(e.who);
+      else if (e.e === "bye") {
+        npcSay(e.who, "👋 Bye!");
+        e.who.p.reach(null, "wave");
+      }
+    }
+    parade.events.length = 0;
+  }
+
+  // ── Hide and seek ─────────────────────────────────────────────────────
+  /** Is the straight line from a to b blocked by a building, wall or hedge that's taller than the line there? */
+  function sightBlocked(a: THREE.Vector3, b: THREE.Vector3): boolean {
+    const dx = b.x - a.x, dz = b.z - a.z;
+    for (const s of world.solids) {
+      let t0 = 0, t1 = 1;
+      if (Math.abs(dx) < 1e-6) {
+        if (a.x < s.minX || a.x > s.maxX) continue;
+      } else {
+        let u = (s.minX - a.x) / dx, v = (s.maxX - a.x) / dx;
+        if (u > v) [u, v] = [v, u];
+        t0 = Math.max(t0, u);
+        t1 = Math.min(t1, v);
+        if (t0 > t1) continue;
+      }
+      if (Math.abs(dz) < 1e-6) {
+        if (a.z < s.minZ || a.z > s.maxZ) continue;
+      } else {
+        let u = (s.minZ - a.z) / dz, v = (s.maxZ - a.z) / dz;
+        if (u > v) [u, v] = [v, u];
+        t0 = Math.max(t0, u);
+        t1 = Math.min(t1, v);
+        if (t0 > t1) continue;
+      }
+      const y = a.y + (b.y - a.y) * ((t0 + t1) / 2);
+      if (y < s.topY && (s.minY === undefined || y > s.minY)) return true;
+    }
+    return false;
+  }
+
+  /** Out of the kid's sight and the camera's: head and knees both behind something. */
+  function outOfSight(v: THREE.Vector3): boolean {
+    const k = players[0].pos;
+    SEEK_EYE.set(k.x, k.y + 1.4, k.z);
+    for (const h of [1.5, 0.6]) {
+      SEEK_V.set(v.x, v.y + h, v.z);
+      if (!sightBlocked(SEEK_EYE, SEEK_V) || !sightBlocked(camera.position, SEEK_V)) return false;
+    }
+    return true;
+  }
+
+  /** Places to hide round the kid: just behind a wall, hedge or building, out of sight, a few metres apart. */
+  function hidingSpots(n: number): THREE.Vector3[] {
+    const k = players[0].pos, sea = world.def.sea;
+    const out: THREE.Vector3[] = [];
+    const boxes = world.solids.filter((s) => {
+      const d = Math.hypot((s.minX + s.maxX) / 2 - k.x, (s.minZ + s.maxZ) / 2 - k.z);
+      return d > 6 && d < 30 && s.topY > k.y + 1.9 && (s.minY === undefined || s.minY < k.y + 0.3);
+    });
+    for (let i = boxes.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [boxes[i], boxes[j]] = [boxes[j], boxes[i]];
+    }
+    for (const s of boxes) {
+      if (out.length >= n) break;
+      const cx = (s.minX + s.maxX) / 2, cz = (s.minZ + s.maxZ) / 2;
+      const al = Math.hypot(cx - k.x, cz - k.z), ux = (cx - k.x) / al, uz = (cz - k.z) / al;
+      // straight behind it as the kid sees it, or a little round to either side
+      for (const a of [0, 0.4, -0.4, 0.8, -0.8]) {
+        const rx = ux * Math.cos(a) - uz * Math.sin(a), rz = ux * Math.sin(a) + uz * Math.cos(a);
+        const ex = rx > 1e-6 ? (s.maxX - cx) / rx : rx < -1e-6 ? (s.minX - cx) / rx : Infinity;
+        const ez = rz > 1e-6 ? (s.maxZ - cz) / rz : rz < -1e-6 ? (s.minZ - cz) / rz : Infinity;
+        const e = Math.min(ex, ez) + 0.7;
+        const x = cx + rx * e, z = cz + rz * e;
+        const g = world.groundAt(x, z, k.y + 3);
+        if (!g || Math.abs(g.y - k.y) > 3 || (sea !== undefined && g.y < sea + 0.1)) continue;
+        const v = new THREE.Vector3(x, g.y, z);
+        if (world.isInside(v) || out.some((o) => o.distanceTo(v) < 4) || npcs.items.some((o) => o.p.pos.distanceTo(v) < 1.5)) continue;
+        const t = SEEK_V.set(v.x, v.y + 0.1, v.z);
+        world.resolveSolids(t, 0.35);
+        if (Math.hypot(t.x - v.x, t.z - v.z) > 0.01 || !outOfSight(v)) continue;
+        out.push(v);
+        break;
+      }
+    }
+    return out;
+  }
+
+  /** 🙈 Hide and seek: the kid shuts their eyes and counts, and the villagers following go and hide. */
+  function startSeek(): void {
+    const fol = parade.following;
+    const spots = hidingSpots(fol.length);
+    if (spots.length < 1) {
+      hud.showToast("🙈 There's nowhere to hide here! Try somewhere with walls, hedges or houses.");
+      return;
+    }
+    seek = { phase: "count", t: 0, hiders: fol.slice(0, spots.length).map((n, i) => ({ n, spot: spots[i], found: false, seen: 0 })), hint: 0, placed: false, sniffAt: -99 };
+    lastGame = "seek";
+    for (const h of seek.hiders) npcSay(h.n, "🙈 OK!");
+    audio.sfx("ui");
+    hud.showSeek("🙈 1", "Eyes shut! No peeking!");
+  }
+
+  // ── Catch me! ──
+  /** Somewhere to run to, away from the kid (but not too far from where the game began), or null. */
+  function fleeLine(from: THREE.Vector3, kid: THREE.Vector3, centre: THREE.Vector3): THREE.Vector3[] | null {
+    const base = Math.atan2(from.x - kid.x, from.z - kid.z);
+    for (const da of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.2, -2.2, 3]) {
+      const a = base + da + (Math.random() - 0.5) * 0.4;
+      const dist = 6 + Math.random() * 4;
+      const to = new THREE.Vector3(from.x + Math.sin(a) * dist, from.y, from.z + Math.cos(a) * dist);
+      if (Math.hypot(to.x - centre.x, to.z - centre.z) > TAG_RANGE) continue;
+      const line = lineOver(from.clone(), to, groundOrNull, stepOk);
+      if (line && line.length > 6 && !world.isInside(line[line.length - 1])) return line;
+    }
+    return null;
+  }
+
+  function startTag(): void {
+    const fol = parade.following.slice(0, 3);
+    if (!fol.length) return;
+    const k = players[0];
+    lastGame = "tag";
+    tag = { t: 0, centre: k.pos.clone(), runners: fol.map((n) => ({ n, caught: false, chased: 0, puff: false, re: 0, call: 3 })) };
+    fol.forEach((n, i) => {
+      npcSay(n, i ? "😆 Catch me too!" : "😆 Catch me!");
+      const w = parade.walkOf(n);
+      const line = w && fleeLine(w.pos, k.pos, tag!.centre);
+      if (line) parade.flee(n, line, FLEE);
+    });
+    audio.sfx("giggle");
+    hud.showToast(`😆 Catch me! ${fol.length > 1 ? "Your friends are" : `${fol[0].def.name} is`} running away: run after them and touch ${fol.length > 1 ? "each one" : "them"}!`);
+  }
+
+  function caughtRunner(r: { n: Npc; caught: boolean }): void {
+    if (!tag) return;
+    const k = players[0], w = parade.walkOf(r.n);
+    r.caught = true;
+    const i = tag.runners.indexOf(r as (typeof tag.runners)[number]);
+    npcSay(r.n, ["😆 You got me!", "😄 Caught!", "😅 You're too fast!"][i % 3]);
+    r.n.p.dance();
+    audio.sfx("buddy");
+    particles.burst(r.n.p.pos.x, r.n.p.pos.y + 1.7, r.n.p.pos.z, 0xffd93d, 14, 2.5, 0.8, 4);
+    if (w) parade.rejoin(r.n, lineOver(w.pos.clone(), k.pos.clone(), groundOrNull, stepOk) ?? straight(w.pos.clone(), k.pos.clone()));
+    const left = tag.runners.filter((x) => !x.caught).length;
+    if (left) {
+      hud.showToast(`😆 You caught ${r.n.def.name}! ${left} more to catch.`);
+      return;
+    }
+    tag = null;
+    earn(3);
+    hud.setCoins(bank);
+    audio.sfx("win");
+    particles.burst(k.pos.x, k.pos.y + 2, k.pos.z, 0xffd93d, 26, 4, 1.1, 5);
+    storage.set("tagGames", storage.get("tagGames", 0) + 1);
+    hud.showToast(`😆 You caught everyone! +3 "So run, that ye may obtain." (1 Corinthians 9:24)`);
+  }
+
+  /** Catch me! is over before everyone was caught: they all come back and follow again. */
+  function endTag(why: "time" | null): void {
+    if (!tag) return;
+    const k = players[0], caught = tag.runners.filter((r) => r.caught).length, all = tag.runners.length;
+    for (const r of tag.runners) {
+      const w = parade.walkOf(r.n);
+      if (!r.caught && w) parade.rejoin(r.n, lineOver(w.pos.clone(), k.pos.clone(), groundOrNull, stepOk) ?? straight(w.pos.clone(), k.pos.clone()));
+    }
+    tag = null;
+    if (why === "time") {
+      audio.sfx("buddy");
+      hud.showToast(`😅 Phew! You caught ${caught} of ${all}. Well run! Play again any time.`);
+    }
+  }
+
+  function updateTag(dt: number): void {
+    if (!tag) return;
+    const k = players[0];
+    tag.t += dt;
+    if (k.riding || storm.active || beacon.active || seek || copy || k.pos.distanceTo(tag.centre) > TAG_RANGE + 12) { endTag(null); return; }
+    for (const r of tag.runners) {
+      if (r.caught) continue;
+      const w = parade.walkOf(r.n);
+      if (!w) { r.caught = true; continue; } // (gone home some other way)
+      r.re -= dt;
+      r.call -= dt;
+      const d = Math.hypot(w.pos.x - k.pos.x, w.pos.z - k.pos.z);
+      // tag! (after a moment to get going)
+      if (tag.t > TAG_GRACE && d < 1.4 && Math.abs(w.pos.y - k.pos.y) < 1.3) { caughtRunner(r); continue; }
+      // being chased a while tires them out (and they're easier to catch)
+      if (d < 6) r.chased += dt;
+      const tired = r.chased > 5;
+      if (tired && !r.puff) {
+        r.puff = true;
+        npcSay(r.n, "😮‍💨 Puff, puff!");
+      }
+      // off again when the kid comes close, or once they've got where they were going and the kid's near
+      const end = w.path[w.path.length - 1];
+      const idle = w.mode !== "flee" || w.at >= w.path.length - 1.01;
+      const endNearKid = Math.hypot(end.x - k.pos.x, end.z - k.pos.z) < 4.5;
+      if (r.re <= 0 && ((d < 5.5 && (idle || endNearKid)) || (idle && d < 9) || w.mode !== "flee")) {
+        r.re = 0.5;
+        const line = fleeLine(w.pos, k.pos, tag.centre);
+        if (line) parade.flee(r.n, line, tired ? FLEE_TIRED : FLEE);
+      } else if (idle && d > 9 && r.call <= 0) {
+        // standing still, too far away: give the kid a wave
+        r.call = 5;
+        r.n.p.reach(null, "wave");
+        npcSay(r.n, "😆 Over here!");
+      }
+    }
+    // (everyone gone some other way, none left to chase: it's simply over)
+    if (tag && tag.runners.every((r) => r.caught)) tag = null;
+    else if (tag && tag.t > TAG_LEN) endTag("time");
+  }
+
+  // ── Copy me! ──
+  function startCopy(): void {
+    const fol = parade.following;
+    if (!fol.length) return;
+    lastGame = "copy";
+    copy = { leaders: fol.slice(0, 3), round: -1, move: null, phase: "intro", t: 0, got: 0, miss: 0, again: false, last: null, note: "" };
+    npcSay(fol[0], "🙌 Copy me!");
+    audio.sfx("ui");
+    const keys = onTouch() ? "tap 👋 ⭐ 🎉 💃 or JUMP" : "1 👋 · 2 ⭐ · 5 🎉 · 7 💃 · Space jumps";
+    hud.showToast(`🙌 Copy me! Watch ${fol.length > 1 ? "your friends" : fol[0].def.name} and do the same move: ${keys}`);
+  }
+
+  /** The leader this round. */
+  function copyLeader(): Npc | undefined {
+    return copy ? copy.leaders[Math.max(0, copy.round) % copy.leaders.length] : undefined;
+  }
+
+  /** A friend does the move: a wave, a dance, or a happy hop with a star or a cheer. */
+  function doCopyMove(n: Npc, m: CopyMove, again: boolean): void {
+    const mv = COPY_MOVES.find((x) => x.m === m)!;
+    if (m === "wave") n.p.reach(null, "wave");
+    else if (m === "dance") n.p.dance();
+    else n.hop = HOP_TIME;
+    npcSay(n, again ? `👀 Like this! ${mv.say}` : mv.say);
+    audio.sfx(m === "jump" ? "jump" : "ui");
+  }
+
+  function nextCopyRound(): void {
+    if (!copy) return;
+    copy.round++;
+    hud.hintButton(null);
+    if (copy.round >= COPY_ROUNDS) { finishCopy(); return; }
+    const last = copy.last;
+    const opts = COPY_MOVES.filter((x) => x.m !== last);
+    const mv = opts[Math.floor(Math.random() * opts.length)];
+    copy.move = mv.m;
+    copy.last = mv.m;
+    copy.phase = "show";
+    copy.t = 0;
+    copy.again = false;
+    doCopyMove(copyLeader()!, mv.m, false);
+  }
+
+  /** The kid did a move (a sticker, a dance or a jump): is it the one to copy? */
+  function copyDid(m: CopyMove): void {
+    if (!copy || !copy.move || copy.phase === "intro" || copy.phase === "cheer") return;
+    const lead = copyLeader()!, k = players[0];
+    if (m === copy.move) {
+      copy.got++;
+      copy.phase = "cheer";
+      copy.t = 0;
+      copy.note = "yes";
+      hud.hintButton(null);
+      npcSay(lead, ["😄 Yes!", "🙌 Great!", "⭐ Super!", "😆 Just like me!", "👏 Well done!", "🎉 You got it!"][copy.round % 6]);
+      audio.sfx("buddy");
+      particles.burst(k.pos.x, k.pos.y + 1.9, k.pos.z, 0xffd93d, 10, 2, 0.6, 4);
+    } else {
+      copy.miss++;
+      copy.note = "try";
+      npcSay(lead, "🙂 Try again!");
+      hud.hintButton(COPY_MOVES.find((x) => x.m === copy!.move)!.btn);
+    }
+  }
+
+  function finishCopy(): void {
+    if (!copy) return;
+    const k = players[0], got = copy.got, who = copy.leaders;
+    copy = null;
+    hud.hintButton(null);
+    storage.set("copyGames", storage.get("copyGames", 0) + 1);
+    for (const n of who) later(0.2 + Math.random() * 0.3, () => n.p.dance());
+    if (got >= 4) {
+      earn(3);
+      hud.setCoins(bank);
+      audio.sfx("win");
+      particles.burst(k.pos.x, k.pos.y + 2, k.pos.z, 0xffd93d, 24, 4, 1.1, 5);
+      hud.showToast(`🙌 You copied ${got} of ${COPY_ROUNDS} moves! +3 "Be ye therefore followers of God, as dear children." (Ephesians 5:1)`);
+    } else {
+      audio.sfx("buddy");
+      hud.showToast(`🙌 You copied ${got} of ${COPY_ROUNDS} moves! Well done! Play again any time.`);
+    }
+  }
+
+  function updateCopy(dt: number): void {
+    if (!copy) return;
+    const fol = new Set(parade.following);
+    copy.leaders = copy.leaders.filter((n) => fol.has(n));
+    const k = players[0];
+    if (!copy.leaders.length || k.riding || storm.active || beacon.active || seek || tag) {
+      copy = null;
+      hud.hintButton(null);
+      return;
+    }
+    copy.t += dt;
+    if (copy.phase === "intro" && copy.t > 1.5) nextCopyRound();
+    else if (copy.phase === "show" && copy.t > 0.9) { copy.phase = "wait"; copy.t = 0; }
+    else if (copy.phase === "wait") {
+      // a little while and the button to press starts to glow; a while more and they show it again
+      if (copy.t > 2.6) hud.hintButton(COPY_MOVES.find((x) => x.m === copy!.move)!.btn);
+      if (copy.t > 7) {
+        if (!copy.again) { copy.again = true; copy.t = 0; doCopyMove(copyLeader()!, copy.move!, true); }
+        else { npcSay(copyLeader()!, "🙂 Next one!"); nextCopyRound(); }
+      }
+    } else if (copy.phase === "cheer" && copy.t > 1.1) nextCopyRound();
+  }
+
+  function foundHider(h: { n: Npc; spot: THREE.Vector3; found: boolean }): void {
+    if (!seek) return;
+    h.found = true;
+    const k = players[0];
+    h.n.p.dance();
+    npcSay(h.n, ["😄 You found me!", "😆 Found me!", "🙈 Oh no, found!"][seek.hiders.indexOf(h as (typeof seek.hiders)[number]) % 3]);
+    audio.sfx("buddy");
+    particles.burst(h.spot.x, h.spot.y + 1.6, h.spot.z, 0xffd93d, 14, 2.5, 0.8, 4);
+    // out they come, and follow again
+    parade.rejoin(h.n, lineOver(h.spot.clone(), k.pos.clone(), groundOrNull, stepOk) ?? straight(h.spot.clone(), k.pos.clone()));
+    const left = seek.hiders.filter((x) => !x.found).length;
+    if (left) {
+      hud.showToast(`🙈 You found ${h.n.def.name}! ${left} more to find.`);
+      return;
+    }
+    // everyone found
+    seek = null;
+    sniff = null;
+    earn(5);
+    hud.setCoins(bank);
+    audio.sfx("win");
+    particles.burst(k.pos.x, k.pos.y + 2, k.pos.z, 0xffd93d, 30, 4, 1.1, 5);
+    const won = storage.get("hideSeek", 0) + 1;
+    storage.set("hideSeek", won);
+    hud.showToast(`🙈 You found everyone! +5 "Seek, and ye shall find." (Matthew 7:7)${won > 1 ? ` · ${won} games won` : ""}`);
+  }
+
+  /** The game's over before everyone was found: the rest come out and go home. */
+  function endSeek(why: string | null): void {
+    sniff = null;
+    if (!seek) return;
+    hud.showSeek(null);
+    for (const h of seek.hiders) if (!h.found) {
+      parade.giveUp(h.n);
+      npcSay(h.n, "👋 Here I am!");
+    }
+    if (why) hud.showToast(why);
+    seek = null;
+  }
+
+  function updateSeek(dt: number): void {
+    if (!seek) return;
+    seek.t += dt;
+    const k = players[0];
+    if (seek.phase === "count") {
+      // (they slip away once the eyes are shut)
+      if (seek.t > 0.45 && !seek.placed) {
+        seek.placed = true;
+        for (const h of seek.hiders) parade.hide(h.n, h.spot);
+      }
+      hud.showSeek(`🙈 ${Math.min(10, 1 + Math.floor((seek.t / SEEK_COUNT) * 10))}`, "Eyes shut! No peeking!");
+      if (seek.t >= SEEK_COUNT) {
+        seek.phase = "seek";
+        seek.t = 0;
+        hud.showSeek(null);
+        audio.sfx("checkpoint");
+        const n = seek.hiders.length;
+        hud.showToast(`🙈 Ready or not, here I come! Find ${n === 1 ? "your friend" : `all ${n} of your friends`}. Look behind walls, hedges and houses!`);
+      }
+      return;
+    }
+    // looking: someone is found when the kid gets close, or sees them on screen for a moment
+    paradeFrustum.setFromProjectionMatrix(paradeM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    SEEK_EYE.set(k.pos.x, k.pos.y + 1.4, k.pos.z);
+    let near = Infinity;
+    for (const h of seek.hiders) {
+      if (h.found) continue;
+      const d = h.spot.distanceTo(k.pos);
+      near = Math.min(near, d);
+      SEEK_V.set(h.spot.x, h.spot.y + 1.3, h.spot.z);
+      const seen = d < 2.6 || (d < 12 && paradeFrustum.containsPoint(SEEK_V) && !sightBlocked(camera.position, SEEK_V) && !sightBlocked(SEEK_EYE, SEEK_V));
+      h.seen = seen ? h.seen + dt : 0;
+      if (h.seen > 0.35) {
+        foundHider(h);
+        if (!seek) return;
+      }
+    }
+    // a giggle now and then to help (the bubble shows through walls)
+    if (seek.t > 25 && elapsed - seek.hint > 9) {
+      seek.hint = elapsed;
+      for (const h of seek.hiders) if (!h.found) npcSay(h.n, "👀 Hee hee!");
+      audio.sfx("giggle");
+    }
+    // and a little later the kid's pet sniffs one out (it runs there; follow it!)
+    if (pet.active && seek.t > 35 && elapsed - seek.sniffAt > 16) {
+      seek.sniffAt = elapsed;
+      const h = seek.hiders.filter((x) => !x.found).sort((a, b) => a.spot.distanceToSquared(k.pos) - b.spot.distanceToSquared(k.pos))[0];
+      if (h) {
+        sniff = { x: h.spot.x, z: h.spot.z, until: elapsed + 9, found: false };
+        audio.sfx("pet");
+        if (!paradeTold.has("sniff")) {
+          paradeTold.add("sniff");
+          hud.showToast("🐾 Sniff, sniff… your pet has found someone! Follow them!");
+        }
+      }
+    }
+    if (seek.t > SEEK_LEN) endSeek("🙈 Time to come out! Hide and seek is over.");
+    else if (near > 45 || k.riding) endSeek(null);
+  }
+
+  /** Everyone back in their places at once (a new world, the lighthouse game). */
+  function paradeHome(): void {
+    if (seek) hud.showSeek(null);
+    seek = null;
+    sniff = null;
+    copy = null;
+    tag = null;
+    hud.hintButton(null);
+    newsSaid.clear();
+    praiseSaid.clear();
+    visiting.clear();
+    visitedAt.clear();
+    forceVisit = false;
+    parade.clear();
+    for (const e of parade.events) e.who.away = undefined;
+    parade.events.length = 0;
+    for (const e of npcBubbles.values()) e.b.clear();
+    npcBubbles.clear();
+    queued.length = 0;
+    rideWait = 0;
+  }
+
+  /** Something a villager has heard about what the kid's done (once each per visit), or null. */
+  function kidNews(name: string): string | null {
+    if (newsSaid.has(name)) return null;
+    const n = (key: string) => Math.max(0, Math.floor(storage.get<number>(key, 0)) || 0);
+    const s = (x: number) => (x === 1 ? "" : "s");
+    const rb = n("rainbows"), sp = n("splashes"), hs = n("hideSeek"), bt = n("beaconTotal");
+    const fr = storage.get<string[]>("friends", []).length;
+    const news: string[] = [];
+    if (rb) news.push(`I heard you've found ${rb} rainbow${s(rb)}! God always keeps His promises. 🌈`);
+    if (sp >= 5) news.push(`Was that you splashing in all those puddles? ${sp} big splashes! 💦`);
+    if (hs) news.push(hs > 1 ? `You've won hide and seek ${hs} times! Nobody can hide from you! 🙈` : "I heard you found everyone at hide and seek! You're a great seeker! 🙈");
+    if (bt) news.push(`The sailors say you guided ${bt} boat${s(bt)} home with the Lighthouse light! ⛵`);
+    if (fr >= 3) news.push(`Everyone's talking about you: ${fr} friends! You're so kind. ❤️`);
+    if (jobsDone >= 3) news.push(`${jobsDone} jobs done! You're such a good helper. 🧰`);
+    if (!news.length) return null;
+    newsSaid.add(name);
+    return news[Math.max(0, npcs.items.findIndex((x) => x.def.name === name)) % news.length];
+  }
+
+  /**
+   * A kind word about the kid's pet or hat (once a visit, after any news): friends always notice,
+   * and about one villager in three; or null.
+   */
+  function kidPraise(name: string): string | null {
+    if (praiseSaid.has(name)) return null;
+    const i = Math.max(0, npcs.items.findIndex((x) => x.def.name === name));
+    if (i % 3 !== 0 && !storage.get<string[]>("friends", []).includes(name)) return null;
+    const lines: string[] = [];
+    const pi = profile.pet, hi = profile.hat;
+    if (pi > 0 && PET_NAMES[pi] && pet.active) lines.push(i % 2 ? `Is that your ${PET_NAMES[pi]}? ${PETS[pi]} How sweet! God made every creature.` : `What a lovely ${PET_NAMES[pi]}! ${PETS[pi]} I can see they love you.`);
+    if (HAT_NAMES[hi]) lines.push(i % 2 ? `What a splendid ${HAT_NAMES[hi]}! ${HATS[hi]}` : `I love your ${HAT_NAMES[hi]}! ${HATS[hi]} You look wonderful.`);
+    if (!lines.length) return null;
+    praiseSaid.add(name);
+    return lines[Math.floor(i / 3) % lines.length];
+  }
+
   /** What a villager says about the weather just now (once each, each time it changes), or null. */
   function weatherLine(name: string): string | null {
     const i = Math.max(0, npcs.items.findIndex((n) => n.def.name === name));
@@ -4608,9 +5504,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
     }
     const raining = showerT >= 0;
     // clouds gather in the half minute before it rains (a little grey), then it greys over and clears again
-    const soon = showerAt >= 0 && showerAt - elapsed < 25 && !raining && clearT <= 0 && sm.is("playing")
+    const gathering = showerAt >= 0 && showerAt - elapsed < 25 && !raining && clearT <= 0 && sm.is("playing")
       && !beacon.active && !storm.active && !stormPending;
-    if (soon) {
+    if (gathering) {
       cloudK = 0.25 * THREE.MathUtils.clamp(1 - (showerAt - elapsed) / 25, 0, 1);
       skyMood(SHOWERY, cloudK);
     } else if (cloudK > 0 && !raining && clearT <= 0 && !beacon.active && !storm.active) {
@@ -4669,6 +5565,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   }
 
   function startBeacon(): void {
+    paradeHome();
     const lh = beaconHouse(), sea = world.def.sea;
     if (!lh || sea === undefined || beacon.active || !sm.is("playing")) return;
     beacon.start(new THREE.Vector3(lh.x, lh.h + 0.85, lh.z), sea, (x, z) => {
@@ -4941,14 +5838,32 @@ export function startGame(canvas: HTMLCanvasElement): void {
     pet.cheer();
     audio.sfx("buddy");
     if (pet.active) audio.sfx("pet");
+    if (copy) copyDid("dance");
+    else if (!storm.active) danceAlong();
     net?.send({ t: "d" });
   }
 
   function sendSticker(i: number): void {
     if (!sm.is("playing") || !STICKERS[i]) return;
     bubbles[0]?.show(i);
-    if (i === 0) cheerNear(players[0].pos, 8); // a wave: villagers nearby wave back
-    if (STICKERS[i].emoji === "❤️" && pet.active) {
+    const em = STICKERS[i].emoji;
+    if (em === "👋" && !players[0].riding) players[0].reach(null, "wave");
+    // (playing Copy me!: a wave, a star or a cheer is a move)
+    const cm: CopyMove | null = em === "👋" ? "wave" : em === "⭐" ? "star" : em === "🎉" ? "yay" : null;
+    if (copy && cm) {
+      copyDid(cm);
+      audio.sfx("ui");
+      net?.send({ t: "e", k: i });
+      return;
+    }
+    // the villagers answer: wave back, come along, run to help, cheer, make friends
+    if (!storm.active && !beacon.active) {
+      if (em === "👉") followMe();
+      else if (em === "🆘") helpMe();
+      else if (em === "❤️") befriend();
+      else villagersAnswer(i);
+    }
+    if (em === "❤️" && pet.active) {
       pet.cheer();
       audio.sfx("pet");
     }
@@ -5063,7 +5978,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
         break;
       case "e": {
         const k = num(m.k);
-        if (Number.isInteger(k)) remotes.get(from)?.bubble.show(k);
+        if (Number.isInteger(k)) {
+          const r = remotes.get(from);
+          r?.bubble.show(k);
+          if (r && STICKERS[k]?.emoji === "👋") r.p.reach(null, "wave");
+        }
         break;
       }
       case "star": {
@@ -5415,7 +6334,20 @@ export function startGame(canvas: HTMLCanvasElement): void {
       }
       const mine = ft && dog === pet;
       trail.update(dt, k.pos.x, k.pos.y, k.pos.z, k.group.visible);
-      pet.update(dt, elapsed, mine ? ft.x : k.pos.x, petGroundY(pet.group.position.x, pet.group.position.z, k.pos.y), mine ? ft.z : k.pos.z, mine ? ft.reach : undefined);
+      // (sniffing out a hider: run toward them a few metres at a time, so the pet never jumps there)
+      let px = k.pos.x, pz = k.pos.z;
+      if (sniff && elapsed < sniff.until && !mine) {
+        const gp = pet.group.position, dx = sniff.x - gp.x, dz = sniff.z - gp.z, dl = Math.hypot(dx, dz) || 1;
+        const m = Math.min(dl, 8) / dl;
+        px = gp.x + dx * m;
+        pz = gp.z + dz * m;
+        if (dl < 1.6 && !sniff.found) {
+          sniff.found = true;
+          pet.cheer();
+          audio.sfx("pet");
+        }
+      }
+      pet.update(dt, elapsed, mine ? ft.x : px, petGroundY(pet.group.position.x, pet.group.position.z, k.pos.y), mine ? ft.z : pz, mine ? ft.reach : sniff && elapsed < sniff.until ? 1.2 : undefined);
       const kn = world.kennels[0];
       if (kn) {
         const bis = ft && dog === biscuit;
@@ -5753,7 +6685,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
     // per-player axes: in 1P mode arrows merge into P1; in co-op arrows belong to P2
     const axesOf = (idx: number) => {
-      if (idx === 0 && (beacon.active || storm.active)) return { wishX: 0, wishZ: 0 };
+      if (idx === 0 && (beacon.active || storm.active || seek?.phase === "count")) return { wishX: 0, wishZ: 0 };
       let mx: number, mz: number;
       if (idx === 0) {
         mx = p2 ? input.moveX : input.moveX + input.move2X;
@@ -5831,6 +6763,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         audio.sfx("splash");
       }
       if (ev.jumped) audio.sfx("jump");
+      if (ev.jumped && copy && p === players[0]) copyDid("jump");
       if (ev.doubleJumped) {
         audio.sfx("doublejump");
         particles.burst(p.pos.x, p.pos.y + 0.1, p.pos.z, 0xffffff, 10, 2.5, 0.5, 6);
@@ -6145,6 +7078,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
     updateBeacon(dt);
     updateStorm(dt);
     updateShowers(dt);
+    updateParade(dt);
+    updateSeek(dt);
+    updateCopy(dt);
+    updateTag(dt);
 
     // the travel gate: walk into it to choose where to go next
     if (world.stationPos) {
@@ -6669,6 +7606,29 @@ export function startGame(canvas: HTMLCanvasElement): void {
     story: () => ({ ...story.debug(storyNow()), open: storyOpen, card: storyOpen ? document.getElementById("story-title")?.textContent ?? null : null, pill: document.getElementById("hud-story")?.style.display === "none" ? null : document.getElementById("hud-story")?.textContent ?? null, arrow: document.getElementById("story-arrow")?.style.display !== "none", queue: storyQueue.length, lit: story.lit }),
     storyStep: () => story.debugStep(),
     /** Where a point `da` round from the beam lands across the screen (-1 left … 1 right). */
+    // (tests: villagers who follow, help and make friends; "hurt" takes two hearts away)
+    village: (cmd: string | null) => {
+      if (cmd === "hurt") { hearts = Math.max(1, hearts - 2); heartGiftAt = -99; hud.setHearts(hearts, maxHearts); }
+      if (cmd === "sniff" && seek?.phase === "seek") { seek.t = 36; seek.sniffAt = -99; }
+      if (cmd === "visit" && !visiting.size) { forceVisit = true; lifeT = 0; } // (one already under way will do)
+      if (cmd === "visits-off" || cmd === "visits-on") visitsOff = cmd === "visits-off";
+      const k = players[0].pos;
+      return {
+        followers: parade.followers,
+        walks: parade.walks.map((w) => ({ name: w.who.def.name, mode: w.mode, at: w.pos.toArray(), home: w.home.toArray(), path: w.path.length, kid: w.pos.distanceTo(k) })),
+        friends: storage.get<string[]>("friends", []).length,
+        hearts, maxHearts, kidGesture: players[0].debugGesture(), cam: camera.position.toArray(),
+        seek: seek ? { phase: seek.phase, t: seek.t, hiders: seek.hiders.map((h) => ({ name: h.n.def.name, spot: h.spot.toArray(), found: h.found, hidden: outOfSight(h.spot), at: h.n.p.pos.toArray() })) } : null,
+        hideSeekWon: storage.get("hideSeek", 0), greeted: [...greeted],
+        sniff: sniff ? { to: [sniff.x, sniff.z], found: sniff.found, on: elapsed < sniff.until } : null, pet: pet.group.position.toArray(),
+        copy: copy ? { phase: copy.phase, round: copy.round, move: copy.move, got: copy.got, miss: copy.miss, note: copy.note, leaders: copy.leaders.map((n) => n.def.name), hint: document.querySelector(".hint")?.textContent ?? null } : null,
+        copyGames: storage.get("copyGames", 0), lastGame,
+        tag: tag ? { t: tag.t, centre: tag.centre.toArray(), runners: tag.runners.map((r) => ({ name: r.n.def.name, caught: r.caught, mode: parade.walkOf(r.n)?.mode ?? null, at: r.n.p.pos.toArray(), tired: r.chased > 5 })) } : null,
+        tagGames: storage.get("tagGames", 0),
+        visits: [...visiting].map(([a, b]) => ({ who: a.def.name, to: b.def.name, mode: parade.walkOf(a)?.mode ?? null, at: a.p.pos.toArray(), pal: b.p.pos.toArray(), home: [a.def.x, a.def.y, a.def.z] })),
+        villagers: npcs.items.map((n) => ({ name: n.def.name, tag: n.tag.userData.text, at: n.p.pos.toArray(), home: [n.def.x, n.def.y, n.def.z], d: n.p.pos.distanceTo(k), can: staysPut(n) === null, away: !!n.away, gesture: n.p.debugGesture() })),
+      };
+    },
     weather: (cmd: string | null) => {
       if (cmd === "soon" && world.def.showers && showerT < 0) showerAt = elapsed + 0.5;
       if (cmd === "stop") endShower();

@@ -17,6 +17,8 @@ export interface ShineView {
   coins: number;
   gifts: { gift: Gift; has: boolean; wearing: boolean }[];
   verse: string;
+  /** What the kid has done so far (counted on this device). */
+  stats: { icon: string; n: number; of?: number; label: string }[];
 }
 
 export class ShineUi {
@@ -145,6 +147,14 @@ export class ShineUi {
       });
       return b;
     };
+    $("shine-stats").replaceChildren(...v.stats.map((st) => {
+      const c = document.createElement("span");
+      c.className = `shine-stat${st.n ? "" : " zero"}`;
+      const b = document.createElement("b");
+      b.textContent = st.of ? `${st.n}/${st.of}` : `${st.n}`;
+      c.append(`${st.icon} `, b, ` ${st.label}`);
+      return c;
+    }));
     $("shine-gifts").replaceChildren(...v.gifts.filter((x) => x.gift.level).map((x) => cell(x, false)));
     $("shine-shop").replaceChildren(...v.gifts.filter((x) => x.gift.price).map((x) => cell(x, true)));
     $("shine-coins").textContent = `· you have ◉ ${v.coins}`;
