@@ -9,7 +9,7 @@ import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-const DIST = join(ROOT, "dist");
+const DIST = join(ROOT, process.env.DIST ?? "dist");
 const SHOTS = join(ROOT, "verification-shots");
 mkdirSync(SHOTS, { recursive: true });
 
@@ -31,7 +31,7 @@ const port = server.address().port;
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
-  args: ["--no-sandbox", "--disable-gpu-sandbox", "--use-gl=swiftshader"],
+  args: ["--no-sandbox", "--disable-gpu-sandbox", "--use-angle=metal", "--enable-gpu"],
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 

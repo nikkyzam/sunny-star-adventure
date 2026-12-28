@@ -106,6 +106,8 @@ declare global {
       px: number; py: number; pz: number;
       /** Which way kid 1 faces. */
       facing: number;
+      /** How long kid 1 has stood still, whether they're turning round to wave, and how many waves. */
+      idle: { t: number; turning: boolean; count: number };
       gfx: { pref: string; simple: boolean; ratio: number; shadow: number };
       p2x: number; p2y: number; p2z: number;
       players: number;
@@ -503,6 +505,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
   const CHAT = ["😄 Hello!", "🌸 Lovely day!", "🐟 Big fish today!", "🎵 La la la!", "🍎 Yum!", "☀️ So sunny!", "😂 Ha ha!", "🐶 Cute dog!", "🙏 God is good!", "🎈 Fun!"];
   /** Villagers out visiting a neighbour: who they're visiting (that neighbour stays put for them). */
   const visiting = new Map<Npc, Npc>();
+  /** The kid standing still: how long, when the next little moment comes, and where they're glancing. */
+  let idleT = 0, idleNext = 12, idleCount = 0, idleTurn: number | null = null;
+  const idleGlance: { at: THREE.Vector3 | null; until: number } = { at: null, until: 0 };
+  const IDLE_V = new THREE.Vector3();
   /** Best friends running over to say hello (a few words when they get there). */
   const bestRun = new Set<Npc>();
   /** When each villager last set off on a visit (nobody pops round twice in a minute or so). */
@@ -4830,6 +4836,58 @@ export function startGame(canvas: HTMLCanvasElement): void {
     } else n.p.eat(); // a snack or a drink
   }
 
+  /**
+   * A kid left standing still comes alive: after a few seconds they look about (at their pet, off into
+   * the distance, up at the sky); after 12 s they turn round and give you a little wave; 40 s later a
+   * little dance, and so on. Not while talking to someone close by, riding, or in a scene.
+   */
+  function updateIdle(dt: number): void {
+    const k = players[0];
+    const quiet = sm.is("playing") && !k.riding && !k.seated && k.onGround && Math.hypot(k.vel.x, k.vel.z) < 0.25
+      && !storm.active && !beacon.active && seek?.phase !== "count" && !selfie && !photo.open;
+    if (!quiet) {
+      idleT = 0;
+      idleNext = 12;
+      idleCount = 0;
+      idleTurn = null;
+      return;
+    }
+    idleT += dt;
+    // looking about, when there's nobody close to look at
+    if (idleT > 4 && !k.lookTarget) {
+      if (elapsed > idleGlance.until) {
+        const r = Math.random();
+        if (r < 0.35 && pet.active) idleGlance.at = pet.group.position.clone().setY(pet.group.position.y + 0.3);
+        else if (r < 0.75) {
+          const a = k.facing + (Math.random() - 0.5) * 2.2;
+          idleGlance.at = new THREE.Vector3(k.pos.x + Math.sin(a) * 8, k.pos.y + 1 + Math.random() * 3, k.pos.z + Math.cos(a) * 8);
+        } else idleGlance.at = null;
+        idleGlance.until = elapsed + 1.5 + Math.random() * 2.5;
+      }
+      if (idleGlance.at) k.lookTarget = IDLE_V.copy(idleGlance.at);
+    }
+    // a little moment for whoever's playing: turn round, then a wave (or a dance)
+    const company = !!npcs.nearest(k.pos) || [...remotes.values()].some((r) => r.level === levelIdx && r.p.pos.distanceToSquared(k.pos) < 16);
+    if (idleT > idleNext && !company) {
+      idleNext = idleT + 40;
+      idleTurn = Math.atan2(camera.position.x - k.pos.x, camera.position.z - k.pos.z);
+      const wave = idleCount++ % 2 === 0;
+      later(0.55, () => {
+        if (idleT <= 0) return;
+        if (wave) k.reach(null, "wave");
+        else k.dance();
+      });
+    }
+    if (idleTurn !== null) {
+      let d = idleTurn - k.facing;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      k.facing += d * Math.min(1, dt * 6);
+      k.group.rotation.y = k.facing;
+      if (Math.abs(d) < 0.03) idleTurn = null;
+    }
+  }
+
   /** Visiting a neighbour: they turn to each other and have a little chat (then it's home again). */
   function visitArrived(n: Npc): void {
     const pal = visiting.get(n);
@@ -6355,6 +6413,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       }
       k.lookTarget = target;
     }
+    updateIdle(dt);
     if (traffic.cars.length) {
       // city cars wait for kids and rides in front of them
       const blockers = players.map((p) => (p.riding ? (rideOf(p)?.pos ?? p.pos) : p.pos));
@@ -7755,6 +7814,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     soundOff: audio.suspended,
     px: players[0].pos.x, py: players[0].pos.y, pz: players[0].pos.z,
     facing: players[0].facing,
+    idle: { t: +idleT.toFixed(2), turning: idleTurn !== null, count: idleCount },
     gfx: { pref: gfxPref, simple: gfxSimple, ratio: renderer.getPixelRatio(), shadow: sun.shadow.mapSize.x },
     p2x: players[1]?.pos.x ?? 0, p2y: players[1]?.pos.y ?? 0, p2z: players[1]?.pos.z ?? 0,
     players: players.length,

@@ -16,7 +16,7 @@ import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-const DIST = join(ROOT, "dist");
+const DIST = join(ROOT, process.env.DIST ?? "dist");
 const OUT = resolve(process.argv[2] ?? join(ROOT, "public/video/christmas-in-bethlehem.mp4"));
 const FPS = 30;
 const LENGTH = 36;

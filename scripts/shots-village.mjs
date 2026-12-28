@@ -78,6 +78,24 @@ try {
     }
     const moved = [...seen].filter(([, s]) => s.hi - s.lo > 0.15).map(([n]) => n);
     check(moved.length >= 2, "villagers glance about now and then (heads turning)", `${moved.length} of ${watch.length}: ${moved.slice(0, 4).join(", ")}`);
+    // the kid's been standing still all this while: they turn round and give us a wave
+    let waved = null;
+    const tw0 = Date.now();
+    while (Date.now() - tw0 < 9000 && !waved) {
+      const w = await vg(page);
+      if (w.kidGesture === "wave") waved = w;
+      else await page.waitForTimeout(150);
+    }
+    const kq = await page.evaluate(() => { const d = window.__gameDebug(); return { f: d.facing, px: d.px, pz: d.pz }; });
+    let off = 9;
+    if (waved) {
+      let d = Math.atan2(waved.cam[0] - kq.px, waved.cam[2] - kq.pz) - kq.f;
+      while (d > Math.PI) d -= 2 * Math.PI;
+      while (d < -Math.PI) d += 2 * Math.PI;
+      off = Math.abs(d);
+    }
+    check(!!waved && off < 0.7, "a kid left standing still turns round and waves at you", waved ? `facing the camera within ${off.toFixed(2)} rad` : "no wave");
+    if (waved) await page.screenshot({ path: shot("idle-wave") });
   }
 
   // ── village life: someone strolls over to visit a neighbour, they chat, and they walk home ──

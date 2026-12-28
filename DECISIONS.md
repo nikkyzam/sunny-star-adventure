@@ -3,6 +3,30 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: The older tests now test the real build
+
+- **Found:** 28 test scripts ignored the `DIST` setting and always loaded an old `dist/` folder from 19 November. So the playtests for jobs, city, faith, the islands, driving, flying, photos and others had been checking a weeks-old game, not what was being shipped.
+- **Fixed:** every script now loads `DIST` (falling back to `dist/`).
+- **Then ran all 25 on today's build.** No game bugs turned up; three things in the tests needed fixing:
+  - Eleven tests drew the game in software (`swiftshader`). Adventure Island is now too much for that: starting it blocked the page for 20–30 s, and the tests timed out. They now use the real GPU, as the village test always has.
+  - `playtest-jobs` stood where the bosses used to live (Chief Blaze has moved to the fire station). It now finds each villager by name, wherever they live.
+  - `playtest-faith` once caught the game paused mid-job, and passed when run again. Its failure message now names any open overlay, to pin it down if it comes back.
+- **Checked:** Adventure Island draws about the same as before the villager rounds (~5,800 draw calls; the same frame times on the GPU and with the CPU slowed 4×). The new village life didn't make it heavier.
+
+## 2026-12-28: The kid comes alive when left standing (round 21)
+
+- **Why:** put the controller down and the kid froze like a statue. Characters children love do little things while they wait. It makes the kid feel like *theirs*, and it's a smile when they come back to the screen.
+- **What** (`updateIdle`), only after the kid has stood still for a while:
+  - After 4 s, when nobody's close enough to look at, the kid glances about: down at their pet, off into the distance, up at the sky.
+  - After 12 s they turn round to face the camera and give the player a little wave.
+  - 40 s later a little dance, then a wave, and so on.
+- **When not:**
+  - anyone near: a villager close by (they'd be talking), or a friend online within 4 m
+  - riding, sitting, in the air, a storm, the Lighthouse game, eyes shut at hide and seek, or the camera out
+  - any movement starts the count again
+- No sound, so it never nags; it's something to notice, not a call to play.
+- **Test:** `shots-village.mjs` stands still at the start, then checks the kid waves while facing the camera (within 0.7 rad), with a picture.
+
 ## 2026-12-28: "My friends" in the Shine book (round 20)
 
 - **Why:** the count of friends in My adventures is a number; children want to see *who*. A page of names is a collection that grows with kindness, and a reminder of who to go back and play with.

@@ -29,7 +29,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 // Build output location depends on whether a backend has been grafted on:
 // plain game template -> dist/ ; after backend-building -> dist/public/ (dist/boot.js is the server bundle).
-const DIST = existsSync(join(ROOT, "dist/public/index.html"))
+const DIST = process.env.DIST ? join(ROOT, process.env.DIST) : existsSync(join(ROOT, "dist/public/index.html"))
   ? join(ROOT, "dist/public")
   : join(ROOT, "dist");
 if (!existsSync(join(DIST, "index.html"))) {

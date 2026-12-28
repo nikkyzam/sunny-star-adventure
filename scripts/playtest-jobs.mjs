@@ -13,7 +13,7 @@ import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-const DIST = join(ROOT, "dist");
+const DIST = join(ROOT, process.env.DIST ?? "dist");
 if (!existsSync(join(DIST, "index.html"))) { console.error("no dist — build first"); process.exit(1); }
 
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
@@ -33,7 +33,7 @@ const port = server.address().port;
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
-  args: ["--no-sandbox", "--disable-gpu-sandbox", "--use-gl=swiftshader"],
+  args: ["--no-sandbox", "--disable-gpu-sandbox", "--use-angle=metal", "--enable-gpu"],
 });
 
 let failures = 0;
@@ -61,13 +61,24 @@ try {
     return d;
   };
   const leftCount = (d) => (d.job ? d.job.left.length : 0);
+  /** Stand beside a villager, wherever they live now, close enough to talk. */
+  const toNpc = async (name) => {
+    const who = () => page.evaluate((n) => window.__gameDebug().village(null).villagers.find((x) => x.name === n), name);
+    const h = (await who()).home;
+    for (const [dx, dz] of [[0, 1.4], [0, -1.4], [1.4, 0], [-1.4, 0], [1, 1], [-1, -1]]) {
+      await warp(h[0] + dx, h[2] + dz, h[1] + 0.5);
+      await page.waitForTimeout(250);
+      if ((await who()).d < 2.3) return;
+    }
+  };
+  const homeOf = async (name) => (await page.evaluate((n) => window.__gameDebug().village(null).villagers.find((x) => x.name === n), name)).home;
 
   await page.evaluate(() => window.__play("island"));
   await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 20000 });
   await page.waitForTimeout(500);
 
   // ── J1/J2 mail: Postie Pat at (11, -9) ──
-  await warp(11, -7.6);
+  await toNpc("Postie Pat");
   await page.waitForTimeout(300);
   await talk();
   let d = await dbg();
@@ -84,12 +95,12 @@ try {
   check("J2 delivering every letter pays 15 coins", d.job === null && d.bank === bank0 + 15 && d.jobsDone === 1,
     `bank ${bank0} → ${d.bank}, jobsDone ${d.jobsDone}`);
 
-  // ── J3 fire: Chief Blaze at (8, -27) ──
-  await warp(8, -25.6);
+  // ── J3 fire: Chief Blaze (at the fire station) ──
+  await toNpc("Chief Blaze");
   await page.waitForTimeout(300);
   await talk();
   d = await dbg();
-  check("J3a Chief Blaze reports three fires", d.job?.id === "fire" && d.job.left.length === 3 && d.job.left.every((s) => s.hold > 0), JSON.stringify(d.job?.left));
+  check("J3a Chief Blaze reports three fires", d.job?.id === "fire" && d.job.left.length === 3 && d.job.left.every((s) => s.hold > 0), d.job ? JSON.stringify(d.job.left) : `${await page.evaluate(() => document.getElementById("dialog-name")?.textContent)}: ${await said()} · kid ${[d.px, d.py, d.pz].map((v) => v.toFixed(1))} riding ${d.riding ?? "?"} state ${d.state} · ${JSON.stringify(await page.evaluate(() => { const v = window.__gameDebug().village(null); const b = v.villagers.find((n) => n.name === "Chief Blaze"); return { blaze: b, walks: v.walks, visits: v.visits }; }))}`);
   const fire = d.job.left[0];
   await warp(fire.x, fire.z + 5.2);
   await page.waitForTimeout(500);
@@ -106,7 +117,7 @@ try {
   check("J3 every fire out pays", d.job === null && d.jobsDone === 2, `jobsDone ${d.jobsDone}`);
 
   // ── J4 carrots: Farmer Fern at (-13, -13) ──
-  await warp(-13, -11.6);
+  await toNpc("Farmer Fern");
   await page.waitForTimeout(300);
   await talk();
   d = await dbg();
@@ -119,20 +130,20 @@ try {
   d = await until((x) => x.job?.reporting === true);
   check("J4b with every carrot picked, it's back to Fern", d.job?.reporting === true && (await pill()).includes("Farmer Fern"), await pill());
   const bank1 = d.bank;
-  await warp(-13, -11);
+  await toNpc("Farmer Fern");
   d = await until((x) => x.job === null);
   check("J4 reporting back to Fern pays 10", d.job === null && d.bank === bank1 + 10, `bank ${bank1} → ${d.bank}`);
 
   // ── J5 busy and quitting ──
-  await warp(11, -7.6);
+  await toNpc("Postie Pat");
   await page.waitForTimeout(300);
   await talk(); // mail again
-  await warp(8, -25.6);
+  await toNpc("Chief Blaze");
   await page.waitForTimeout(300);
   await talk(); // Chief Blaze: busy
   d = await dbg();
   check("J5a another boss won't switch your job", d.job?.id === "mail" && (await said()).includes("busy"), await said());
-  await warp(11, -7.6);
+  await toNpc("Postie Pat");
   await page.waitForTimeout(300);
   await talk();
   await talk();
@@ -140,7 +151,7 @@ try {
   check("J5 asking your boss twice stops the job", d.job === null && (await pill()) === "", JSON.stringify(d.job));
 
   // ── J6 bus: Driver Dee at (-8.5, 12.5); the car is parked at (-6, 11) ──
-  await warp(-9.8, 13.4);
+  await toNpc("Driver Dee");
   await page.waitForTimeout(300);
   await talk();
   d = await dbg();
@@ -162,14 +173,14 @@ try {
   d = await until((x) => x.job?.reporting === true);
   check("J6d after the last stop, back to Dee", d.job?.reporting === true);
   await page.screenshot({ path: join(ROOT, "verification-shots/42-job-bus.png") });
-  await page.evaluate(() => window.__gameDebug().placeCar(-6.2, 12.5, 0));
+  { const dee = await homeOf("Driver Dee"); await page.evaluate((h) => window.__gameDebug().placeCar(h[0] + 2.3, h[2], 0), dee); }
   d = await until((x) => x.job === null);
   check("J6 driving back to Dee pays", d.job === null && d.jobsDone === 4, `jobsDone ${d.jobsDone}`);
   await page.keyboard.press("KeyE");
   await page.waitForTimeout(400);
 
   // ── J7 sky cargo: Cargo Cass at (10.5, 7.5); the helicopter is parked at (13, 10) ──
-  await warp(10.5, 9);
+  await toNpc("Cargo Cass");
   await page.waitForTimeout(300);
   await talk();
   d = await dbg();
@@ -193,7 +204,7 @@ try {
   await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 60000 });
   await page.evaluate(() => window.__play("island"));
   await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 20000 });
-  await warp(7, 13.2);
+  await toNpc("Fisher Flo");
   await page.waitForTimeout(300);
   await talk();
   d = await dbg();

@@ -13,7 +13,7 @@ import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-const DIST = join(ROOT, "dist");
+const DIST = join(ROOT, process.env.DIST ?? "dist");
 if (!existsSync(join(DIST, "index.html"))) { console.error("no dist — build first"); process.exit(1); }
 
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
@@ -33,7 +33,7 @@ const port = server.address().port;
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
-  args: ["--no-sandbox", "--disable-gpu-sandbox", "--use-gl=swiftshader"],
+  args: ["--no-sandbox", "--disable-gpu-sandbox", "--use-angle=metal", "--enable-gpu"],
 });
 
 let failures = 0;
@@ -96,7 +96,8 @@ try {
   const bank0 = d.bank;
   await warp(3, -9.2);
   d = await until((x) => x.job === null);
-  check("F3 with every pair aboard, Noah pays 20", d.job === null && d.bank === bank0 + 20, `bank ${bank0} → ${d.bank} · state ${d.state} · at ${d.px?.toFixed(1)},${d.py?.toFixed(1)},${d.pz?.toFixed(1)} · job ${JSON.stringify(d.job)?.slice(0, 200)}`);
+  const ovs = await page.evaluate(() => [...document.querySelectorAll("[id^=ov-]")].filter((e) => getComputedStyle(e).display !== "none").map((e) => e.id).join(","));
+  check("F3 with every pair aboard, Noah pays 20", d.job === null && d.bank === bank0 + 20, `bank ${bank0} → ${d.bank} · state ${d.state} · overlays ${ovs || "none"} · at ${d.px?.toFixed(1)},${d.py?.toFixed(1)},${d.pz?.toFixed(1)} · job ${JSON.stringify(d.job)?.slice(0, 200)}`);
 
   // F4: the scroll on the little hill
   const sc = (await page.evaluate(() => window.__gameDebug().scrolls)).find((s) => s.ref === "Psalm 136:1");
