@@ -31,6 +31,8 @@ export interface Npc {
   glance?: { at: THREE.Vector3 | null; until: number };
   /** Where they're looking (reused each frame). */
   lookV?: THREE.Vector3;
+  /** Feeling sad: their head hangs low, looking at the ground, until someone cheers them up. */
+  sad?: boolean;
 }
 
 /** How long a villager's happy hop lasts (seconds). */
@@ -128,6 +130,7 @@ export class Npcs {
   private lookFor(n: Npc, d2: number, kid: THREE.Vector3, walking: boolean): THREE.Vector3 | null {
     if (n.fallen) return null;
     const v = (n.lookV ??= new THREE.Vector3());
+    if (n.sad) return v.set(n.p.pos.x + Math.sin(n.p.facing) * 1.1, n.p.pos.y + 0.15, n.p.pos.z + Math.cos(n.p.facing) * 1.1);
     if (d2 < 36) return v.set(kid.x, kid.y + 1.35, kid.z);
     // (not everyone: some are busy with their own thoughts)
     if (d2 < 225 && this.kidSpeed > 2.5 && (n.def.name.length + n.def.name.charCodeAt(0)) % 5 < 3) return v.set(kid.x, kid.y + 1.0, kid.z);

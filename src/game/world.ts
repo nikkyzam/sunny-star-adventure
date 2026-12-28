@@ -2396,6 +2396,8 @@ export class World {
   private cityTick: ((d: Date) => void) | null = null;
   private cityTickAt = 0;
   private decorGroup = new THREE.Group();
+  /** Goes up each time the level is built or its decor redrawn (the batcher starts again). */
+  version = 0;
   /** Ids of things the kid has bought (set by boot.ts before a level is built). */
   owned = new Set<string>();
   private locks = new Map<string, { gate: THREE.Group; sign: THREE.Sprite; solid: Solid }>();
@@ -2501,7 +2503,6 @@ export class World {
   private waveAmp = 0.1;
   /** Surf along the beaches (one mesh for every island), and a frame counter for the water's normals. */
   private surf: THREE.Mesh | null = null;
-  private waterTick = 0;
   private time = 0;
 
   /** Height of the sea's surface above its resting level at world (x, z) — the boat rides this. */
@@ -2978,6 +2979,7 @@ export class World {
 
   buildLevel(index: number, scene: THREE.Scene): void {
     this.disposeLevel(scene);
+    this.version++;
     const def = LEVELS[index % LEVELS.length];
     this.def = def;
     const rng = mulberry32(1234 + index * 777);
@@ -4253,6 +4255,7 @@ export class World {
     this.decorGroup.clear();
     this.buildDecor(this.def);
     this.textureHouses();
+    this.version++;
   }
 
   private buildDecor(def: LevelDef): void {
@@ -4451,9 +4454,21 @@ export class World {
       const amp = this.waveAmp;
       const col = this.ocean.geometry.getAttribute("color") as THREE.BufferAttribute;
       const c = col.array as Float32Array;
+      const nrm = this.ocean.geometry.getAttribute("normal") as THREE.BufferAttribute;
+      const nv = nrm.array as Float32Array;
+      const t1 = t * 1.5, t2 = t * 1.2, t3 = t * 1.9;
       for (let i = 0; i < a.length; i += 3) {
-        const h = swell(a[i], a[i + 2], t); // about -2.2 … 2.2
+        // the swells (as swell() below) and their slopes, for smooth shading without recomputing normals
+        const x = a[i], z = a[i + 2];
+        const p1 = x * 0.33 + t1, p2 = z * 0.27 - t2, p3 = (x + z) * 0.14 + t3;
+        const h = Math.sin(p1) + 0.7 * Math.sin(p2) + 0.5 * Math.sin(p3); // about -2.2 … 2.2
+        const c3 = 0.07 * Math.cos(p3);
+        const dx = amp * (0.33 * Math.cos(p1) + c3), dz = amp * (0.189 * Math.cos(p2) + c3);
+        const inv = 1 / Math.sqrt(dx * dx + 1 + dz * dz);
         a[i + 1] = amp * h;
+        nv[i] = -dx * inv;
+        nv[i + 1] = inv;
+        nv[i + 2] = -dz * inv;
         const k = Math.min(1, Math.max(0, 0.5 + h * 0.3)); // 0 = trough, 1 = crest
         c[i] = 0.02 + 0.2 * k;
         c[i + 1] = 0.22 + 0.36 * k;
@@ -4461,8 +4476,7 @@ export class World {
       }
       attr.needsUpdate = true;
       col.needsUpdate = true;
-      // smooth shading needs fresh normals as the swells roll (every other frame is plenty)
-      if ((this.waterTick++ & 1) === 0) this.ocean.geometry.computeVertexNormals();
+      nrm.needsUpdate = true;
     }
     if (this.surf) {
       // the surf breathes in and out as the waves lap the sand

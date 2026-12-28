@@ -79,7 +79,10 @@ export class Hud {
   private readBtn = el("btn-read");
   private castlePill = el("hud-castle");
   private dailyPill = el("hud-daily");
-  private daily: { list: { icon: string; text: string; need: number; have: number }[]; surprise: string; stars: number } | null = null;
+  private mailPill = el("hud-mail");
+  private mailTotal = 0;
+  private onMailCb: (() => void) | null = null;
+  private daily: { list: { icon: string; text: string; need: number; have: number }[]; surprise: string; stars: number; kind?: { icon: string; text: string; done: boolean } | null } | null = null;
   private stickerPop = el("sticker-pop");
   private stickerTimer: number | null = null;
   private stickerList: { icon: string; name: string; got: boolean }[] = [];
@@ -106,6 +109,7 @@ export class Hud {
     try { window.speechSynthesis?.getVoices(); } catch { /* loads the voice list early */ }
     this.castlePill.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); this.openStickerBook(); });
     this.dailyPill.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); this.openDaily(); });
+    this.mailPill.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); this.onMailCb?.(); });
     el("sticker-close").addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); el("sticker-book").style.display = "none"; });
     el("sticker-book").addEventListener("click", (e) => { if (e.target === e.currentTarget) el("sticker-book").style.display = "none"; });
     this.readBtn.addEventListener("click", (e) => {
@@ -314,6 +318,7 @@ export class Hud {
     this.readBtn.style.display = playing ? "" : "none";
     this.castlePill.style.display = playing && this.stickerList.length ? "" : "none";
     this.dailyPill.style.display = playing && this.daily ? "" : "none";
+    this.mailPill.style.display = playing && this.mailTotal ? "" : "none";
     if (!playing) el("sticker-book").style.display = "none";
     document.body.classList.toggle("playing", playing);
     if (!playing) this.jumpHeld = false;
@@ -605,13 +610,51 @@ export class Hud {
   get toastShowing(): boolean { return this.toast.classList.contains("show"); }
 
   /** Today's challenge in the top bar (null hides it). */
-  setDaily(d: { list: { icon: string; text: string; need: number; have: number }[]; surprise: string; stars: number } | null): void {
+  setDaily(d: { list: { icon: string; text: string; need: number; have: number }[]; surprise: string; stars: number; kind?: { icon: string; text: string; done: boolean } | null } | null): void {
     this.daily = d;
     this.dailyPill.style.display = d ? "" : "none";
     if (!d) return;
     const done = d.list.filter((t) => t.have >= t.need).length;
     this.dailyPill.textContent = `📅 ${done}/${d.list.length}`;
     this.dailyPill.classList.toggle("all", done === d.list.length);
+  }
+
+  /** The 📬 in the top bar: shown once there are letters, with how many are new. */
+  setMail(unread: number, total: number): void {
+    this.mailTotal = total;
+    this.mailPill.style.display = total ? "" : "none";
+    this.mailPill.textContent = unread ? `📬 ${unread}` : "📬";
+    this.mailPill.classList.toggle("new", unread > 0);
+  }
+
+  /** What happens when 📬 is tapped. */
+  onMail(cb: () => void): void {
+    this.onMailCb = cb;
+  }
+
+  /** The letters card: newest first; tap one to hear it. */
+  openMail(list: { from: string; text: string; isNew: boolean }[]): void {
+    el("sticker-title").textContent = "📬 My Letters";
+    el("sticker-count").textContent = list.length
+      ? "Letters from your friends on the island. Tap a letter to hear it."
+      : "No letters yet. Be kind to someone, and a letter may come!";
+    const ul = document.createElement("ul");
+    ul.className = "letter-list";
+    for (const l of list) {
+      const li = document.createElement("li");
+      li.className = l.isNew ? "new" : "";
+      const from = document.createElement("div");
+      from.className = "from";
+      from.textContent = `${l.isNew ? "🆕 " : ""}✉️ From ${l.from}`;
+      const text = document.createElement("div");
+      text.className = "text";
+      text.textContent = l.text;
+      li.append(from, text);
+      li.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); this.readAloud(l.text); });
+      ul.append(li);
+    }
+    el("sticker-grid").replaceChildren(ul);
+    el("sticker-book").style.display = "";
   }
 
   /** The challenge card: today's three things, ticked off, and today's surprise. */
@@ -644,10 +687,14 @@ export class Hud {
     const sp = document.createElement("p");
     sp.className = "daily-surprise";
     sp.textContent = d.surprise;
+    // today's kindness (not one of the three: a kind thing to do as well)
+    const kd = document.createElement("p");
+    kd.className = `daily-kind${d.kind?.done ? " done" : ""}`;
+    kd.textContent = d.kind ? `💛 Today's kindness: ${d.kind.done ? "✅" : d.kind.icon} ${d.kind.text}${d.kind.done ? " Done! Thank you!" : ""}` : "";
     const st = document.createElement("p");
     st.className = "daily-stars";
     st.textContent = d.stars ? `⭐ Daily Stars: ${d.stars}` : "Finish all three to earn a Daily Star!";
-    el("sticker-grid").replaceChildren(ul, sp, st);
+    el("sticker-grid").replaceChildren(ul, ...(d.kind ? [kd] : []), sp, st);
     el("sticker-book").style.display = "";
   }
 

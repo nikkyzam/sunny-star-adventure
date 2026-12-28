@@ -194,8 +194,22 @@ function makePet(kind: number): THREE.Group | null {
 /** Tricks a pet can learn. */
 export type PetTrick = "spin" | "hop" | "roll" | "beg";
 const TRICK_TIME: Record<PetTrick, number> = { spin: 0.9, hop: 1.3, roll: 1.1, beg: 1.6 };
+/** How far each neck bone (and the head) bends down for a nap (radians). */
+const NAP_BEND = [0.32, 0.28, 0.22];
+const NAP_UP = new THREE.Vector3(0, 1, 0), NAP_A = new THREE.Vector3(), NAP_B = new THREE.Vector3(), NAP_F = new THREE.Vector3(), NAP_R = new THREE.Vector3();
+const NAP_PQ = new THREE.Quaternion(), NAP_Q = new THREE.Quaternion();
 
 export class Pet {
+  private napping = false;
+  private napK = 0;
+  private napDrop = 0;
+  private napBase = new THREE.Vector3(1, 1, 1);
+  /** The real model's neck and head bones (found once per model), the body, and how they were before bending. */
+  private napFor: AnimalModel | null = null;
+  private napBones: THREE.Object3D[] = [];
+  private napBody: THREE.Object3D | null = null;
+  private napBase0: THREE.Quaternion[] = [];
+  private napBent: THREE.Quaternion[] = [];
   private trickKind: PetTrick = "spin";
   private trickSmall = false;
   private trickT = 0;
@@ -267,6 +281,63 @@ export class Pet {
     this.happyT = 0;
   }
 
+  /** Lie down for a nap, or wake up. */
+  nap(on: boolean): void {
+    this.napping = on;
+  }
+
+  /** Napping, or lying down for one. */
+  get napOn(): boolean {
+    return this.napping;
+  }
+
+  /** Fast asleep. */
+  get asleep(): boolean {
+    return this.napping && this.napK >= 1;
+  }
+
+  /** Where the pet's head is (the 💤 rises from it). */
+  headAt(out: THREE.Vector3): THREE.Vector3 {
+    const h = this.real && this.napFor === this.real ? this.napBones[this.napBones.length - 1] : undefined;
+    if (h) return h.getWorldPosition(out);
+    return out.set(this.group.position.x, this.group.position.y + 0.45, this.group.position.z);
+  }
+
+  /**
+   * A real pet's head sinks down onto its paws: the neck bones and the head bend nose-down, about the
+   * pet's own left-right line (worked out in the world, so it doesn't matter which way each bone points).
+   */
+  private droopHead(e: number): void {
+    const real = this.real!;
+    if (this.napFor !== real) {
+      this.napFor = real;
+      this.napBones = ["Neck1", "Neck2", "Head"].map((n) => real.root.getObjectByName(n)).filter((b): b is THREE.Object3D => !!b);
+      this.napBody = real.root.getObjectByName("Body") ?? null;
+      this.napBase0 = this.napBones.map((b) => b.quaternion.clone());
+      this.napBent = this.napBones.map((b) => b.quaternion.clone());
+    }
+    const bones = this.napBones, head = bones[bones.length - 1];
+    if (!head || !this.napBody) return;
+    // (a bone the animation didn't set this frame still has last frame's bend: start again from before it)
+    bones.forEach((b, i) => {
+      if (b.quaternion.equals(this.napBent[i])) b.quaternion.copy(this.napBase0[i]);
+      else this.napBase0[i].copy(b.quaternion);
+    });
+    head.getWorldPosition(NAP_A);
+    this.napBody.getWorldPosition(NAP_B);
+    NAP_F.set(NAP_A.x - NAP_B.x, 0, NAP_A.z - NAP_B.z);
+    if (NAP_F.lengthSq() > 1e-8 && e > 0) {
+      NAP_F.normalize();
+      NAP_R.crossVectors(NAP_UP, NAP_F).normalize();
+      bones.forEach((b, i) => {
+        b.parent!.getWorldQuaternion(NAP_PQ);
+        NAP_Q.setFromAxisAngle(NAP_R, (NAP_BEND[i] ?? 0.2) * e);
+        b.quaternion.premultiply(NAP_PQ).premultiply(NAP_Q).premultiply(NAP_PQ.invert());
+      });
+    }
+    bones.forEach((b, i) => this.napBent[i].copy(b.quaternion));
+  }
+
   /** The trick being done right now (tests). */
   get trickNow(): PetTrick | null {
     return this.trickT > 0 ? this.trickKind : null;
@@ -330,6 +401,36 @@ export class Pet {
       if (this.happyT === 0) this.mesh.rotation.y = 0;
     }
     if (this.trickT > 0) this.doTrick(dt, fly?.bird ?? null);
+    if (this.napping || this.napK > 0) this.doNap(dt, t, fly);
+  }
+
+  /**
+   * Lying down for a nap: it sinks a third of its height, so the legs fold away and the tummy is on
+   * the ground, and breathes slowly; a dove settles on the ground with its wings folded.
+   */
+  private doNap(dt: number, t: number, fly?: { bird: THREE.Object3D; wings: THREE.Object3D[] }): void {
+    const m = this.mesh!;
+    if (this.napping && this.napK === 0) {
+      const box = new THREE.Box3().setFromObject(m);
+      this.napDrop = Math.max(0, (box.max.y - box.min.y) * 0.3);
+      this.napBase.copy(m.scale);
+      if (this.real) this.real.mixer.timeScale = 0.35; // (a slow, sleepy breath)
+    }
+    this.napK = this.napping ? Math.min(1, this.napK + dt / 1.4) : Math.max(0, this.napK - dt / 0.35);
+    const e = this.napK * this.napK * (3 - 2 * this.napK);
+    if (fly) {
+      fly.bird.position.y += (0.14 - fly.bird.position.y) * e;
+      for (const w of fly.wings) w.rotation.z *= 1 - e;
+    } else {
+      m.position.y -= this.napDrop * e;
+      const breathe = this.napK >= 1 ? Math.sin(t * 2.2) * 0.03 : 0;
+      m.scale.set(this.napBase.x * (1 + breathe * 0.4), this.napBase.y * (1 + breathe), this.napBase.z * (1 + breathe * 0.4));
+      if (this.real) this.droopHead(e);
+    }
+    if (this.napK === 0) {
+      m.scale.copy(this.napBase);
+      if (this.real) this.real.mixer.timeScale = 1;
+    }
   }
 
   /** Where the trick is up to: `u` runs 0 → 1 over the trick (a wobbly try only goes partway). */

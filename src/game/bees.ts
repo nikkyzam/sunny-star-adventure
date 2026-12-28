@@ -143,7 +143,8 @@ export function buildApiary(w: CastleWorld, x: number, z: number, y: number, flo
   void signB;
   for (const s of [-1, 1]) put(g, new THREE.CylinderGeometry(0.015, 0.015, 0.4, 6), standM, stX + s * 0.33, 0.83, stZ - 0.2);
   // jars: glass with honey inside (its level rises while pouring), and a lid with a checked cloth
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transmission: 0.85, thickness: 0.02, transparent: true, opacity: 0.35, depthWrite: false });
+  // (plain see-through glass: "transmission" glass makes the whole scene draw twice every frame)
+  const glass = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.3, depthWrite: false });
   const honeyM = new THREE.MeshStandardMaterial({ color: 0xf0a81e, roughness: 0.15, emissive: 0x4a2a00, emissiveIntensity: 0.3 });
   const clothC = document.createElement("canvas");
   clothC.width = clothC.height = 32;

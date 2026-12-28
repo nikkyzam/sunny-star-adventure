@@ -70,7 +70,7 @@ import {
 } from "./profile";
 import { Pet, type PetTrick } from "./pets";
 import { Shine, TRAILS, GIFTS, LIGHT_VERSES, type Gift, type GiftKind, type LevelUp } from "./shine";
-import { ShineUi, type ShineView } from "./shineui";
+import { ShineUi, type ShineView, type ShineFriend } from "./shineui";
 import { Trail } from "./trails";
 import { PLANTS, GARDEN_VERSES, STAGE_NAMES, gardenNews, gardenClock, soon } from "./garden";
 import { CITY_TREATS, Pigeons, clockWords, type Treat } from "./cityfun";
@@ -80,7 +80,7 @@ import { LemonadeQueue } from "./customers";
 import { Toaster } from "./shorefun";
 import { Fireflies } from "./meadowfun";
 import { buildBottle, type Bottle } from "./shorefun";
-import { BOTTLE_BEACHES, BOTTLE_NOTES, Daily, today as dayNumber, type DailyEvent } from "./surprises";
+import { BOTTLE_BEACHES, BOTTLE_NOTES, Daily, today as dayNumber, type DailyEvent, type Kindness } from "./surprises";
 import { Npcs, HOP_TIME } from "./npcs";
 import { Jobs, JOBS, type Villager } from "./jobs";
 import { Traffic } from "./traffic";
@@ -88,6 +88,7 @@ import { Scrolls } from "./scrolls";
 import { ads } from "./ads";
 import { STICKERS, Bubble, makeTextSprite, disposeSprite } from "./social";
 import { Net, MAX_KIDS, type NetMsg } from "./net";
+import { Batcher } from "./batcher";
 
 declare global {
   interface Window {
@@ -96,7 +97,7 @@ declare global {
     /** Readiness signal — the self-check waits for it before screenshotting/asserting. */
     __GAME_READY__?: boolean;
     /** Perf probe — draw calls / triangles of the last rendered frame. */
-    __perf?: () => { calls: number; triangles: number };
+    __perf?: () => { calls: number; triangles: number; batch: { batches: number; batched: number; released: number; watching: boolean; ms: number }; programs: number };
     __play?: (action: string) => void;
     /** Filming hook (scripts/film-christmas.mjs): moves the camera for one rendered frame only. */
     __filmCam?: (camera: THREE.PerspectiveCamera, scene: THREE.Scene, kid: THREE.Vector3) => void;
@@ -303,6 +304,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
   // ── Systems ──────────────────────────────────────────────────────────────
   const world = new World();
+  // the world's still things drawn in a few big batches (a big help on tablets); ?batch=0 to compare
+  const batcher = new Batcher();
+  batcher.enabled = new URLSearchParams(location.search).get("batch") !== "0";
+  scene.add(batcher.group);
+  let batchedFor = -1;
   const stars = new Stars();
   const slimes = new Slimes();
   const birds = new Birds();
@@ -569,7 +575,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   let bank = Math.max(0, Math.floor(storage.get<number>("bank", 0)) || 0);
   // Shine Levels: every coin earned also fills the Shine bar, and each level brings a gift
   const shine = new Shine(bank);
-  const shineUi = new ShineUi(() => shineView(), (g) => wearGift(g), (g) => buyGift(g));
+  const shineUi = new ShineUi(() => shineView(), (g) => wearGift(g), (g) => buyGift(g), (t) => hud.readAloud(t));
   shineUi.set(shine.progress());
   const owned = new Set<string>(storage.get<string[]>("owned", []));
   let jobsDone = Math.max(0, Math.floor(storage.get<number>("jobsDone", 0)) || 0);
@@ -779,7 +785,17 @@ export function startGame(canvas: HTMLCanvasElement): void {
       friends: (() => {
         const best = storage.get<string[]>("bestFriends", []);
         const all = storage.get<string[]>("friends", []);
-        return [...best.map((name) => ({ name, best: true })), ...all.filter((n) => !best.includes(n)).map((name) => ({ name, best: false }))];
+        const known = new Set(favKnown()), plays = storage.get<Record<string, number>>("friendPlays", {}), mem = friendMemory(), homes = friendHomes(), now = Date.now();
+        const card = (name: string, b: boolean): ShineFriend => ({
+          name, best: b,
+          fav: known.has(name) ? favouriteOf(name) : null,
+          games: plays[name] ?? 0,
+          last: mem[name] ? GAME_NAMES[mem[name].game] ?? null : null,
+          letters: letters.filter((l) => l.from === name && l.at <= now).length,
+          home: homes[name] ?? null,
+          birthday: sm.is("playing") && birthday?.def.name === name,
+        });
+        return [...best.map((name) => card(name, true)), ...all.filter((n) => !best.includes(n)).map((name) => card(name, false))];
       })(),
     };
   }
@@ -800,6 +816,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
       { icon: "😆", n: n("tagGames"), label: "Catch me" },
       { icon: "🎂", n: n("birthdays"), label: "birthdays" },
       { icon: "🐾", n: tricksKnown(), of: TRICKS.length, label: "pet tricks" },
+      { icon: "📬", n: letters.filter((l) => l.at <= Date.now()).length, label: "letters" },
+      { icon: "😊", n: favKnown().length, label: "favourite things" },
+      { icon: "🤗", n: storage.get<number>("cheeredUp", 0), label: "cheered up" },
+      { icon: "💛", n: storage.get<{ kinds?: number }>("dailyChallenge", {}).kinds ?? 0, label: "kind days" },
       { icon: "⛵", n: n("beaconTotal"), label: "boats home" },
       { icon: "🧰", n: jobsDone, label: "jobs done" },
       { icon: "⭐", n: daily, label: "Daily Stars" },
@@ -998,7 +1018,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   /** Today's challenge and surprise (Adventure Island only), and the bottle if one's washed up. */
   let daily: Daily | null = null, bottle: Bottle | null = null, dailyToldAt = -1;
   function showDaily(): void {
-    hud.setDaily(daily ? { list: daily.card(), surprise: daily.surpriseLine(), stars: daily.stars } : null);
+    hud.setDaily(daily ? { list: daily.card(), surprise: daily.surpriseLine(), stars: daily.stars, kind: daily.kindness ? { icon: daily.kindness.icon, text: daily.kindness.text, done: daily.kindDone } : null } : null);
   }
   /** Where a bottle washes up near (x, z): the dry sand just above the nearest water's edge. */
   function bottleSpot([x, z]: [number, number]): { x: number; y: number; z: number; turn: number } | null {
@@ -1020,10 +1040,33 @@ export function startGame(canvas: HTMLCanvasElement): void {
   }
   // (tests: where would a bottle wash up on each beach?)
   (window as unknown as { __bottleSpots?: () => unknown }).__bottleSpots = () => BOTTLE_BEACHES.map((b) => bottleSpot(b));
+  /** Today's kindness done: +10, and a word of thanks once the kind thing's own message has had its moment. */
+  function kindnessDone(): void {
+    showDaily();
+    earn(10);
+    hud.setCoins(bank);
+    const tell = (tries: number) => window.setTimeout(() => {
+      if (sm.state !== "playing") return;
+      if (hud.toastShowing && tries > 0) { tell(tries - 1); return; }
+      audio.sfx("checkpoint");
+      const p = players[0];
+      if (p) particles.burst(p.pos.x, p.pos.y + 1.6, p.pos.z, 0xff9ec7, 16, 2.5, 0.8, 4);
+      hud.showToast(`💛 Today's kindness: done! +10 coins "And let us not be weary in well doing." (Galatians 6:9)`);
+    }, 2600);
+    tell(5);
+  }
+  /** Can this kindness be done here today? (A pet for tricks; someone whose favourite thing is still a secret.) */
+  function kindnessCan(id: Kindness["id"]): boolean {
+    if (id === "trick") return profile.pet > 0;
+    if (id === "fav") { const known = favKnown(); return npcs.items.some((n) => !known.includes(n.def.name)); }
+    return true;
+  }
+
   /** Something happened that today's challenge might want. */
   function dailyNote(ev: DailyEvent): void {
     if (!daily || world.def.name !== HUB) return;
     const r = daily.note(ev);
+    if (r.kind) kindnessDone();
     if (!r.finished.length) return;
     showDaily();
     const t = r.finished[0];
@@ -3083,6 +3126,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
   }
 
   function loadLevel(i: number): void {
+    batcher.clear(); // (the new level gets its own batches once it settles)
+    clearSad();
     paradeHome();
     greeted.clear();
     if (beacon.active) stopBeacon(); // (before the new level sets its own sky and fog)
@@ -3270,7 +3315,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
     // today's challenge and surprise, on Adventure Island
     if (bottle) { bottle.open(); bottle = null; }
     if (world.def.name === HUB) {
-      daily = new Daily();
+      daily = new Daily(undefined, kindnessCan);
+      // today's kindness is cheering someone up: someone feels sad a little sooner
+      if (daily.kindness?.id === "cheer" && !daily.kindDone) sadAt = Math.min(sadAt, elapsed + 50 + Math.random() * 40);
       if (!daily.surpriseFound) {
         if (daily.plan.surprise === "golden-butterfly") world.meadows[0]?.addGolden();
         else {
@@ -3284,7 +3331,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
         const tell = (tries: number) => window.setTimeout(() => {
           if (sm.state !== "playing" || world.def.name !== HUB || !daily) return;
           if (hud.toastShowing && tries > 0) { tell(tries - 1); return; }
-          if (!hud.toastShowing) hud.showToast(`📅 Today's challenge: ${daily.tasks.map((t) => `${t.icon} ${t.text}`).join(" · ")}. Tap 📅 to see it again!`);
+          const kind = daily.kindness && !daily.kindDone ? ` 💛 And a kind thing: ${daily.kindness.icon} ${daily.kindness.short}.` : "";
+          if (!hud.toastShowing) hud.showToast(`📅 Today's challenge: ${daily.tasks.map((t) => `${t.icon} ${t.text}`).join(" · ")}.${kind} Tap 📅 to see it again!`);
         }, tries === 6 ? (onTouch() ? 9000 : 7000) : 2500);
         tell(6);
       }
@@ -4174,6 +4222,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       for (const k of players) k.setBouquet(false);
       npc.p.setBouquet(true);
       later(40, () => npc.p.setBouquet(false));
+      queueLetter(npc.def.name, "flowers");
       text = "💐 Flowers? For me? Oh, how kind of you! You've made my day. Thank you!";
       earn(5);
       hud.setCoins(bank);
@@ -4181,6 +4230,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       particles.burst(npc.p.pos.x, npc.p.pos.y + 1.6, npc.p.pos.z, 0xff6b9d, 24, 3, 0.9, 4);
       hud.showToast("💐 You made someone happy! +5 coins. \"And be ye kind one to another.\" (Ephesians 4:32)");
       story.note({ e: "flowers" });
+      dailyNote({ e: "flowers" });
     } else if (npc.def.boat && lostBoat.active) {
       text = skipperSays();
       skipperSaid = skipperKey();
@@ -4205,9 +4255,21 @@ export function startGame(canvas: HTMLCanvasElement): void {
         text = `This ${sells.what} is for sale: ${sells.price} coins. You have ${bank}. Collect coins, do jobs and sink pirate ships to save up!`;
       }
     } else if (!said.firstTime) {
-      // after hello: the weather, if there's any to talk about; otherwise the lamps (once a visit)
-      const chat = weatherLine(npc.def.name) ?? story.rumor(npc.def.name) ?? kidNews(npc.def.name) ?? kidPraise(npc.def.name);
-      if (chat) text = chat;
+      const isFriend = storage.get<string[]>("friends", []).includes(npc.def.name);
+      if (isFriend) noteHome(npc.def.name);
+      const known = isFriend ? favKnown() : [];
+      if (isFriend && !known.includes(npc.def.name)) {
+        // a friend tells the kid their favourite thing (it goes on their card in the friends book)
+        storage.set("favKnown", [...known, npc.def.name].slice(-400));
+        dailyNote({ e: "fav" });
+        text = `😊 Can I tell you a secret, ${kidName()}? I really love ${favouriteOf(npc.def.name)}!`;
+        const who = npc.def.name;
+        later(1.4, () => hud.showToast(`😊 Now you know what ${who} loves! It's on their card: tap ✨ and then their name.`));
+      } else {
+        // after hello: the weather, if there's any to talk about; otherwise the lamps (once a visit)
+        const chat = weatherLine(npc.def.name) ?? story.rumor(npc.def.name) ?? kidNews(npc.def.name) ?? kidPraise(npc.def.name);
+        if (chat) text = chat;
+      }
     }
     if (said.firstTime && text === said.text) text = `👋 Nice to meet you, ${kidName()}! ${text}`;
     hud.showDialog(said.name, text);
@@ -4751,6 +4813,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     friends.add(n.def.name);
     storage.set("friends", [...friends].slice(-400));
     npcs.markFriend(n.def.name);
+    queueLetter(n.def.name, "friend");
+    noteHome(n.def.name);
     const c = friends.size;
     audio.sfx("buddy");
     if (c === 5 || c === 10 || c === 25 || c === 50) {
@@ -4816,7 +4880,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if (!sm.is("playing") || storm.active || beacon.active || seek) return;
     const k = players[0].pos;
     const busy = new Set(visiting.values());
-    const idle = (n: Npc) => !n.away && !n.fallen && !n.p.underUmbrella && n.p.group.visible && n.p.debugGesture() === "" && !n.def.boat && !busy.has(n);
+    const idle = (n: Npc) => !n.sad && !n.away && !n.fallen && !n.p.underUmbrella && n.p.group.visible && n.p.debugGesture() === "" && !n.def.boat && !busy.has(n);
     const far = npcs.items.filter((n) => { const d = n.p.pos.distanceTo(k); return d > 9 && d < 30 && idle(n); });
     if (!far.length) return;
     // now and then someone strolls over to visit a neighbour (two at a time at most)
@@ -4941,6 +5005,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
     const k = players[0];
     if (!pet.active || k.riding || seek || tag || copy || petVisit || (sniff && elapsed < sniff.until) || elapsed - trickAt < 1.2) return false;
     if (pet.group.position.distanceTo(k.pos) > 5) return false;
+    if (pet.napOn) {
+      idleT = 0; // (awake again: the trick can wait for the next ⭐)
+      return false;
+    }
     trickAt = elapsed;
     const all = practice();
     const key = String(profile.pet);
@@ -4954,6 +5022,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     const kind = learned ? learned.kind : next && (!known.length || goes % 3 === 0) ? next.kind : known[goes % known.length].kind;
     pet.group.rotation.y = Math.atan2(k.pos.x - pet.group.position.x, k.pos.z - pet.group.position.z);
     pet.trick(kind, !learned && !known.some((t) => t.kind === kind));
+    dailyNote({ e: "trick" });
     audio.sfx("pet");
     if (learned) {
       const name = PET_NAMES[profile.pet] || "pet";
@@ -4963,6 +5032,247 @@ export function startGame(canvas: HTMLCanvasElement): void {
       hud.showToast(`🐾 Your ${name} learned a new trick: ${learned.name}! +2 "A righteous man regardeth the life of his beast." (Proverbs 12:10)`);
     } else if (goes === 1) hud.showToast("🐾 Your pet is trying a trick! Say ⭐ again to practise: practice makes perfect.");
     return true;
+  }
+
+  // ── thank-you letters: a kindness brings a letter from that villager a few minutes later (or next time) ──
+  type LetterKind = "flowers" | "birthday" | "pet" | "friend" | "best" | "cheer";
+  interface Letter { from: string; kind: LetterKind; pet: number; at: number; read: boolean; told: boolean }
+  /** Fixed letters (the kid's game nickname, the villager's name, the pet): nothing typed by anyone. */
+  const LETTER_TEXT: Record<LetterKind, (kid: string, pet: string) => string> = {
+    flowers: (kid) => `Dear ${kid}, thank you for the lovely flowers! I put them in a vase by my window, and they make me smile every morning.`,
+    birthday: (kid) => `Dear ${kid}, thank you for wishing me a happy birthday! Your kind wishes made it a wonderful day.`,
+    pet: (kid, pet) => `Dear ${kid}, your ${pet} came to say hello today! What a sweet friend you have. Please bring them to visit again soon.`,
+    friend: (kid) => `Dear ${kid}, I'm so glad we're friends! Come and wave hello whenever you pass by.`,
+    best: (kid) => `Dear ${kid}, you're my best friend! Thank you for all the games we've played together.`,
+    cheer: (kid) => `Dear ${kid}, thank you for cheering me up when I was feeling sad. You turned my rainy day into a sunny one!`,
+  };
+  const LETTER_SIGN: Record<LetterKind, string> = { flowers: "Love", birthday: "Love", pet: "Your friend", friend: "Your friend", best: "Your best friend", cheer: "Your friend" };
+  const LETTER_VERSE: Record<LetterKind, string> = {
+    flowers: `"A merry heart maketh a cheerful countenance." (Proverbs 15:13)`,
+    birthday: `"Rejoice evermore." (1 Thessalonians 5:16)`,
+    pet: `"The LORD is good to all: and his tender mercies are over all his works." (Psalm 145:9)`,
+    friend: `"A friend loveth at all times." (Proverbs 17:17)`,
+    best: `"I thank my God upon every remembrance of you." (Philippians 1:3)`,
+    cheer: `"Wherefore comfort yourselves together, and edify one another, even as also ye do." (1 Thessalonians 5:11)`,
+  };
+  /**
+   * How long a letter takes to come (real time; it waits for the next game if the kid has gone). In an
+   * automated test, only when the test asks (so a letter never pops up in the middle of another check).
+   */
+  const LETTER_DELAY = navigator.webdriver ? 1e12 : 3 * 60 * 1000;
+  const loadLetters = (): Letter[] => {
+    const v = storage.get<Letter[]>("letters", []);
+    return Array.isArray(v) ? v.filter((l) => l && typeof l.from === "string" && LETTER_TEXT[l.kind] !== undefined && typeof l.at === "number") : [];
+  };
+  const letters = loadLetters();
+  let mailAt = 0;
+  const letterText = (l: Letter) => `${LETTER_TEXT[l.kind](kidName(), PET_NAMES[l.pet] || "pet")} ${LETTER_SIGN[l.kind]}, ${l.from}. ${LETTER_VERSE[l.kind]}`;
+
+  /** A villager will write to say thank you (each kind once a day from each, four a day at most). */
+  function queueLetter(from: string, kind: LetterKind): void {
+    const day = dayNumber();
+    const log = storage.get<{ day: number; keys: string[] }>("lettersDay", { day: -1, keys: [] });
+    const today = log && log.day === day && Array.isArray(log.keys) ? log : { day, keys: [] as string[] };
+    const key = `${from}|${kind}`;
+    if (today.keys.includes(key) || today.keys.length >= 4) return;
+    today.keys.push(key);
+    storage.set("lettersDay", today);
+    letters.push({ from, kind, pet: profile.pet, at: Date.now() + LETTER_DELAY, read: false, told: false });
+    while (letters.length > 40) { const i = letters.findIndex((l) => l.read); letters.splice(i >= 0 ? i : 0, 1); }
+    storage.set("letters", letters);
+  }
+
+  /** Letters that have come: the 📬 shows, and a new one is announced (once). */
+  function updateMail(): void {
+    if (elapsed < mailAt) return;
+    mailAt = elapsed + 1;
+    const now = Date.now();
+    const come = letters.filter((l) => l.at <= now);
+    const fresh = come.filter((l) => !l.told);
+    if (fresh.length && sm.is("playing") && !hud.toastShowing) {
+      for (const l of fresh) l.told = true;
+      storage.set("letters", letters);
+      audio.sfx("pop");
+      hud.showToast(fresh.length === 1 ? `📬 A letter from ${fresh[0].from}! Tap 📬 to read it.` : `📬 ${fresh.length} letters for you! Tap 📬 to read them.`);
+    }
+    hud.setMail(come.filter((l) => !l.read).length, come.length);
+  }
+  hud.onMail(() => {
+    const now = Date.now();
+    const come = letters.filter((l) => l.at <= now).reverse();
+    hud.openMail(come.map((l) => ({ from: l.from, text: letterText(l), isNew: !l.read })));
+    for (const l of come) { l.read = true; l.told = true; }
+    storage.set("letters", letters);
+    hud.setMail(0, come.length);
+  });
+
+  /** A friend's hello by the device's clock: good morning, good afternoon or good evening. */
+  const timeHello = (): string => {
+    const h = new Date().getHours();
+    if (h < 5) return `🌙 Hello, ${kidName()}! It's very late. Sleep well soon!`;
+    if (h < 12) return `☀️ Good morning, ${kidName()}!`;
+    if (h < 17) return `👋 Good afternoon, ${kidName()}!`;
+    return `🌙 Good evening, ${kidName()}!`;
+  };
+
+  // ── the pet has a nap when the kid stands still a long while, and wakes as soon as they move ──
+  let napZ: THREE.Sprite | null = null, napHush = false;
+  const NAP_V = new THREE.Vector3();
+  function updatePetNap(fetching: boolean): void {
+    const k = players[0];
+    const want = pet.active && !fetching && idleT >= 20 && !k.riding && !seek && !tag && !copy && !petVisit && !(sniff && elapsed < sniff.until) && sm.is("playing");
+    if (want !== pet.napOn) {
+      pet.nap(want);
+      if (want) napHush = false;
+    }
+    if (pet.asleep) {
+      // 💤 drifting up from the pet
+      if (!napZ) {
+        napZ = makeTextSprite("💤", { bg: "rgba(0,0,0,0)", fg: "#ffffff", size: 44, height: 0.42 });
+        scene.add(napZ);
+      }
+      const h = pet.headAt(NAP_V), c = (elapsed % 2.4) / 2.4;
+      napZ.position.set(h.x + 0.08 + c * 0.16, h.y + 0.22 + c * 0.42, h.z);
+      napZ.material.opacity = Math.sin(c * Math.PI);
+      // someone close by whispers
+      if (!napHush) {
+        const n = villagerNear(k.pos, 6);
+        if (n) {
+          napHush = true;
+          npcSay(n, `🤫 Shh… your ${PET_NAMES[profile.pet] || "pet"} is having a nap!`);
+        }
+      }
+    } else if (napZ) {
+      disposeSprite(napZ);
+      napZ = null;
+    }
+  }
+
+  // ── now and then someone feels a little sad; a kind word, a wave or a silly dance cheers them up ──
+  const SAD_WHY = [
+    "My kite blew away in the wind…",
+    "I tried to bake a cake, and it went all flat…",
+    "My best friend moved far away, and I miss them…",
+    "I fell over and scraped my knee…",
+    "It's been a long day, and I feel a bit lonely…",
+    "I dropped my ice cream on the ground…",
+    "My little tomato plant got squashed…",
+    "I couldn't find anyone to play with today…",
+  ];
+  /** The kind things that cheer someone up (a sticker, or 💃 a dance). */
+  const KIND_ACTS = new Set(["❤️", "🎉", "👋", "⭐", "👉", "💃"]);
+  /** Sadness comes by itself for players; in an automated test only when it asks, so tests stay predictable. */
+  const autoSad = !navigator.webdriver;
+  let sad: { n: Npc; why: string; told: boolean; until: number; cloud: THREE.Sprite } | null = null;
+  let sadAt = -1;
+  let sadRainbow: { s: THREE.Sprite; until: number } | null = null;
+  const cloudY = (n: Npc) => (n.p.underUmbrella ? 4.35 : 3.45) * (n.def.scale ?? 1);
+
+  /** Someone feels sad: near `near` (a test), or anyone a little way off. */
+  function startSad(near: THREE.Vector3 | null): boolean {
+    const k = players[0];
+    const ok = npcs.items.filter((n) => !n.away && !n.fallen && n.p.group.visible && !n.def.boat && !n.def.job && !n.def.quest && !n.def.sells
+      && n !== birthday && (n.def.scale ?? 1) < 1.5 && !n.p.underUmbrella);
+    let pick: Npc | null = null;
+    if (near) {
+      let bd = 900;
+      for (const n of ok) { const d = n.p.pos.distanceToSquared(near); if (d < bd) { bd = d; pick = n; } }
+    } else {
+      const far = ok.filter((n) => { const d = n.p.pos.distanceToSquared(k.pos); return d > 64 && d < 1600; });
+      pick = far.length ? far[Math.floor(Math.random() * far.length)] : null;
+    }
+    if (!pick || ok.length < 3) {
+      sadAt = elapsed + 60;
+      return false;
+    }
+    const cloud = makeTextSprite("🌧️", { bg: "rgba(0,0,0,0)", fg: "#ffffff", size: 64, height: 0.85 });
+    scene.add(cloud);
+    pick.sad = true;
+    sad = { n: pick, why: SAD_WHY[Math.floor(Math.random() * SAD_WHY.length)], told: false, until: elapsed + 240, cloud };
+    if (!near) hud.showToast("🌧️ Someone on the island looks a little sad. Can you find the little rain cloud, and cheer them up?");
+    return true;
+  }
+
+  /** No longer sad: cheered up (the cloud turns into a rainbow), or feeling better by themselves in time. */
+  function endSad(happy: boolean): void {
+    if (!sad) return;
+    const s = sad;
+    sad = null;
+    s.n.sad = false;
+    sadAt = elapsed + 420 + Math.random() * 240;
+    if (happy) {
+      if (sadRainbow) disposeSprite(sadRainbow.s);
+      const rb = makeTextSprite("🌈", { bg: "rgba(0,0,0,0)", fg: "#ffffff", size: 56, height: 0.62 });
+      rb.position.copy(s.cloud.position);
+      scene.add(rb);
+      sadRainbow = { s: rb, until: elapsed + 3 };
+    } else if (s.told && !s.n.fallen) npcSay(s.n, "🙂 I feel a little better now.");
+    disposeSprite(s.cloud);
+  }
+
+  /** A new world: nobody sad yet (and the first time someone is, a few minutes in). */
+  function clearSad(): void {
+    if (sad) {
+      sad.n.sad = false;
+      disposeSprite(sad.cloud);
+      sad = null;
+    }
+    if (sadRainbow) {
+      disposeSprite(sadRainbow.s);
+      sadRainbow = null;
+    }
+    sadAt = elapsed + 240 + Math.random() * 120;
+  }
+
+  /** A kind sticker (or a dance) close to someone sad cheers them up. */
+  function cheerSad(em: string): boolean {
+    if (!sad || !KIND_ACTS.has(em)) return false;
+    const k = players[0], n = sad.n;
+    if (n.p.pos.distanceToSquared(k.pos) > 4.5 * 4.5) return false;
+    endSad(true);
+    n.turnTo = Math.atan2(k.pos.x - n.p.pos.x, k.pos.z - n.p.pos.z);
+    later(0.4, () => { if (!n.fallen) n.p.dance(); });
+    npcSay(n, `😊 Thank you, ${kidName()}! You've cheered me right up!`);
+    earn(5);
+    hud.setCoins(bank);
+    audio.sfx("win");
+    particles.burst(n.p.pos.x, n.p.pos.y + 2.2, n.p.pos.z, 0xffd93d, 20, 3, 0.9, 4);
+    storage.set("cheeredUp", storage.get("cheeredUp", 0) + 1);
+    queueLetter(n.def.name, "cheer");
+    dailyNote({ e: "cheer" });
+    hud.showToast(`🌈 You cheered ${n.def.name} up! +5 "A merry heart doeth good like a medicine." (Proverbs 17:22)`);
+    return true;
+  }
+
+  function updateSad(dt: number): void {
+    if (sadRainbow) {
+      const r = sadRainbow, left = r.until - elapsed;
+      r.s.position.y += dt * 0.35;
+      r.s.material.opacity = Math.max(0, Math.min(1, left / 1.5));
+      if (left <= 0) {
+        disposeSprite(r.s);
+        sadRainbow = null;
+      }
+    }
+    if (sad) {
+      const n = sad.n;
+      // (gone, or off with the kid, or a game or the storm has begun: playing together cheers anyone up)
+      if (n.fallen || !n.p.group.visible || !npcs.items.includes(n) || n.away || seek || tag || copy || storm.active || beacon.active) {
+        endSad(false);
+        return;
+      }
+      sad.cloud.position.set(n.p.pos.x, n.p.pos.y + cloudY(n) + Math.sin(elapsed * 1.6) * 0.05, n.p.pos.z);
+      const k = players[0];
+      if (!sad.told && sm.is("playing") && n.p.pos.distanceToSquared(k.pos) < 30) {
+        sad.told = true;
+        npcSay(n, `😢 ${sad.why}`);
+        hud.showToast(`😢 ${n.def.name} is feeling sad. A kind word can help! Say ❤️ or 🎉, wave 👋, or do a silly dance 💃.`);
+      }
+      if (elapsed > sad.until) endSad(false);
+      return;
+    }
+    if (!autoSad || sadAt < 0 || elapsed < sadAt || !sm.is("playing") || storm.active || beacon.active || seek || tag || copy) return;
+    startSad(null);
   }
 
   /** A best friend brings flowers once a day (when the kid's hands are free). */
@@ -4985,6 +5295,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     const w = storage.get<{ day: number; names: string[] }>("birthdayWished", { day: -1, names: [] });
     storage.set("birthdayWished", { day: d, names: w.day === d && Array.isArray(w.names) ? [...w.names, n.def.name] : [n.def.name] });
     storage.set("birthdays", storage.get<number>("birthdays", 0) + 1);
+    queueLetter(n.def.name, "birthday");
+    dailyNote({ e: "birthday" });
     hud.hintButton(null);
     later(0.4, () => npcSay(n, "🎂 Thank you! Hooray!"));
     later(2.4, () => npcSay(n, `😊 You made my birthday so happy, ${kidName()}!`));
@@ -5016,6 +5328,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       v.patT = v.t;
       n.p.reach(gp.clone().setY(gp.y + 0.45), "pat");
       petPatted.add(n.def.name);
+      queueLetter(n.def.name, "pet");
       const pi = profile.pet;
       npcSay(n, `${PETS[pi] ?? "🐾"} Hello, ${PET_NAMES[pi] || "little one"}!`);
       later(1.7, () => npcSay(n, "😊 So sweet!"));
@@ -5110,6 +5423,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (best.length && !copy && !tag && !kid.riding && !kid.seated && kid.onGround && parade.followers < PARADE_MAX) {
         const pals = new Set(visiting.values());
         for (const n of npcs.items) {
+          if (n.sad) continue;
           if (greeted.has(n.def.name) || n.fallen || n.away || pals.has(n) || !best.includes(n.def.name)) continue;
           if (n.p.pos.distanceToSquared(k) > 17 * 17 || Math.abs(n.p.pos.y - k.y) > 3) continue;
           greeted.add(n.def.name);
@@ -5135,6 +5449,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
         if (n.p.pos.distanceTo(k) > 2.8) continue;
         bestRun.delete(n);
         n.p.reach(null, "wave");
+        const memory = rememberLine(n.def.name);
+        if (memory) later(3.2, () => { if (!n.fallen) npcSay(n, memory); });
         const gift = n.p.holdingBouquet && bestGiftReady();
         n.p.setBouquet(false);
         if (gift) {
@@ -5148,14 +5464,14 @@ export function startGame(canvas: HTMLCanvasElement): void {
       }
       if (friends.length) {
         for (const n of npcs.items) {
-          if (greeted.has(n.def.name) || n.fallen || n.p.pos.distanceToSquared(k) > 36 || !friends.includes(n.def.name)) continue;
+          if (greeted.has(n.def.name) || n.fallen || n.sad || n.p.pos.distanceToSquared(k) > 36 || !friends.includes(n.def.name)) continue;
           greeted.add(n.def.name);
           n.p.reach(null, "wave");
           if (n === birthday && birthdayArmed && !wishedToday(n.def.name)) {
             birthdayArmed = false;
             npcSay(n, `👋 Hi, ${kidName()}! 🎂 It's my birthday today!`);
             birthdayHint();
-          } else npcSay(n, `👋 Hi, ${kidName()}!`);
+          } else npcSay(n, timeHello());
           break;
         }
       }
@@ -5309,12 +5625,60 @@ export function startGame(canvas: HTMLCanvasElement): void {
     hud.showSeek("🙈 1", "Eyes shut! No peeking!");
   }
 
+  // ── each villager's favourite thing (always the same: chosen from their name), told to a friend ──
+  const FAVOURITES = [
+    "🦋 butterflies", "🍎 crunchy apples", "🎵 singing songs", "⭐ looking at the stars", "🍰 baking cakes", "🌻 sunflowers",
+    "🐟 fishing by the water", "📚 bedtime stories", "🎨 painting pictures", "🚲 riding my bike", "☔ splashing in puddles", "⚽ playing football",
+    "🐢 turtles", "🍓 strawberries", "🪁 flying kites", "🐝 busy bees", "🌈 rainbows", "🧁 cupcakes",
+    "🎶 whistling tunes", "🌊 the sound of the sea", "🐦 birdsong in the morning", "🌼 picking daisies", "🍪 cookies and milk", "🏰 building sandcastles",
+  ];
+  const favouriteOf = (name: string): string => {
+    let h = 7;
+    for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+    return FAVOURITES[h % FAVOURITES.length];
+  };
+  /** The friends who have told the kid their favourite thing. */
+  const favKnown = (): string[] => {
+    const v = storage.get<string[]>("favKnown", []);
+    return Array.isArray(v) ? v : [];
+  };
+  /** Where each friend lives (the world the kid knows them from). */
+  const friendHomes = (): Record<string, string> => {
+    const v = storage.get<Record<string, string>>("friendHome", {});
+    return v && typeof v === "object" ? v : {};
+  };
+  function noteHome(name: string): void {
+    const h = friendHomes();
+    if (h[name] === world.def.name) return;
+    h[name] = world.def.name;
+    storage.set("friendHome", h);
+  }
+
   // ── Best friends ──
+  type FriendGame = "seek" | "tag" | "copy";
+  const GAME_NAMES: Record<FriendGame, string> = { seek: "hide and seek", tag: "Catch me", copy: "Copy me" };
+  /** The last game each villager played with the kid, and on which day. */
+  const friendMemory = (): Record<string, { game: FriendGame; day: number }> => {
+    const v = storage.get<Record<string, { game: FriendGame; day: number }>>("friendMemory", {});
+    return v && typeof v === "object" ? v : {};
+  };
+  /** A best friend remembers your last game together (from another day). */
+  function rememberLine(name: string): string | null {
+    const m = friendMemory()[name];
+    if (!m || !GAME_NAMES[m.game]) return null;
+    const ago = dayNumber() - m.day;
+    if (ago < 1) return null;
+    return `😄 Remember our game of ${GAME_NAMES[m.game]}${ago === 1 ? " yesterday" : ""}? That was so much fun!`;
+  }
   /**
    * A friends' game played to the end with these villagers: each one counts it, and three games
    * together makes a 💖 best friend (a friend first, if they weren't already).
    */
-  function playedWith(who: Npc[]): void {
+  function playedWith(who: Npc[], game: FriendGame): void {
+    // each one remembers the game (a best friend talks about it next time)
+    const mem = friendMemory();
+    for (const n of who) mem[n.def.name] = { game, day: dayNumber() };
+    storage.set("friendMemory", Object.fromEntries(Object.entries(mem).sort((x, y) => y[1].day - x[1].day).slice(0, 300)));
     const plays = storage.get<Record<string, number>>("friendPlays", {});
     const best = new Set(storage.get<string[]>("bestFriends", []));
     const friends = new Set(storage.get<string[]>("friends", []));
@@ -5327,6 +5691,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         friends.add(name);
         npcs.markFriend(name, true);
         fresh.push(n);
+        queueLetter(name, "best");
       }
     }
     // (kept small: the most-played 300)
@@ -5404,7 +5769,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     audio.sfx("win");
     particles.burst(k.pos.x, k.pos.y + 2, k.pos.z, 0xffd93d, 26, 4, 1.1, 5);
     storage.set("tagGames", storage.get("tagGames", 0) + 1);
-    playedWith(caughtAll);
+    playedWith(caughtAll, "tag");
     hud.showToast(`😆 You caught everyone! +3 "So run, that ye may obtain." (1 Corinthians 9:24)`);
   }
 
@@ -5535,7 +5900,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     copy = null;
     hud.hintButton(null);
     storage.set("copyGames", storage.get("copyGames", 0) + 1);
-    playedWith(who);
+    playedWith(who, "copy");
     for (const n of who) later(0.2 + Math.random() * 0.3, () => n.p.dance());
     if (got >= 4) {
       earn(3);
@@ -5597,7 +5962,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     particles.burst(k.pos.x, k.pos.y + 2, k.pos.z, 0xffd93d, 30, 4, 1.1, 5);
     const won = storage.get("hideSeek", 0) + 1;
     storage.set("hideSeek", won);
-    playedWith(foundAll);
+    playedWith(foundAll, "seek");
     hud.showToast(`🙈 You found everyone! +5 "Seek, and ye shall find." (Matthew 7:7)${won > 1 ? ` · ${won} games won` : ""}`);
   }
 
@@ -6210,6 +6575,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     audio.sfx("buddy");
     if (pet.active) audio.sfx("pet");
     if (copy) copyDid("dance");
+    else if (!storm.active && !beacon.active && cheerSad("💃")) { /* (a silly dance cheered someone up) */ }
     else if (!storm.active) danceAlong();
     net?.send({ t: "d" });
   }
@@ -6223,6 +6589,12 @@ export function startGame(canvas: HTMLCanvasElement): void {
     const cm: CopyMove | null = em === "👋" ? "wave" : em === "⭐" ? "star" : em === "🎉" ? "yay" : null;
     if (copy && cm) {
       copyDid(cm);
+      audio.sfx("ui");
+      net?.send({ t: "e", k: i });
+      return;
+    }
+    // someone sad close by: any kind sticker cheers them up
+    if (!storm.active && !beacon.active && cheerSad(em)) {
       audio.sfx("ui");
       net?.send({ t: "e", k: i });
       return;
@@ -6643,6 +7015,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     }
     updateIdle(dt);
     updateBalloons();
+    updateMail();
+    updateSad(dt);
     if (traffic.cars.length) {
       // city cars wait for kids and rides in front of them
       const blockers = players.map((p) => (p.riding ? (rideOf(p)?.pos ?? p.pos) : p.pos));
@@ -6730,6 +7104,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       }
       pet.update(dt, elapsed, mine ? ft.x : px, petGroundY(pet.group.position.x, pet.group.position.z, k.pos.y), mine ? ft.z : pz, mine ? ft.reach : sniff && elapsed < sniff.until ? 1.2 : petVisit ? 0.15 : undefined);
       if (!mine) updatePetVisit(dt);
+      updatePetNap(!!mine);
       const kn = world.kennels[0];
       if (kn) {
         const bis = ft && dog === biscuit;
@@ -7912,6 +8287,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
     },
     render: () => {
       watchGraphics();
+      if (modelsSettled && batchedFor !== world.version) {
+        batchedFor = world.version;
+        batcher.start([world.group]);
+      }
+      batcher.update();
       const film = window.__filmCam;
       if (film) {
         filmSave.pos.copy(camera.position);
@@ -7978,7 +8358,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   // self-check probe: scripts/verify-game.mjs uses it for direction assertions
   window.__gameProbe = () => ({ x: players[0].pos.x, y: players[0].pos.y, z: players[0].pos.z });
   // perf probe: draw calls / triangles of the last frame (used by the playtest harness)
-  window.__perf = () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles });
+  window.__perf = () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, batch: batcher.stats(), programs: renderer.info.programs?.length ?? 0 });
   // test hook: remaining stars / portal / state name (drives the full-clear playtest)
   window.__gameDebug = () => ({
     state: sm.state,
@@ -7997,6 +8377,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (cmd === "visit" && !visiting.size) { forceVisit = true; lifeT = 0; } // (one already under way will do)
       if (cmd === "visits-off" || cmd === "visits-on") visitsOff = cmd === "visits-off";
       if (cmd === "birthday-rearm") birthdayArmed = true;
+      if (cmd === "letters-now") { for (const l of letters) l.at = Math.min(l.at, Date.now()); mailAt = 0; }
+      if (cmd === "idle-long") idleT = Math.max(idleT, 25);
+      if (cmd === "sad-now") { endSad(false); startSad(players[0].pos); }
       const k = players[0].pos;
       return {
         followers: parade.followers,
@@ -8010,8 +8393,12 @@ export function startGame(canvas: HTMLCanvasElement): void {
         copyGames: storage.get("copyGames", 0), lastGame,
         tag: tag ? { t: tag.t, centre: tag.centre.toArray(), runners: tag.runners.map((r) => ({ name: r.n.def.name, caught: r.caught, mode: parade.walkOf(r.n)?.mode ?? null, at: r.n.p.pos.toArray(), tired: r.chased > 5 })) } : null,
         tagGames: storage.get("tagGames", 0),
+        day: dayNumber(), memory: friendMemory(), favKnown: favKnown(), friendHome: friendHomes(),
+        sad: sad ? { name: sad.n.def.name, told: sad.told, at: [sad.n.p.pos.x, sad.n.p.pos.y, sad.n.p.pos.z] } : null, cheeredUp: storage.get<number>("cheeredUp", 0), sadRainbow: !!sadRainbow,
+        letters: letters.length, lettersIn: letters.filter((l) => l.at <= Date.now()).length, lettersUnread: letters.filter((l) => l.at <= Date.now() && !l.read).length,
         flowers: flowersHeld, kidBouquet: players[0].holdingBouquet,
         petTrick: pet.trickNow, petTricks: tricksKnown(), petPractice: practice()[String(profile.pet)] ?? 0,
+        petNap: pet.napOn, petAsleep: pet.asleep, napZ: !!napZ,
         birthday: birthday?.def.name ?? null, balloons: balloons ? balloons.children.filter((o) => o instanceof THREE.Mesh).length : 0, birthdays: storage.get("birthdays", 0),
         said: saidLog.slice(),
         petVisit: petVisit ? { who: petVisit.n.def.name, patted: petVisit.patT >= 0 } : null, petHello: [...petHello], petPatted: [...petPatted],
@@ -8164,7 +8551,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         painting: { open: paint.open, first: paintedFirst },
         kennel: world.kennels.map((kn) => ({ basket: kn.basket.toArray(), door: kn.door.toArray(), stick: fetchStick.phase, lying: fetchStick.lyingAt?.toArray() ?? null, landing: fetchStick.landing.toArray(), biscuit: biscuit.group.position.toArray(), pet: pet.active ? pet.group.position.toArray() : null, fetches, done: fetchDone })),
         skipping: world.skippers.map((sk) => ({ pile: sk.pile.toArray(), dir: sk.dir, busy: sk.busy, touches: sk.touches, best: skipBest, throws: skipThrows, done: skipDone })),
-        daily: daily ? { day: daily.plan.day, tasks: daily.card(), surprise: daily.plan.surprise, found: daily.surpriseFound, complete: daily.complete, stars: daily.stars, bottle: bottle ? { at: bottle.at.toArray(), opened: bottle.opened } : null } : null,
+        daily: daily ? { day: daily.plan.day, tasks: daily.card(), surprise: daily.plan.surprise, found: daily.surpriseFound, complete: daily.complete, stars: daily.stars, kindness: daily.kindness?.id ?? null, kind: daily.kindDone, kindDays: daily.kindDays, bottle: bottle ? { at: bottle.at.toArray(), opened: bottle.opened } : null } : null,
         pottery: world.potteries.map((ph) => ({ seat: ph.seat.toArray(), wheel: ph.wheel.toArray(), next: ph.next, busy: ph.busy, made: ph.made, done: potDone })),
         turtles: world.turtleNests.map((tn) => ({ centre: tn.centre.toArray(), stage: tn.stage, brushed: tn.brushed, saved: tn.saved, total: tn.total, log: tn.log.toArray(), gull: tn.gull.toArray(), turtles: tn.turtles().map((t) => ({ at: t.at.toArray(), state: t.state })), done: turtlesDone }))[0] ?? null,
         dolphins: world.dolphinPods.map((dp) => ({ list: dp.dolphins.map((d) => ({ at: d.at.toArray(), leaping: d.leaping })), seen: dolphinsSeen }))[0] ?? null,
@@ -8330,6 +8717,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
       pmrem.dispose();
       blobGeo.dispose();
       blobMat.dispose();
+      batcher.clear();
+      scene.remove(batcher.group);
       scene.traverse((o) => {
         if (o instanceof THREE.Mesh) {
           o.geometry.dispose();

@@ -68,6 +68,20 @@ try {
   check(/Today's Challenge/.test(cardText) && d.play.daily.tasks.every((t) => cardText.includes(t.text)) && /message in a bottle/.test(cardText), "tapping it shows the challenge card with all three and the surprise");
   await g.page.click("#sticker-close");
 
+  // today's kindness (on day A: practise a trick with the pet): a ⭐ by the puppy does it
+  check(d.play.daily.kindness === "trick" && /Today's kindness: 🐾 Practise a trick/.test(cardText), "the card has today's kindness as well", (cardText.split("\n").find((l) => /kindness/.test(l)) ?? "(none)").slice(0, 120));
+  let kindDone = false;
+  for (let i = 0; i < 4 && !kindDone; i++) {
+    await g.page.keyboard.press("Digit2");
+    await g.page.waitForTimeout(1500);
+    kindDone = (await g.dbg()).play.daily.kind;
+  }
+  let thanked = false;
+  for (let i = 0; i < 40 && !thanked; i++) { await g.page.waitForTimeout(400); thanked = (await g.dbg()).toasts.some((t) => /Today's kindness: done/.test(t)); }
+  d = await g.dbg();
+  check(kindDone && thanked && d.play.daily.kindDays === 1 && (await g.pill()) === "📅 0/3", "a ⭐ trick with the pet does today's kindness (+10; the three stay as they were)", `${kindDone} · thanked ${thanked} · kind days ${d.play.daily.kindDays} · ${await g.pill()}`);
+  await g.page.waitForTimeout(4000);
+
   // the bottle: every beach has a dry spot by the water for one
   const spots = await g.page.evaluate(() => window.__bottleSpots());
   check(spots.every((s) => s && s.y > -0.3), "each beach has a spot for a bottle", JSON.stringify(spots.map((s) => s && [s.x.toFixed(1), s.y.toFixed(2), s.z.toFixed(1)])));

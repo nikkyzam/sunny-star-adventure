@@ -33,7 +33,38 @@ export type DailyEvent =
   | { e: "goat" }
   | { e: "train" }
   | { e: "turtles" }
-  | { e: "dolphins" };
+  | { e: "dolphins" }
+  // (kind things, for today's kindness)
+  | { e: "flowers" }
+  | { e: "cheer" }
+  | { e: "fav" }
+  | { e: "trick" }
+  | { e: "birthday" };
+
+/** Today's kindness: one kind thing to do each day, beside the challenge (they take turns). */
+export interface Kindness {
+  id: "flowers" | "cheer" | "fav" | "trick" | "birthday";
+  icon: string;
+  /** On the card (with a hint how). */
+  text: string;
+  /** In the hello note. */
+  short: string;
+}
+export const KINDNESSES: Kindness[] = [
+  { id: "flowers", icon: "💐", text: "Give someone flowers (from the flower shop, or a best friend)", short: "Give someone flowers" },
+  { id: "cheer", icon: "🌈", text: "Cheer up someone who feels sad (look for a little rain cloud)", short: "Cheer someone up" },
+  { id: "fav", icon: "😊", text: "Find out what a friend loves (make a friend ❤️, then talk to them)", short: "Find out what a friend loves" },
+  { id: "trick", icon: "🐾", text: "Practise a trick with your pet (say ⭐ when they're close)", short: "Practise a pet trick" },
+  { id: "birthday", icon: "🎂", text: "Wish someone a happy birthday (look for the balloons)", short: "Wish someone a happy birthday" },
+];
+/** The day's kindness: the next in turn that can be done here. */
+export function kindnessFor(day: number, can: (id: Kindness["id"]) => boolean): Kindness | null {
+  for (let i = 0; i < KINDNESSES.length; i++) {
+    const k = KINDNESSES[(day + i) % KINDNESSES.length];
+    if (can(k.id)) return k;
+  }
+  return null;
+}
 
 export interface DailyTask {
   icon: string;
@@ -119,17 +150,19 @@ export function planFor(day: number): DailyPlan {
   return { day, tasks, surprise, beach: Math.floor(r() * BOTTLE_BEACHES.length), note: Math.floor(r() * BOTTLE_NOTES.length) };
 }
 
-interface Saved { day: number; have: number[]; complete: boolean; surprise: boolean; stars: number }
+interface Saved { day: number; have: number[]; complete: boolean; surprise: boolean; stars: number; kind?: boolean; kinds?: number }
 
 /** Today's challenge and surprise, and how far along they are (kept on this device for the day). */
 export class Daily {
   readonly plan: DailyPlan;
+  readonly kindness: Kindness | null;
   private saved: Saved;
 
-  constructor(day = today()) {
+  constructor(day = today(), can: (id: Kindness["id"]) => boolean = () => true) {
     this.plan = planFor(day);
+    this.kindness = kindnessFor(day, can);
     const s = storage.get<Saved>("dailyChallenge", { day: -1, have: [], complete: false, surprise: false, stars: 0 });
-    this.saved = s.day === day ? s : { day, have: [0, 0, 0], complete: false, surprise: false, stars: s.stars ?? 0 };
+    this.saved = s.day === day ? s : { day, have: [0, 0, 0], complete: false, surprise: false, stars: s.stars ?? 0, kinds: s.kinds ?? 0 };
     this.plan.tasks.forEach((t, i) => { t.have = Math.min(t.need, this.saved.have[i] ?? 0); });
   }
 
@@ -140,20 +173,29 @@ export class Daily {
   get stars(): number { return this.saved.stars; }
   /** Today's surprise has been found. */
   get surpriseFound(): boolean { return this.saved.surprise; }
+  /** Today's kindness is done. */
+  get kindDone(): boolean { return !!this.saved.kind; }
+  /** Days with the kindness done (all time, on this device). */
+  get kindDays(): number { return this.saved.kinds ?? 0; }
 
   /**
    * Something happened: which tasks it finished just now, and whether that finished the whole
    * challenge.
    */
-  note(ev: DailyEvent): { finished: DailyTask[]; all: boolean } {
+  note(ev: DailyEvent): { finished: DailyTask[]; all: boolean; kind: boolean } {
     const finished: DailyTask[] = [];
     for (const t of this.plan.tasks) {
       if (t.have >= t.need || !t.counts(ev)) continue;
       t.have++;
       if (t.have >= t.need) finished.push(t);
     }
-    let all = false;
-    if (finished.length || this.plan.tasks.some((t) => t.have > 0)) {
+    let all = false, kind = false;
+    if (this.kindness && !this.saved.kind && ev.e === this.kindness.id) {
+      this.saved.kind = true;
+      this.saved.kinds = (this.saved.kinds ?? 0) + 1;
+      kind = true;
+    }
+    if (finished.length || kind || this.plan.tasks.some((t) => t.have > 0)) {
       if (!this.saved.complete && this.done === this.plan.tasks.length) {
         this.saved.complete = true;
         this.saved.stars++;
@@ -161,7 +203,7 @@ export class Daily {
       }
       this.save();
     }
-    return { finished, all };
+    return { finished, all, kind };
   }
 
   foundSurprise(): void {

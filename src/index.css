@@ -725,6 +725,16 @@ body.touch.playing .stick-base { display: flex; }
 /* today's challenge (src/game/surprises.ts): a pill in the top bar and a card */
 .hud-pill.daily { color: #c0461b; cursor: pointer; pointer-events: auto; font-family: inherit; }
 .hud-pill.daily.all { background: linear-gradient(180deg, #fff7d1, #ffe58a); }
+/* letters: a gentle grow-and-settle while there's one to read (slow, no flashing) */
+.hud-pill.mail { color: #2b5fa8; cursor: pointer; pointer-events: auto; font-family: inherit; }
+.hud-pill.mail.new { background: linear-gradient(180deg, #fffdf2, #ffe9a8); animation: mail-nudge 2.4s ease-in-out infinite; }
+@keyframes mail-nudge { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .hud-pill.mail.new { animation: none; } }
+.letter-list { grid-column: 1 / -1; list-style: none; margin: 6px 0 4px; padding: 0; display: grid; gap: 10px; text-align: left; }
+.letter-list li { background: #fffdf5; border: 3px solid #f1d58a; border-radius: 16px; padding: 10px 14px; cursor: pointer; }
+.letter-list li.new { border-color: #f5a623; box-shadow: 0 0 0 3px rgba(245, 166, 35, 0.22); }
+.letter-list .from { font-weight: 800; color: #7a4600; margin-bottom: 4px; font-size: 16px; }
+.letter-list .text { color: #4a3b2a; line-height: 1.4; font-size: 15px; font-weight: 600; }
 .daily-list { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; gap: 8px; text-align: left; }
 .daily-list li { display: flex; align-items: center; gap: 10px; background: #fff; border: 3px dashed #f0c9a8; border-radius: 16px; padding: 8px 12px; font-weight: 800; color: #6b4a2b; font-size: 17px; }
 .daily-list li .big { font-size: 28px; }
@@ -732,7 +742,9 @@ body.touch.playing .stick-base { display: flex; }
 .daily-list li.done { border: 3px solid #7ccf6a; background: #f0ffe9; color: #2f6b22; }
 .daily-surprise { margin: 4px 0 6px; font-weight: 800; color: #6c3fc4; }
 .daily-stars { margin: 0; color: #b27a00; font-weight: 700; }
-.sticker-grid > .daily-list, .sticker-grid > .daily-surprise, .sticker-grid > .daily-stars { grid-column: 1 / -1; }
+.sticker-grid > .daily-list, .sticker-grid > .daily-surprise, .sticker-grid > .daily-stars, .sticker-grid > .daily-kind { grid-column: 1 / -1; }
+.daily-kind { margin: 2px 0 6px; padding: 8px 12px; border-radius: 14px; background: #fff4f8; border: 2px solid #ffc2d9; color: #9d174d; font-weight: 800; }
+.daily-kind.done { background: #effbe9; border-color: #a7e08f; color: #2f6b1d; }
 
 /* Shine Levels (src/game/shine.ts): the pill fills up like a little bar */
 .hud-pill.shine {
@@ -775,6 +787,12 @@ body.touch.playing .stick-base { display: flex; }
 .shine-stat.zero { opacity: 0.55; }
 .shine-stat.friend { background: #ffeaf4; border-color: #f9a8d4; color: #9d174d; }
 .shine-stat.friend.best { background: #f3e8ff; border-color: #c084fc; color: #6b21a8; }
+button.shine-stat { font-family: inherit; cursor: pointer; line-height: 1.3; }
+.shine-stat.friend.open { box-shadow: 0 0 0 3px rgba(249, 168, 212, 0.6); }
+.shine-stat.friend.best.open { box-shadow: 0 0 0 3px rgba(192, 132, 252, 0.55); }
+.shine-friend-card { margin: 10px auto 2px; max-width: 440px; background: #fffaf3; border: 3px solid #f9a8d4; border-radius: 16px; padding: 10px 14px; text-align: left; }
+.shine-friend-card .who { font-weight: 800; color: #9d174d; margin-bottom: 4px; font-size: 16px; }
+.shine-friend-card .row { color: #5b3a1e; font-weight: 600; font-size: 15px; line-height: 1.5; }
 .shine-gift { cursor: pointer; font-family: inherit; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .shine-gift .shine-name { color: inherit; }
 .shine-gift .shine-tag { font-size: 12px; color: #9a7a40; }

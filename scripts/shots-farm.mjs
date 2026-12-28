@@ -129,7 +129,8 @@ try {
     d = await dbg();
     check(d.use === want, `next to Poppy: "${want}"`, `offered "${d.use}"`);
     await page.keyboard.press("KeyE");
-    // (step back out of the pictures)
+    // (the press is handled on the next frame: let it land before stepping back out of the pictures)
+    await page.waitForTimeout(200);
     await warp(gx - 2.6, gz + 2.6, gy + 1);
     await page.waitForTimeout(want === "Play with the goat" ? 200 : 900);
     if (want === "Brush the goat") { d = await dbg(); const [qx, qy, qz] = d.play.goat[0].at; await picture("brush", [qx + 0.7, qy + 1.3, qz + 0.7], [qx, qy + 0.45, qz], 100); }

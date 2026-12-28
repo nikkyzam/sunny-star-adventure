@@ -197,7 +197,8 @@ export function buildButterflyMeadow(w: CastleWorld, x: number, z: number, y: nu
   const ringM = std(0xd7b98a, 0.8);
   const top = put(g, new THREE.CircleGeometry(0.31, 14), ringM, stumpX, 0.552, stumpZ, false);
   top.rotation.x = -Math.PI / 2;
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0xeaf6ff, roughness: 0.05, transmission: 0.9, thickness: 0.02, transparent: true, opacity: 0.35, depthWrite: false });
+  // (plain see-through glass: "transmission" glass makes the whole scene draw twice every frame)
+  const glass = new THREE.MeshStandardMaterial({ color: 0xeaf6ff, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.3, depthWrite: false });
   const jarY = 0.55;
   put(g, new THREE.CylinderGeometry(0.11, 0.11, 0.26, 18, 1, true), glass, stumpX, jarY + 0.13, stumpZ, false);
   const lid = put(g, new THREE.CylinderGeometry(0.115, 0.115, 0.03, 18), std(0xd94c4c, 0.5), stumpX + 0.2, jarY + 0.015, stumpZ + 0.05, false);

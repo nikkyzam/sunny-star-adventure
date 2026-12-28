@@ -732,7 +732,8 @@ export function buildBottle(scene: THREE.Object3D, x: number, y: number, z: numb
   g.position.set(x, y, z);
   g.rotation.y = turn;
   scene.add(g);
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x5fa86a, roughness: 0.08, transmission: 0.6, thickness: 0.05, transparent: true, opacity: 0.7, metalness: 0.1 });
+  // (plain see-through glass: "transmission" glass makes the whole scene draw twice every frame)
+  const glass = new THREE.MeshStandardMaterial({ color: 0x5fa86a, roughness: 0.08, transparent: true, opacity: 0.6, metalness: 0.1 });
   const tilt = new THREE.Group();
   tilt.rotation.z = Math.PI / 2 - 0.12;
   tilt.position.y = 0.07;

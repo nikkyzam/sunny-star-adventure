@@ -41,6 +41,7 @@ export default function Home() {
           <span id="hud-room" className="hud-pill room" style={{ display: 'none' }} />
           <button id="hud-castle" className="hud-pill castle" aria-label="Castle sticker book" style={{ display: 'none' }}>🏰 0/20</button>
           <button id="hud-daily" className="hud-pill daily" aria-label="Today's challenge" style={{ display: 'none' }}>📅 0/3</button>
+          <button id="hud-mail" className="hud-pill mail" aria-label="My letters" style={{ display: 'none' }}>📬</button>
           <button id="hud-shine" className="hud-pill shine" aria-label="My Shine Level and gifts">✨ 1</button>
         </div>
         {/* the story (src/game/story.ts): what to do now, and an arrow pointing the way */}
@@ -61,6 +62,7 @@ export default function Home() {
             <div id="shine-stats" className="shine-stats" />
             <h3 className="shine-h">❤️ My friends</h3>
             <div id="shine-friends" className="shine-stats" />
+            <div id="shine-friend-card" className="shine-friend-card" style={{ display: 'none' }} />
             <h3 className="shine-h">🎁 Shine gifts</h3>
             <div id="shine-gifts" className="sticker-grid shine-grid" />
             <h3 className="shine-h">🛍️ Treasure Shop <span id="shine-coins" /></h3>

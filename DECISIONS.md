@@ -3,6 +3,133 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: Today's kindness (round 33)
+
+- **Why:** the daily challenge is what brings kids back each day. Now it also points them to a kind thing to do, and to the friendly things added lately that they might not have found yet.
+- **What:**
+  - The challenge card (📅) has a fourth line, apart from the three: "💛 Today's kindness".
+    - The kindnesses take turns, one each day: give someone flowers, cheer someone up, find out what a friend loves, practise a pet trick, wish someone a happy birthday.
+    - Each comes with a hint how ("look for a little rain cloud", "look for the balloons").
+    - One that can't be done is skipped: tricks without a pet, or favourite things when every villager has already told theirs.
+  - Doing it gives +10 coins. A moment later, once the kind thing's own message has been read: "💛 Today's kindness: done!", with "And let us not be weary in well doing." (Galatians 6:9)
+  - The morning note about today's challenge mentions it too.
+  - On a "cheer someone up" day, someone on Adventure Island feels sad about a minute in, not several minutes.
+  - The Shine book counts "💛 n kind days".
+  - Missing a day loses nothing.
+  - The three challenge tasks for each day are unchanged (the kindness is kept apart), so the 📅 pill still counts three.
+- **Test:** `shots-daily.mjs`: day A's card shows the kindness (a pet trick). A ⭐ by the puppy does it; the thank-you comes, and the pill still says 0/3.
+
+## 2026-12-28: Cheer up a sad friend (round 32)
+
+- **Why:** villagers already run to help the kid (🆘); now the kid can help them. Characters who have feelings seem real, and it teaches kindness: "Rejoice with them that do rejoice, and weep with them that weep" (Romans 12:15).
+- **What:**
+  - A few minutes into a world, then every 7–11 minutes, someone a little way off feels sad.
+    - A little 🌧️ rain cloud floats over their head (seen from afar).
+    - Their head hangs low, looking at the ground.
+    - A note says "Someone on the island looks a little sad. Can you find the little rain cloud…?"
+  - Close by, they say why, from 8 gentle reasons: "😢 My kite blew away in the wind…", "I tried to bake a cake, and it went all flat…"
+  - Any kindness within a few steps cheers them up: ❤️, 🎉, 👋, ⭐, 👉, or a silly dance 💃.
+    - The cloud turns into a 🌈 that floats away.
+    - They say "😊 Thank you, Brave Fox! You've cheered me right up!" and dance.
+    - +5 coins, with "A merry heart doeth good like a medicine." (Proverbs 17:22)
+    - A thank-you letter comes later (1 Thessalonians 5:11).
+  - **No pressure:** if nobody comes, after 4 minutes they feel better by themselves ("🙂 I feel a little better now."). Nothing is lost.
+  - Never a shopkeeper, a job giver, a quest giver, the birthday villager or Goliath.
+  - While sad they don't wave hello, run over or go visiting.
+  - The Shine book counts "🤗 n cheered up".
+  - Like showers, it doesn't come by itself in automated tests.
+- **Test:** `shots-village.mjs` makes someone sad close by (a debug command), checks they say why, takes a picture, then a ❤️ cheers them up.
+
+## 2026-12-28: Favourite things and friend cards (round 31)
+
+- **Why:** a character feels real when you know something about them. Finding out what each friend loves is a gentle reason to talk to everyone, and the friends book becomes a collection that grows with every friend.
+- **What:**
+  - Every villager has a favourite thing, the same every time (chosen from their name), from 24 friendly ones: butterflies, baking cakes, flying kites, the sound of the sea…
+  - Only a friend tells you. Talk to a friend (after the first hello) and they say "😊 Can I tell you a secret, Brave Fox? I really love 🪁 flying kites!" A note says it's now on their card.
+  - In the Shine book (✨), each friend is now a button. Tapping one opens their card (read aloud when read-to-me is on):
+    - what they love (or "❓ Talk to them to find out!")
+    - 🎂 if it's their birthday today
+    - games played together, and the last one
+    - letters from them
+    - where they live ("Lives on Adventure Island", "Lives in Sunshine City")
+  - The Shine book counts "😊 n favourite things".
+- **Safe:** all fixed text; stays on the device.
+- **Test:** `shots-village.mjs`: a friend tells their favourite thing; the card shows it and their home, with a picture. The kind-word check now allows two more goes, since a friend's first chat may be their favourite thing.
+
+## 2026-12-28: Best friends remember (round 30)
+
+- **Why:** real friends remember what you did together. It turns a game you played into a shared memory, and gives the next game a reason.
+- **What:**
+  - At the end of hide and seek, Catch me or Copy me, each villager who played remembers it, and on which day (kept for the 300 most recent).
+  - When a 💖 best friend runs over to say hello on a later day, they add, a moment after the hello: "😄 Remember our game of hide and seek yesterday? That was so much fun!" ("yesterday" only if it was; otherwise just "Remember our game of …?").
+  - Not on the same day (they've only just played).
+- **Test:** `shots-village.mjs` gives the best friend a memory of Catch me from yesterday and checks they say so after running over.
+
+## 2026-12-28: Pet naps; good morning (round 29)
+
+- **Why:** small things that make the world feel alive and aware: a pet that gets sleepy, friends who know what time it is.
+- **What:**
+  - **Pet naps:** when the kid stands still for 20 s, the pet lies down to sleep. It sinks a third of its height, so its legs fold away and its tummy is on the ground, and breathes slowly; realistic pets slow their idle animation; the dove settles on the ground with its wings folded.
+    - A 💤 drifts up from it.
+    - The nearest villager whispers "🤫 Shh… your puppy is having a nap!"
+    - It wakes the moment the kid moves. Saying ⭐ to a sleeping pet wakes it too (the trick waits for next time).
+    - Not while riding, at hide and seek, Catch me or Copy me, or while the pet is off saying hello or sniffing.
+  - **Good morning:** a friend's hello when the kid comes near goes by the device's clock: "☀️ Good morning, Brave Fox!", "👋 Good afternoon…", "🌙 Good evening…". Very late at night: "🌙 Hello, Brave Fox! It's very late. Sleep well soon!"
+- **Test:** `shots-village.mjs` makes the kid idle a long while (a debug command), checks the nap and 💤 with a picture, then walks and checks the pet wakes. The friend-hello check accepts the time-of-day greetings.
+
+## 2026-12-28: Thank-you letters (round 28)
+
+- **Why:** a kindness that the game remembers. Kids love getting post, and a letter from a villager you helped says "what you did mattered". It gives a gentle reason to come back that never punishes anyone for staying away: letters wait.
+- **What:**
+  - A kind act brings a letter from that villager about **3 minutes later** (real time), or the next time the kid plays if they've gone:
+    - giving flowers
+    - wishing a happy birthday
+    - your pet saying hello
+    - a new friend (❤️)
+    - a new best friend
+  - When it comes: "📬 A letter from Grandma Gigi! Tap 📬 to read it." A 📬 appears in the top bar with how many are new, gently growing and settling (slow, no flashing; still if the device asks for reduced motion).
+  - Tapping 📬 opens **My Letters**, newest first. Tapping a letter reads it aloud (local voices only).
+  - The letters are fixed text with the kid's game nickname, the villager's name and the pet. Each ends with a KJV verse:
+    - flowers: Proverbs 15:13
+    - birthday: 1 Thessalonians 5:16
+    - pet: Psalm 145:9
+    - friend: Proverbs 17:17
+    - best friend: Philippians 1:3
+    - e.g. "Dear Brave Fox, thank you for the lovely flowers! I put them in a vase by my window, and they make me smile every morning. Love, Grandma Gigi."
+  - The Shine book counts "📬 n letters".
+- **Limits:** each kind from each villager once a day; four letters a day at most; the 40 newest are kept (read ones go first).
+- In automated tests letters only come when the test asks, so one never pops up in the middle of another check.
+- **Safe:** nothing typed by anyone, nothing sent anywhere (it's all on the device).
+- **Test:** `shots-village.mjs` gives flowers, delivers the letter at once (a debug command), and checks the 📬, the card and the verse, with a picture.
+
+## 2026-12-28: A big speed-up for tablets (round 27)
+
+- **Why:** Adventure Island, where most of the villager fun is, ran at about 2 frames a second on a slow tablet (measured with the computer's CPU slowed 4×). A game that stutters is a game kids put down.
+- **Found by profiling:**
+  - Three glass materials (a bee jar, a meadow glass, the message bottle) used real refraction ("transmission"). Whenever one was on screen, three.js drew the whole scene a second time every frame, and looked up every material's shader twice.
+  - The open sea recomputed smooth-shading normals for 24,000 triangles every other frame.
+  - 4,600 separate meshes, each a draw call.
+  - (Also seen, and fine: about 9 s into play, slow devices switch to Simple graphics and every shader is rebuilt once.)
+- **What:**
+  - The glass is plain see-through glass. It looks nearly the same at this size.
+  - The sea works out its normals exactly, along with the wave heights (the waves are a sum of sines).
+  - New `batcher.ts`: once a level settles, still meshes that share a look are drawn together in batches (three's BatchedMesh, each copy with its own colour).
+    - Batches are split into 40 m squares, so whole squares off screen are skipped with no work each frame.
+    - The originals stay in place for the game to move, hide, recolour or remove; the batches follow them every frame.
+    - Anything that starts moving, changes material or shape, or leaves the world goes back to drawing by itself.
+    - `?batch=0` turns it off.
+- **Adventure Island before → after:**
+  - draw calls 5,791 → 1,534
+  - full speed 23 → 60 fps (the screen's limit)
+  - CPU slowed 4×: 2.3 → 11 fps
+  - Other levels already ran at 60 fps even slowed (Sunshine City 37). Pictures with batching on and off match: only moving things differ.
+- **Next, if needed:** the shadow pass is now about a quarter of the frame, and the game's own logic about an eighth.
+- `__perf()` now also reports the batches and how many shader programs there are.
+- **Test:** the whole suite (71 tests) on the speed-up build: 69 passed.
+  - `shots-village` failed only on its new checks for rounds 28–32, which were added to the test while the suite ran, before those rounds were built.
+  - `shots-farm` was a race in the test, not a game bug: it pressed E by the goat and teleported away before the next frame handled the press (batching off made no difference). The test now waits for the press to land.
+  - Then, with rounds 28–33 built in, 20 related tests all passed on the release build (village, daily, farm, stickers, Shine, fetch, story, showers, animals, mounts, moves and the village playtests).
+
 ## 2026-12-28: Teach your pet tricks (round 26)
 
 - **Why:** a pet you can teach is a pet you bond with, and "practice makes perfect" is a lovely thing to learn. It's a reason to come back to your pet: patient, gentle, and never lost.

@@ -150,7 +150,7 @@ try {
       await warp(page, who.home[0] + 1.4, who.home[2], who.home[1] + 0.4);
       await page.waitForTimeout(700);
       let said = "";
-      for (let i = 0; i < 4 && !/lovely|sweet|love your|splendid/i.test(said); i++) {
+      for (let i = 0; i < 6 && !/lovely|sweet|love your|splendid/i.test(said); i++) {
         await page.keyboard.press("KeyF");
         await page.waitForTimeout(450);
         said = await page.evaluate(() => document.getElementById("dialog-text")?.textContent ?? "");
@@ -236,6 +236,61 @@ try {
       check(tq.petTrick === "beg" && tq.petTricks === 4 && (await hasToast(page, /Dance on two legs/)), "the 15th go: it learns the last trick, dancing on two legs", `${tq.petTrick} · ${tq.petTricks} tricks`);
       await freeCam(page);
     }
+  }
+
+  // ── someone sad (a little rain cloud over their head): a kind sticker cheers them up ──
+  {
+    await vg(page, "sad-now");
+    const s0 = (await vg(page)).sad;
+    let told = false, spot = null;
+    if (s0) {
+      for (const ang of [0, 1.57, 3.14, 4.71, 0.78, 2.36, 3.93, 5.5]) {
+        const q = [s0.at[0] + Math.cos(ang) * 3.2, s0.at[1], s0.at[2] + Math.sin(ang) * 3.2];
+        if (await page.evaluate(([h, t]) => window.__gameDebug().canWalk(h, t), [s0.at, q])) { spot = q; break; }
+      }
+      spot ??= [s0.at[0] + 3.2, s0.at[1], s0.at[2]];
+      // (the picture first, from a little way off: before they say why, so nothing covers the cloud)
+      const dx = spot[0] - s0.at[0], dz = spot[2] - s0.at[2], dl = Math.hypot(dx, dz) || 1;
+      await warp(page, s0.at[0] + (dx / dl) * 8, s0.at[2] + (dz / dl) * 8, s0.at[1] + 0.4);
+      for (let i = 0; i < 30 && (await page.evaluate(() => document.getElementById("toast")?.classList.contains("show"))); i++) await page.waitForTimeout(250);
+      await lookAt(page, [s0.at[0] + (dx / dl) * 4.6 + (dz / dl) * 1.0, s0.at[1] + 2.0, s0.at[2] + (dz / dl) * 4.6 - (dx / dl) * 1.0], [s0.at[0], s0.at[1] + 1.9, s0.at[2]], 55);
+      await page.waitForTimeout(700);
+      await page.screenshot({ path: shot("sad") });
+      await freeCam(page);
+      await warp(page, spot[0], spot[2], spot[1] + 0.4);
+      for (let i = 0; i < 12 && !told; i++) { await page.waitForTimeout(250); told = (await vg(page)).sad?.told ?? false; }
+      const said = (await vg(page)).said.filter((x) => x.startsWith(`${s0.name}:`)).pop() ?? "";
+      check(told && /😢/.test(said) && (await hasToast(page, /is feeling sad/)), "someone feels sad, and says why when the kid comes near", `${s0.name}: ${said}`);
+      await press(page, "Digit6");
+      await page.waitForTimeout(700);
+      const s1 = await vg(page);
+      const thanks = s1.said.filter((x) => x.startsWith(`${s0.name}:`)).pop() ?? "";
+      check(!s1.sad && s1.cheeredUp >= 1 && s1.sadRainbow && /cheered me right up/.test(thanks) && (await hasToast(page, /You cheered .* up!/)),
+        "a kind ❤️ cheers them up (the cloud turns into a rainbow)", `${thanks} · cheered up ${s1.cheeredUp}`);
+    } else check(false, "someone feels sad, and says why when the kid comes near", "(nobody could be sad here)");
+  }
+
+  // ── a nap: left standing a long while, the pet lies down to sleep (💤), and wakes when the kid moves ──
+  {
+    await vg(page, "idle-long");
+    let napped = false;
+    for (let i = 0; i < 70 && !napped; i++) { await page.waitForTimeout(150); napped = (await vg(page)).petAsleep; }
+    const nv = await vg(page);
+    if (napped) {
+      const kk = await dbg(page), pq = nv.pet;
+      const qx = kk.px - pq[0], qz = kk.pz - pq[2], ql = Math.hypot(qx, qz) || 1;
+      await lookAt(page, [pq[0] + (qx / ql) * 0.8 - (qz / ql) * 2.0, pq[1] + 0.9, pq[2] + (qz / ql) * 0.8 + (qx / ql) * 2.0], [pq[0] + (qx / ql) * 0.3, pq[1] + 0.35, pq[2] + (qz / ql) * 0.3], 50);
+      await page.waitForTimeout(700);
+      await page.screenshot({ path: shot("pet-nap") });
+      await freeCam(page);
+    }
+    check(napped && nv.napZ, "left standing a long while, the pet lies down for a nap (💤)", `${nv.petNap ? "lying down" : "awake"} · ${nv.petAsleep ? "asleep" : "-"} · 💤 ${nv.napZ}`);
+    await page.keyboard.down("KeyW");
+    await page.waitForTimeout(450);
+    await page.keyboard.up("KeyW");
+    await page.waitForTimeout(300);
+    const nw = await vg(page);
+    check(!nw.petNap && !nw.napZ, "the pet wakes up as soon as the kid moves", `${nw.petNap ? "still napping" : "awake"}`);
   }
 
   // ── a parade: three villagers a short walk apart; 👉 by each in turn ──
@@ -617,7 +672,8 @@ try {
       await page.waitForTimeout(900);
       await press(page, "Digit3");
       v = await vg(page);
-      check(v.followers === 0 && !v.villagers.find((x) => x.name === busy.name).away, "a shopkeeper or job giver stays at work", busy.name);
+      check(v.followers === 0 && !v.villagers.find((x) => x.name === busy.name).away, "a shopkeeper or job giver stays at work",
+        `${busy.name} · ${v.followers} following: ${v.walks.filter((x) => x.mode === "follow").map((x) => x.name).join(", ") || "-"}`);
     } else console.log("(no worker standing on their own; skipped)");
   }
 
@@ -633,8 +689,41 @@ try {
     await p2.waitForTimeout(800);
     const g = await vg(p2);
     const hiText = g.said.filter((x) => x.startsWith(`${a.name}:`)).pop() ?? "";
-    check(/Hi, [A-Z][a-z]+ [A-Z][a-z]+!/.test(hiText), "a friend says hello by the kid's nickname", hiText || "(nothing said)");
+    check(/(Hi|Hello|Good (morning|afternoon|evening)), [A-Z][a-z]+ [A-Z][a-z]+!/.test(hiText), "a friend says hello by the kid's nickname (and the time of day)", hiText || "(nothing said)");
     check(g.greeted.includes(a.name) && g.villagers.find((x) => x.name === a.name)?.gesture === "wave", "a friend from before waves hello", `${a.name}: greeted ${g.greeted.join(",")}, ${g.villagers.find((x) => x.name === a.name)?.gesture}`);
+    // a friend tells the kid their favourite thing, and it goes on their card in the Shine book
+    // (someone with a part in the story tells that first: the test tries a few friends in turn)
+    {
+      const pals = (await vg(p2)).villagers.filter((x) => x.can).slice(0, 5);
+      await p2.evaluate((names) => localStorage.setItem("game.friends", JSON.stringify(names)), pals.map((x) => x.name));
+      let fav = "", who = a;
+      for (const x of pals) {
+        who = x;
+        const at = (await vg(p2)).villagers.find((y) => y.name === x.name)?.at ?? x.home;
+        await warp(p2, at[0] + 1.2, at[2], at[1] + 0.4);
+        await p2.waitForTimeout(500);
+        for (let i = 0; i < 4 && !/I really love/.test(fav); i++) {
+          await p2.keyboard.press("KeyF");
+          await p2.waitForTimeout(450);
+          fav = await p2.evaluate(() => document.getElementById("dialog-text")?.textContent ?? "");
+        }
+        if (/I really love/.test(fav)) break;
+      }
+      const fk = await vg(p2);
+      await p2.evaluate(() => document.getElementById("hud-shine")?.click());
+      await p2.waitForTimeout(400);
+      await p2.evaluate((name) => [...document.querySelectorAll("#shine-friends button")].find((b) => b.textContent?.includes(name))?.click(), who.name);
+      await p2.waitForTimeout(400);
+      const cardText = await p2.evaluate(() => { const c = document.getElementById("shine-friend-card"); c?.scrollIntoView({ block: "center" }); return c && c.style.display !== "none" ? c.textContent ?? "" : ""; });
+      const loves = (fav.match(/I really love (.+)!/) ?? [])[1] ?? "?";
+      check(/I really love/.test(fav) && fk.favKnown.includes(who.name) && cardText.includes(`Loves ${loves}`) && /Lives on Adventure Island/.test(cardText),
+        "a friend tells you their favourite thing, and it's on their card", `${who.name}: ${fav} · card: ${cardText}`);
+      await p2.waitForTimeout(300);
+      await p2.screenshot({ path: shot("friend-card") });
+      await p2.evaluate(() => document.getElementById("shine-close")?.click());
+      await p2.waitForTimeout(300);
+      await p2.evaluate((name) => localStorage.setItem("game.friends", JSON.stringify([name])), a.name);
+    }
     const btn = await p2.$$("#sticker-bar button");
     check(btn.length >= 7, "the sticker bar has all seven buttons on a phone", `${btn.length}`);
     if (btn.length >= 3) await btn[2].click();
@@ -652,7 +741,13 @@ try {
       // (first the one who came along goes home: the kid has zoomed off; then the best friend is planted)
       await warp(p2, spot[0] + 70, spot[1] + 70, b.home[1] + 4);
       await p2.waitForTimeout(1500);
-      await p2.evaluate((name) => { localStorage.setItem("game.bestFriends", JSON.stringify([name])); localStorage.setItem("game.friends", JSON.stringify([name])); }, b.name);
+      // (and they played Catch me together yesterday)
+      const today = (await vg(p2)).day;
+      await p2.evaluate(([name, day]) => {
+        localStorage.setItem("game.bestFriends", JSON.stringify([name]));
+        localStorage.setItem("game.friends", JSON.stringify([name]));
+        localStorage.setItem("game.friendMemory", JSON.stringify({ [name]: { game: "tag", day: day - 1 } }));
+      }, [b.name, today]);
       await warp(p2, spot[0], spot[1], b.home[1] + 0.5);
       let ran = false, hello = "";
       const tb = Date.now();
@@ -664,6 +759,9 @@ try {
         await p2.waitForTimeout(300);
       }
       check(ran && /missed you/.test(hello), "a best friend runs over to say hello, and comes along", `${b.name}: ${ran ? "came running" : "stayed"} · ${hello}`);
+      let memo = "";
+      for (let i = 0; i < 20 && !memo; i++) { await p2.waitForTimeout(250); memo = (await vg(p2)).said.filter((x) => x.startsWith(`${b.name}:`) && /Remember our game/.test(x)).pop() ?? ""; }
+      check(/Remember our game of Catch me yesterday/.test(memo), "a best friend remembers yesterday's game together", memo || "(nothing said)");
       // they picked some flowers for the kid (once a day): give them to someone, to make their day
       const fl = await vg(p2);
       check(fl.flowers && fl.kidBouquet && /flowers for you/.test(hello), "a best friend brings flowers, to give to someone else", `${fl.flowers ? "holding flowers" : "no flowers"} · ${hello}`);
@@ -695,6 +793,26 @@ try {
         await p2.screenshot({ path: shot("flowers") });
         if (vp) await p2.setViewportSize(vp);
         await freeCam(p2);
+        // a thank-you letter is on its way (it comes a few minutes later: here, straight away)
+        const lq = await vg(p2);
+        await vg(p2, "letters-now");
+        // (the note waits until no other message is showing)
+        for (let i = 0; i < 100 && !(await hasToast(p2, /📬 (A letter from|\d+ letters for you)/)); i++) await p2.waitForTimeout(300);
+        const pill = await p2.evaluate(() => { const b = document.getElementById("hud-mail"); return b && b.style.display !== "none" ? b.textContent : null; });
+        await p2.evaluate(() => document.getElementById("hud-mail")?.click());
+        await p2.waitForTimeout(500);
+        const card = await p2.evaluate(() => (document.getElementById("sticker-book")?.style.display !== "none" ? document.getElementById("sticker-grid")?.textContent ?? "" : ""));
+        const lq2 = await vg(p2);
+        const told = await hasToast(p2, /📬/);
+        check(lq.letters >= 1 && !!pill && card.includes(`From ${c.name}`) && /lovely flowers/.test(card) && /Proverbs 15:13/.test(card) && lq2.lettersUnread === 0 && told,
+          "📬 a thank-you letter comes, and opens to read",
+          `${lq.letters} on the way · pill ${pill} · from ${c.name}: ${card.includes(`From ${c.name}`)} · flowers ${/lovely flowers/.test(card)} · verse ${/Proverbs 15:13/.test(card)} · unread ${lq2.lettersUnread} · told ${told}${told ? "" : ` · last notes: ${(await dbg(p2)).toasts.slice(-3).map((t) => t.slice(0, 40)).join(" | ")}`}`);
+        const vp2 = p2.viewportSize(); // (a landscape picture of the letters)
+        await p2.setViewportSize({ width: 1000, height: 640 });
+        await p2.waitForTimeout(600);
+        await p2.screenshot({ path: shot("letters") });
+        if (vp2) await p2.setViewportSize(vp2);
+        await p2.evaluate(() => document.getElementById("sticker-close")?.click());
       }
     }
     await p2.keyboard.down("KeyW");
