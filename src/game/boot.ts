@@ -48,6 +48,7 @@ import { Story, type StoryCard, type StoryNow } from "./story";
 import { LostBoat } from "./lostboat";
 import { Beacon, BEACON_BOATS } from "./beacon";
 import { Storm, STORM_GUST, STORM_LEN } from "./storm";
+import { Rain, Rainbow } from "./weather";
 import { SKY } from "./storydata";
 import { QUESTS } from "./questdata";
 import { Spots } from "./interact";
@@ -433,6 +434,26 @@ export function startGame(canvas: HTMLCanvasElement): void {
   let stormPending = false, stormGusted = false;
   /** The real sky, kept while a mood (the beacon's fog, the storm) is showing, to put back afterwards. */
   const moodSave = { on: false, bg: null as THREE.Scene["background"], fog: new THREE.Color(), near: 0, far: 0, sun: 0, hemi: 0, env: 0 };
+  /** The mood's sky colour (one Color, reused), and a grey to mix into it. */
+  const moodSky = new THREE.Color(), moodGrey = new THREE.Color();
+
+  // gentle rain showers on the outdoor worlds, and the rainbow after (weather.ts)
+  const showerRain = new Rain({ drops: 900, fall: 16, wind: 2.4, opacity: 0.5, box: [12, 9, 12], streak: 0.055, width: 0.03, color: 0x8193ad });
+  showerRain.mesh.visible = false;
+  scene.add(showerRain.mesh);
+  /** The camera's right, flat on the ground (the rain's strips turn to face the camera). */
+  const camRight = new THREE.Vector3();
+  const rainbow = new Rainbow();
+  scene.add(rainbow.group);
+  /** When (in `elapsed`) the next shower is due (-1: none here), and how long this one has rained (-1: dry). */
+  let showerAt = -1, showerT = -1;
+  /** The sky clearing after a shower (s left), when the rainbow comes out (-1: not coming), and when it goes. */
+  let clearT = 0, rainbowAt = -1, rainbowEnd = -1;
+  /** Villagers putting their umbrellas up (or down), a moment apart. */
+  const umbrellaAt = new Map<Player, { at: number; up: boolean }>();
+  /** The camera glancing up at a rainbow as it comes out (s into the glance; -1: not), and where it looks. */
+  let glanceT = -1;
+  const glanceAt = new THREE.Vector3();
   /** What Skipper Sue last called out (state, lamps), so she says it once a visit and again when there's news. */
   let skipperSaid = "", boatToastAt = -1;
   /** Story pages waiting to show (after the moment that brought them has played out). */
@@ -2934,6 +2955,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if (beacon.active) stopBeacon(); // (before the new level sets its own sky and fog)
     stopStorm();
     stormPending = false;
+    clearWeather();
     levelIdx = i;
     selfie = null;
     sightsee = null;
@@ -3002,6 +3024,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       else lostBoat.hide();
       skipperSaid = "";
       boatToastAt = -1;
+      scheduleShower(true);
     }
     scrolls.build((world.def.scrolls ?? []).flatMap(([x, y, z, ref]) => {
       const k = LIBRARY.findIndex((v) => v.ref === ref);
@@ -4260,44 +4283,42 @@ export function startGame(canvas: HTMLCanvasElement): void {
   }
 
   /** A sky for a while: colours, how far you can see, how bright the sun and sky light are (times the real ones). */
-  /** (The sky dome and the sun hide while a mood shows; the sky is the fog's colour, so the horizon melts into it.) */
-  type SkyMood = { fog: number; near: number; far: number; sun: number; hemi: number; env: number };
+  /**
+   * A sky for a while: how far you can see (metres, or times the real distances with `rel`), how
+   * bright the sun, sky light and reflections are (times the real ones). While a mood shows, the sky
+   * dome and the sun fade away and the sky is the fog's own colour, so the horizon melts into it.
+   */
+  type SkyMood = { fog: number | "grey"; near: number; far: number; rel?: boolean; sun: number; hemi: number; env: number };
   /** The misty dusk while the lighthouse lamp is worked. */
   const FOGGY: SkyMood = { fog: 0x7f8ba3, near: 6, far: 58, sun: 0.4, hemi: 0.6, env: 0.55 };
   /** The night of the big storm: dark, wet and windy. */
   const STORMY: SkyMood = { fog: 0x2e384b, near: 8, far: 80, sun: 0.22, hemi: 0.45, env: 0.4 };
+  /** A passing shower: the world's own sky gone soft grey (so a night shower stays dark), and you can still see a fair way. */
+  const SHOWERY: SkyMood = { fog: "grey", near: 0.45, far: 0.7, rel: true, sun: 0.28, hemi: 0.9, env: 0.7 };
 
-  /** Show a mood (the real sky is kept the first time), or null to put the real sky back. */
-  function skyMood(m: SkyMood | null): void {
+  /**
+   * Show a mood, `k` of the way there from the real sky (0..1; the real sky is kept the first time),
+   * or null to put the real sky back.
+   */
+  function skyMood(m: SkyMood | null, k = 1): void {
     const fog = scene.fog instanceof THREE.Fog ? scene.fog : null;
-    if (m) {
-      if (!moodSave.on) {
-        moodSave.on = true;
-        moodSave.bg = scene.background;
-        moodSave.sun = sun.intensity;
-        moodSave.hemi = hemi.intensity;
-        moodSave.env = scene.environmentIntensity;
-        if (fog) {
-          moodSave.fog.copy(fog.color);
-          moodSave.near = fog.near;
-          moodSave.far = fog.far;
-        }
+    const dome = world.skyDome;
+    const see = (on: boolean): void => {
+      // (fading the dome means drawing it see-through: a different shader, so it's rebuilt when that changes)
+      if (dome && dome.material.transparent !== on) {
+        dome.material.transparent = on;
+        dome.material.needsUpdate = true;
       }
-      scene.background = new THREE.Color(m.fog);
-      if (world.skyDome) world.skyDome.visible = false;
-      for (const o of world.sunParts) o.visible = false;
-      sun.intensity = moodSave.sun * m.sun;
-      hemi.intensity = moodSave.hemi * m.hemi;
-      scene.environmentIntensity = moodSave.env * m.env;
-      if (fog) {
-        fog.color.setHex(m.fog);
-        fog.near = m.near;
-        fog.far = m.far;
-      }
-    } else if (moodSave.on) {
+    };
+    if (!m) {
+      if (!moodSave.on) return;
       moodSave.on = false;
       scene.background = moodSave.bg;
-      if (world.skyDome) world.skyDome.visible = true;
+      if (dome) {
+        see(false);
+        dome.material.opacity = 1;
+        dome.visible = true;
+      }
       for (const o of world.sunParts) o.visible = true;
       sun.intensity = moodSave.sun;
       hemi.intensity = moodSave.hemi;
@@ -4306,6 +4327,216 @@ export function startGame(canvas: HTMLCanvasElement): void {
         fog.color.copy(moodSave.fog);
         fog.near = moodSave.near;
         fog.far = moodSave.far;
+      }
+      return;
+    }
+    if (!moodSave.on) {
+      moodSave.on = true;
+      moodSave.bg = scene.background;
+      moodSave.sun = sun.intensity;
+      moodSave.hemi = hemi.intensity;
+      moodSave.env = scene.environmentIntensity;
+      if (fog) {
+        moodSave.fog.copy(fog.color);
+        moodSave.near = fog.near;
+        moodSave.far = fog.far;
+      }
+    }
+    const L = THREE.MathUtils.lerp;
+    if (m.fog === "grey") {
+      moodSky.copy(moodSave.fog);
+      const l = moodSky.r * 0.3 + moodSky.g * 0.59 + moodSky.b * 0.11;
+      moodSky.lerp(moodGrey.setRGB(l, l, l), 0.7).multiplyScalar(0.7);
+    } else moodSky.setHex(m.fog);
+    scene.background = moodSky;
+    if (dome) {
+      dome.visible = k < 1;
+      see(k > 0);
+      dome.material.opacity = 1 - k;
+    }
+    for (const o of world.sunParts) o.visible = k < 0.5;
+    sun.intensity = L(moodSave.sun, moodSave.sun * m.sun, k);
+    hemi.intensity = L(moodSave.hemi, moodSave.hemi * m.hemi, k);
+    scene.environmentIntensity = L(moodSave.env, moodSave.env * m.env, k);
+    if (fog) {
+      fog.color.copy(moodSave.fog).lerp(moodSky, k);
+      fog.near = L(moodSave.near, m.rel ? moodSave.near * m.near : m.near, k);
+      fog.far = L(moodSave.far, m.rel ? moodSave.far * m.far : m.far, k);
+    }
+  }
+
+  /** The camera's right, flat on the ground. */
+  function flatRight(): THREE.Vector3 {
+    camRight.set(1, 0, 0).applyQuaternion(camera.quaternion).setY(0);
+    return camRight.lengthSq() > 1e-6 ? camRight.normalize() : camRight.set(1, 0, 0);
+  }
+
+  // ── Rain showers and rainbows (weather.ts) ───────────────────────────────
+  /** How long a shower rains, the sky greying over and clearing again, and how long a rainbow stays (s). */
+  const SHOWER_LEN = 24, SKY_IN = 4, SKY_OUT = 5, RAINBOW_LIFE = 90;
+  const UMBRELLAS = [0xff5a5a, 0xffc93d, 0x3fa9f5, 0xff7eb6, 0x55c76a, 0x9b6bff, 0xff9142];
+  const RAINBOW_VERSE = `"I do set my bow in the cloud, and it shall be for a token of a covenant between me and the earth." (Genesis 9:13)`;
+
+  /** Showers come by themselves for players; in an automated test only when it asks (?weather=1), so tests stay predictable. */
+  const autoShowers = !navigator.webdriver || new URLSearchParams(location.search).has("weather");
+
+  /** The next shower: a few minutes into a world, then a few minutes after each one. */
+  function scheduleShower(first: boolean): void {
+    showerAt = world.def.showers && autoShowers ? elapsed + (first ? 150 + Math.random() * 60 : 240 + Math.random() * 120) : -1;
+  }
+
+  /** Can a shower start now? Not in the storm or the lighthouse game, not indoors or on a page, not while the last one's rainbow is out. */
+  function showerOk(): boolean {
+    return !!world.def.showers && sm.is("playing") && showerT < 0 && clearT <= 0 && rainbowAt < 0 && !rainbow.active
+      && !beacon.active && !storm.active && !stormPending && !world.isInside(players[0].pos);
+  }
+
+  function startShower(): void {
+    showerT = 0;
+    showerAt = -1;
+    audio.rain(true);
+    hud.showToast("🌧️ Pitter-patter! A little rain shower. Keep watching the sky for a rainbow afterwards! 🌈");
+    // the villagers put their umbrellas up, a moment apart
+    for (const n of npcs.items) if (!n.fallen) umbrellaAt.set(n.p, { at: elapsed + 0.4 + Math.random() * 2.2, up: true });
+  }
+
+  /** The rain stops; the sky clears and a rainbow comes out. */
+  function endShower(): void {
+    if (showerT < 0) return;
+    showerT = -1;
+    audio.rain(false);
+    clearT = SKY_OUT;
+    for (const n of npcs.items) umbrellaAt.set(n.p, { at: elapsed + 0.3 + Math.random() * 2.4, up: false });
+    rainbowAt = elapsed + 2.5;
+    scheduleShower(false);
+  }
+
+  /** No rain and no rainbow, at once (a new world; the lighthouse game wants the sky). */
+  function clearWeather(): void {
+    if (showerT >= 0 || clearT > 0) skyMood(null);
+    showerT = -1;
+    clearT = 0;
+    rainbowAt = -1;
+    rainbowEnd = -1;
+    glanceT = -1;
+    audio.rain(false);
+    showerRain.mesh.visible = false;
+    rainbow.clear();
+    umbrellaAt.clear();
+    for (const n of npcs.items) if (n.p.underUmbrella) umbrella(n, false);
+  }
+
+  /** A villager's umbrella up or down (their name tag rises above it). */
+  function umbrella(n: (typeof npcs.items)[number], up: boolean): void {
+    const i = npcs.items.indexOf(n);
+    n.p.setUmbrella(up, UMBRELLAS[(i < 0 ? 0 : i) % UMBRELLAS.length]);
+    n.tag.userData.y ??= n.tag.position.y;
+    n.tag.position.y = up ? n.tag.userData.y + 0.85 : n.tag.userData.y;
+  }
+
+  /** Somewhere a kid can stand: flat open ground (not a ledge or a fence top), clear of walls and people. */
+  function standable(v: THREE.Vector3): boolean {
+    const t = STAND_V.set(v.x, v.y + 0.1, v.z);
+    world.resolveSolids(t, 0.8);
+    if (Math.hypot(t.x - v.x, t.z - v.z) > 0.01) return false;
+    for (const [dx, dz] of [[0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]]) {
+      const g = world.groundAt(v.x + dx, v.z + dz, v.y + 1);
+      if (!g || Math.abs(g.y - v.y) > 0.3) return false;
+    }
+    return !npcs.items.some((n) => n.p.pos.distanceTo(v) < 1.8);
+  }
+  const STAND_V = new THREE.Vector3();
+
+  /** Where the rainbow can touch the ground: open land ahead of the camera, 16–32 m from the kid. */
+  function rainbowFoot(): THREE.Vector3 | null {
+    const k = players[0].pos, sea = world.def.sea;
+    const ahead = Math.atan2(camTarget.x - camera.position.x, camTarget.z - camera.position.z);
+    const v = new THREE.Vector3();
+    for (let i = 0; i < 120; i++) {
+      const a = ahead + (Math.random() - 0.5) * (i < 60 ? 1.4 : 3.6);
+      const r = 16 + Math.random() * 16;
+      const x = k.x + Math.sin(a) * r, z = k.z + Math.cos(a) * r;
+      const g = world.groundAt(x, z, k.y + 5);
+      if (!g) continue;
+      if (sea !== undefined && g.y < sea + 0.25) continue; // (not in the water)
+      if (Math.abs(g.y - k.y) > 6) continue; // (not up on a roof, or down a cliff)
+      v.set(x, g.y, z);
+      if (world.isInside(v) || !standable(v)) continue;
+      return v;
+    }
+    return null;
+  }
+
+  function showRainbow(): void {
+    rainbowAt = -1;
+    const foot = rainbowFoot();
+    if (!foot) return;
+    // the arc stands across the line from the kid, so it faces them, and reaches away to one side
+    const k = players[0].pos;
+    const to = new THREE.Vector3(foot.x - k.x, 0, foot.z - k.z).normalize();
+    const side = new THREE.Vector3(-to.z, 0, to.x).multiplyScalar(Math.random() < 0.5 ? 1 : -1);
+    rainbow.show(foot, side);
+    rainbowEnd = elapsed + RAINBOW_LIFE;
+    // a kid on foot glances up at it for a moment (the controls don't change)
+    if (!players[0].riding) {
+      glanceT = 0;
+      rainbow.lookPoint(glanceAt);
+    }
+    audio.sfx("unlock");
+    hud.showToast("🌈 A rainbow! Can you run to where it touches the ground?");
+  }
+
+  function foundRainbow(): void {
+    const f = rainbow.foot;
+    audio.sfx("chest");
+    [0xff4b4b, 0xff9a3d, 0xffe14d, 0x55c76a, 0x3fa9f5, 0x9a5cf0].forEach((c, i) => particles.burst(f.x, f.y + 0.6, f.z, c, 10, 3 + i * 0.3, 1, 3));
+    earn(12);
+    hud.setCoins(bank);
+    cheerNear(players[0].pos, 14);
+    const n = storage.get("rainbows", 0) + 1;
+    storage.set("rainbows", n);
+    const noah = world.def.name === "Noah's Ark" ? " God's promise to Noah, and to you!" : "";
+    hud.showToast(`🌈 You found the end of the rainbow! +12 coins${n > 1 ? ` · That's ${n} rainbows!` : ""}${noah} ${RAINBOW_VERSE}`);
+    rainbowEnd = elapsed + 7;
+  }
+
+  function updateShowers(dt: number): void {
+    if (showerAt >= 0 && elapsed >= showerAt && showerOk()) startShower();
+    if (showerT >= 0) {
+      showerT += dt;
+      if (showerT >= SHOWER_LEN) endShower();
+    }
+    const raining = showerT >= 0;
+    // the sky greys over in the first seconds, and clears again afterwards
+    if (raining) skyMood(SHOWERY, Math.min(1, showerT / SKY_IN));
+    else if (clearT > 0) {
+      clearT = Math.max(0, clearT - dt);
+      if (clearT > 0) skyMood(SHOWERY, clearT / SKY_OUT);
+      else skyMood(null);
+    }
+    // the rain itself: thickening, thinning out, and never indoors
+    const amt = raining ? Math.min(1, showerT / 2.5) : Math.max(0, (clearT / SKY_OUT - 0.6) / 0.4);
+    showerRain.mesh.material.opacity = 0.5 * amt;
+    showerRain.mesh.visible = amt > 0.01 && !world.isInside(players[0].pos) && camera.position.y > (world.def.sea ?? -1e9);
+    if (showerRain.mesh.visible) showerRain.update(dt, camera.position, flatRight());
+    // the villagers' umbrellas
+    for (const [p, u] of umbrellaAt) {
+      if (elapsed < u.at) continue;
+      umbrellaAt.delete(p);
+      const n = npcs.items.find((x) => x.p === p);
+      if (!n || (u.up && !raining)) continue;
+      umbrella(n, u.up);
+      if (u.up && p.pos.distanceTo(players[0].pos) < 9) audio.sfx("pop");
+    }
+    // the rainbow, and the chest where it touches the ground
+    if (rainbowAt >= 0 && elapsed >= rainbowAt) showRainbow();
+    if (rainbow.active) {
+      const f = rainbow.foot;
+      const kid = players.reduce((a, b) => (b.pos.distanceToSquared(f) < a.pos.distanceToSquared(f) ? b : a));
+      if (rainbow.update(dt, kid.pos)) foundRainbow();
+      if (rainbowEnd >= 0 && elapsed >= rainbowEnd) {
+        rainbowEnd = -1;
+        rainbow.hide();
       }
     }
   }
@@ -4319,6 +4550,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     });
     beaconEndAt = -1;
     beacon.total = storage.get("beaconTotal", 0);
+    clearWeather();
     skyMood(FOGGY);
     story.showBeams(false);
     rings.group.visible = false; // (the hoops to fly through: one hangs right where the camera stands)
@@ -4415,7 +4647,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       startStorm();
     }
     if (!storm.active) return;
-    storm.update(dt, camera.position);
+    storm.update(dt, camera.position, flatRight());
     if (!stormGusted && storm.t >= STORM_GUST) {
       stormGusted = true;
       audio.sfx("whoosh");
@@ -5785,6 +6017,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     updateStory(dt);
     updateBeacon(dt);
     updateStorm(dt);
+    updateShowers(dt);
 
     // the travel gate: walk into it to choose where to go next
     if (world.stationPos) {
@@ -6200,6 +6433,13 @@ export function startGame(canvas: HTMLCanvasElement): void {
     }
     if (beacon.active) beaconCamera();
     if (storm.active) stormCamera();
+    if (glanceT >= 0) {
+      // up at the rainbow and back again, softly, over three and a half seconds
+      glanceT += dt;
+      const e = glanceT < 1 ? glanceT : glanceT < 2.5 ? 1 : Math.max(0, 1 - (glanceT - 2.5));
+      camTarget.lerp(glanceAt, 0.8 * e * e * (3 - 2 * e));
+      if (glanceT >= 3.5 || players[0].riding || !sm.is("playing")) glanceT = -1;
+    }
     camera.position.lerp(camDesired, Math.min(1, dt * 9));
     if (shake > 0) {
       shake = Math.max(0, shake - dt * 1.8);
@@ -6302,6 +6542,21 @@ export function startGame(canvas: HTMLCanvasElement): void {
     story: () => ({ ...story.debug(storyNow()), open: storyOpen, card: storyOpen ? document.getElementById("story-title")?.textContent ?? null : null, pill: document.getElementById("hud-story")?.style.display === "none" ? null : document.getElementById("hud-story")?.textContent ?? null, arrow: document.getElementById("story-arrow")?.style.display !== "none", queue: storyQueue.length, lit: story.lit }),
     storyStep: () => story.debugStep(),
     /** Where a point `da` round from the beam lands across the screen (-1 left … 1 right). */
+    weather: (cmd: string | null) => {
+      if (cmd === "soon" && world.def.showers && showerT < 0) showerAt = elapsed + 0.5;
+      if (cmd === "stop") endShower();
+      const k = players[0].pos;
+      const under = npcs.items.filter((n) => n.p.underUmbrella).sort((a, b) => a.p.pos.distanceTo(k) - b.p.pos.distanceTo(k));
+      const f = rainbow.foot, sea = world.def.sea;
+      return {
+        here: !!world.def.showers, raining: showerT >= 0, t: showerT, showerIn: showerAt >= 0 ? showerAt - elapsed : -1, mood: moodSave.on,
+        fog: scene.fog instanceof THREE.Fog ? scene.fog.color.getHexString() : null,
+        bg: scene.background instanceof THREE.Color ? scene.background.getHexString() : null, rain: showerRain.mesh.visible,
+        villagers: npcs.items.filter((n) => !n.fallen).length, umbrellas: under.length,
+        near: under[0] ? { at: under[0].p.pos.toArray(), over: under[0].p.umbrellaOverHead() } : null,
+        rainbow: { out: rainbow.out, found: rainbow.found, foot: f.toArray(), land: sea === undefined || f.y > sea + 0.2 },
+      };
+    },
     storm: () => ({ active: storm.active, pending: stormPending, t: storm.t, spread: storm.spread(), bg: scene.background instanceof THREE.Color ? scene.background.getHexString() : null }),
     beaconAhead: (da: number) => {
       const o = beacon.origin, a = beacon.angle + da;

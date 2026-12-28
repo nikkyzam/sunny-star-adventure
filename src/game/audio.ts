@@ -138,6 +138,7 @@ export class AudioSystem {
   private track: Track = TRACKS.meadow;
   private noise: AudioBuffer | null = null;
   private sea: { src: AudioBufferSourceNode; lfo: OscillatorNode } | null = null;
+  private rainNode: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private wantSea = false;
   private lastSplash = 0;
   private disposed = false;
@@ -275,6 +276,41 @@ export class AudioSystem {
     src.connect(filter).connect(env).connect(this.master);
     src.start(t0, Math.random() * 0.5);
     src.stop(t0 + dur + 0.02);
+  }
+
+  /** A gentle pitter-patter while a rain shower passes (it fades in, and out again when it stops). */
+  rain(on: boolean): void {
+    if (!on) {
+      const r = this.rainNode;
+      this.rainNode = null;
+      if (r && this.ctx) {
+        const t = this.ctx.currentTime;
+        r.gain.gain.cancelScheduledValues(t);
+        r.gain.gain.setValueAtTime(r.gain.gain.value, t);
+        r.gain.gain.linearRampToValueAtTime(0, t + 1.8);
+        r.src.stop(t + 1.9);
+      }
+      return;
+    }
+    if (this.rainNode || this.disposed || this.muted) return;
+    const ctx = this.ensureCtx();
+    if (!this.master || !this.noise) return;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 1300;
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 5200;
+    const gain = ctx.createGain();
+    const t = ctx.currentTime;
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(0.045, t + 2.5);
+    src.connect(hp).connect(lp).connect(gain).connect(this.master);
+    src.start(t, Math.random() * 0.5);
+    this.rainNode = { src, gain };
   }
 
   /** Noise longer than the 1 s buffer (looped), its filter moving through `freqs`, fading in and out. */

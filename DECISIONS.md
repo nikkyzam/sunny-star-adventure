@@ -3,6 +3,31 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: Rain showers, umbrellas and rainbows on the outdoor worlds (round 6 of "continue until you are satisfied")
+
+- **Why:** the worlds always had the same weather. A shower makes a world feel alive, and it gives the villagers something real to do: they put their umbrellas up ("make characters more real"). The rainbow afterwards gives kids somewhere to run ("not just walking about"). It also carries the faith theme, God's rainbow promise, in a moment kids will remember, and it's a gentle reason to keep playing a little longer with no pressure.
+- **What happens** (`src/game/weather.ts`, `boot.ts` "Rain showers and rainbows"):
+  - **When:** on Sunny Meadow, Bubbly Beach, Jungle Vines, Adventure Island, Sunshine City, Noah's Ark, Paradise Resort and David and Goliath (`showers: true` in `world.ts`), a shower comes about 2½–3½ minutes into a visit, then every 4–6 minutes.
+  - **The shower:** over 4 s the sky fades to that world's own sky gone grey (a golden evening stays warm), the sunlight softens to overcast, and rain falls round the camera with a quiet pitter-patter. It says: "🌧️ Pitter-patter! A little rain shower. Keep watching the sky for a rainbow afterwards! 🌈".
+  - **The umbrellas:** each villager puts one up, a moment apart, with a pop if you're near. It's held in their right hand beside the head, with eight panels in colour and white. Their name tag rises above it.
+  - **The rainbow:** after 24 s the rain stops, the umbrellas come down and the sky clears over 5 s. Then a rainbow comes out with one end touching the land 16–32 m from the kid, ahead of the camera, never in the water, on a roof or indoors. A kid on foot gets a soft 3½ s camera glance up at it (their controls don't change). "🌈 A rainbow! Can you run to where it touches the ground?"
+  - **The chest:** where it touches there's a little chest with a soft column of light, so it can be found from afar. Reaching it opens the lid: +12 play coins, rainbow sparkles, nearby villagers cheer, and Genesis 9:13 (KJV). Noah's Ark adds "God's promise to Noah, and to you!". The rainbows found are counted on this device ("That's 3 rainbows!").
+  - **No pressure:** the rainbow stays 90 s and missing it costs nothing, since another shower comes a few minutes later.
+- **Waits its turn:** never during the storm scene, the lighthouse game (starting it clears any shower and rainbow at once), indoors, or on a story page. Rain is never drawn indoors or under the sea, and there's no thunder or lightning.
+- **Rain that shows:** a plain line is only ever one pixel wide in WebGL, which is invisible on a bright day. So `Rain` draws thin strips turned to face the camera. The storm scene uses the same `Rain`.
+- **The sky mood can blend now:** `skyMood(m, k)` goes `k` of the way from the real sky, fading the sky dome out over the mood's colour. Fading the dome means making it see-through, which needs a rebuilt shader (`needsUpdate`), so that happens once per change, not every frame. A mood's fog can be "grey": the world's own fog colour greyed and darkened, and its distances can be relative to the world's own.
+- **Characters** (`player.ts`): `setUmbrella(on, colour)` holds an umbrella in the right hand. On the human models the hand reaches up to the grip, which sits beside the head. On the simple fallback models the arm is raised. A villager holding an umbrella doesn't start other hand gestures. The umbrella itself is in `umbrella.ts`.
+- **Tests stay predictable:** in an automated browser (`navigator.webdriver`) showers only come by themselves when the link asks (`&weather=1`). Long playtests on shower worlds won't be rained on halfway through.
+- **Tests:** `scripts/shots-showers.mjs` checks:
+  - the first shower's timing, the grey sky, the rain and the toast
+  - every villager's umbrella going up, held over the head
+  - the rainbow's end on land nearby, the umbrellas coming down and the sky clearing
+  - the chest's coins, verse and count, the next shower's timing, and "That's 2 rainbows!"
+  - a phone, and a golden-evening shower that stays warm
+  - no showers on the Moon, and a shower that waits for the lighthouse game to end
+
+  Pictures: `99-showers-*.png`.
+
 ## 2026-12-28: The Night of the Big Storm plays as a short opening scene (round 5 of "continue until you are satisfied")
 
 - **Why:** the whole story hangs on one event, the storm that blew the nine lamps away, but a new player only read about it on a page. Seeing it happen gives them a reason to care before the first page asks for help ("add a theme and story line to everything", "not just walking about").

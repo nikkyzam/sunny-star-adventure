@@ -207,6 +207,8 @@ export interface LevelDef {
   gravity?: number;
   /** Outer space: black sky, stars, the Earth overhead, no clouds. */
   space?: boolean;
+  /** Gentle rain showers pass over now and then, with a rainbow after (weather.ts). */
+  showers?: boolean;
   /** Night-time: stars in the sky. */
   night?: boolean;
   npcs?: NpcDef[];
@@ -318,6 +320,7 @@ export interface LevelDef {
 export const LEVELS: LevelDef[] = [
   {
     name: "Sunny Meadow",
+    showers: true,
     sky: 0x8fd8ff, fog: 0xaee6ff,
     grass: 0x7ed957, dirt: 0xb07845, foliage: 0x3fa34d,
     flowerColors: [0xff6b9d, 0xffd93d, 0xff9f43, 0xffffff],
@@ -670,6 +673,7 @@ export const LEVELS: LevelDef[] = [
   },
   {
     name: "Bubbly Beach",
+    showers: true,
     sky: 0x7fd6ff, fog: 0xbdeeff,
     grass: 0xffe6a7, dirt: 0xd9a066, foliage: 0x3fbf6b,
     flowerColors: [0xff6b9d, 0xffd93d, 0xffffff, 0x5cb8ff],
@@ -732,6 +736,7 @@ export const LEVELS: LevelDef[] = [
 LEVELS.push(
   {
     name: "Jungle Vines",
+    showers: true,
     sky: 0xbff0c8, fog: 0xd4f5da,
     grass: 0x4fbf5a, dirt: 0x7a5a3a, foliage: 0x1f8a4c,
     flowerColors: [0xff4757, 0xffd93d, 0xff9ecf, 0xffffff],
@@ -1070,6 +1075,7 @@ const SAND = 0xffe6a7;
  */
 const ADVENTURE_ISLAND: LevelDef = {
   name: "Adventure Island",
+  showers: true,
   sky: 0x8fd8ff, fog: 0xc4ecff,
   grass: 0x7ed957, dirt: 0xc9a26b, foliage: 0x3fa34d,
   flowerColors: [0xff6b9d, 0xffd93d, 0xffffff, 0xb197fc, 0xff9f43],
@@ -1626,6 +1632,7 @@ const PARK = 0x7ccf5a;
  */
 const SUNSHINE_CITY: LevelDef = {
   name: "Sunshine City",
+  showers: true,
   sky: 0x8fd8ff, skyTop: 0x3d7fd9, fog: 0xc9ecff,
   light: { sun: 0xfff4e0, sky: 0xf4f9ff, ground: 0xa9a49a },
   grass: PARK, dirt: 0xb8a68a, foliage: 0x3fa34d,
@@ -1856,6 +1863,7 @@ LEVELS.push(SUNSHINE_CITY);
  */
 const ARK_ISLAND: LevelDef = {
   name: "Noah's Ark",
+  showers: true,
   sky: 0x9fd4ff, fog: 0xd4ecff,
   grass: 0x7ed957, dirt: 0xc9a26b, foliage: 0x3fa34d,
   flowerColors: [0xff6b9d, 0xffd93d, 0xffffff, 0xb197fc],
@@ -1942,6 +1950,7 @@ LEVELS.push(ARK_ISLAND);
  */
 const RESORT: LevelDef = {
   name: "Paradise Resort",
+  showers: true,
   sky: 0x7fd4ff, fog: 0xcdeeff,
   grass: 0x7ed957, dirt: 0xc9a26b, foliage: 0x3fa34d,
   flowerColors: [0xff6b9d, 0xffd93d, 0xffffff, 0xff9f43],
@@ -2137,6 +2146,7 @@ LEVELS.push(JONAH_SEA);
  */
 const ELAH: LevelDef = {
   name: "David and Goliath",
+  showers: true,
   sky: 0xa8d8ff, fog: 0xdbeeff,
   grass: 0x8fd060, dirt: 0xc9a26b, foliage: 0x3fa34d,
   flowerColors: [0xffd93d, 0xffffff, 0xff9f43],

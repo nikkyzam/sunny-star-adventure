@@ -16,10 +16,12 @@ import { makeHuman, type Human, type Move } from "./humans";
 
 /** How long reaching out to use something takes (s). */
 const REACH_V = new THREE.Vector3();
+const UMB_V = new THREE.Vector3(), UMB_W = new THREE.Vector3();
 /** What the right hand does when the kid uses something: reach out, pat (a few soft pats), or eat (hand to mouth). */
 export type Gesture = "reach" | "pat" | "eat";
 const GESTURE_TIME: Record<Gesture, number> = { reach: 0.75, pat: 1.25, eat: 1.3 };
 import { makeAdult, type Adult, type AdultKind, type RobeLook } from "./people";
+import { makeUmbrella } from "./umbrella";
 
 const SPEED = 7;
 const ACCEL_GROUND = 70;
@@ -338,6 +340,8 @@ export class Player {
   private gesture: Gesture = "reach";
   /** Something the right hand holds up toward (a kite's string), when not busy with a gesture. */
   holdAt: THREE.Vector3 | null = null;
+  /** Held up over the head in a rain shower (villagers: weather.ts). */
+  private umbrella: THREE.Group | null = null;
   /** Ground height under a point, so feet can stand on steps and edges (set by update). */
   groundFn: ((x: number, z: number) => number | null) | null = null;
   private lastFacing = 0;
@@ -586,6 +590,43 @@ export class Player {
   }
 
   /** Swap the hat (0 = cap only). */
+  /** Put an umbrella up over the head, in the right hand (or down again). */
+  setUmbrella(on: boolean, color = 0xff5a5a): void {
+    if (on && !this.umbrella) {
+      this.umbrella = makeUmbrella(color);
+      this.group.add(this.umbrella);
+    }
+    if (!this.umbrella) return;
+    this.umbrella.visible = on;
+    if (on) this.holdUmbrella();
+    else this.holdAt = null;
+  }
+
+  get underUmbrella(): boolean {
+    return this.umbrella?.visible === true;
+  }
+
+  /** The hand beside the head and a little in front; the umbrella stands up from it. */
+  private holdUmbrella(): void {
+    const u = this.umbrella!;
+    const s = this.group.scale.y, sf = Math.sin(this.facing), cf = Math.cos(this.facing);
+    const head = this.human?.headPos();
+    if (head) UMB_V.set(head.x - cf * 0.2 * s + sf * 0.1 * s, head.y + 0.08 * s, head.z + sf * 0.2 * s + cf * 0.1 * s);
+    else UMB_V.set(this.pos.x - cf * 0.32 * s, this.pos.y + 1.55 * s, this.pos.z + sf * 0.32 * s);
+    this.holdAt = (this.holdAt ?? new THREE.Vector3()).copy(UMB_V);
+    this.group.updateMatrixWorld();
+    u.position.copy(this.group.worldToLocal(UMB_V));
+  }
+
+  /** For tests: is the umbrella up, its canopy over the head? */
+  umbrellaOverHead(): boolean {
+    const c = this.umbrella?.visible ? (this.umbrella.userData.canopy as THREE.Object3D) : null;
+    if (!c) return false;
+    c.getWorldPosition(UMB_V);
+    const head = this.human?.headPos() ?? UMB_W.set(this.pos.x, this.pos.y + 1.2 * this.group.scale.y, this.pos.z);
+    return UMB_V.y > head.y + 0.3 && Math.hypot(UMB_V.x - head.x, UMB_V.z - head.z) < 0.5;
+  }
+
   setHat(i: number): void {
     if (i === this.hatIndex) return;
     if (this.hat) {
@@ -790,6 +831,7 @@ export class Player {
    * a spot just in front at tummy height.
    */
   reach(at?: THREE.Vector3 | null, gesture: Gesture = "reach"): void {
+    if (this.umbrella?.visible) return; // (that hand is holding the umbrella)
     this.reachT = 0;
     this.gesture = gesture;
     this.reachAt = gesture !== "eat" && at && at.distanceTo(this.pos) < 2.2 ? at.clone() : null;
@@ -936,7 +978,7 @@ export class Player {
         ground: this.groundFn, baseY: this.pos.y, look: this.riding ? null : this.reachT < GESTURE_TIME[this.gesture] ? (this.gesture === "eat" ? null : this.reachAt ?? this.lookTarget) : this.lookTarget,
         saddle: this.riding ? this.saddle : null,
         squat: grounded ? this.squatNow(dt) : 0,
-        reach: this.riding && !this.standRide ? null : this.reachNow(dt) ?? (this.holdAt ? { at: this.holdAt, w: 0.75 } : null),
+        reach: this.riding && !this.standRide ? null : this.reachNow(dt) ?? (this.holdAt ? { at: this.holdAt, w: this.umbrella?.visible ? 0.95 : 0.75 } : null),
       });
     }
 
@@ -965,6 +1007,7 @@ export class Player {
       this.group.rotation.y = this.facing;
     }
 
+    if (this.umbrella?.visible) this.holdUmbrella();
     if (this.human) {
       this.animateHuman(dt, hSpeed);
       return;
@@ -1056,6 +1099,7 @@ export class Player {
 
     this.balloon.visible = this.floatT > 0;
     if (this.balloon.visible && this.danceT <= 0) this.armR.rotation.set(0, 0, -2.8); // holding the string
+    if (this.umbrella?.visible) this.armR.rotation.set(0, 0, -2.6); // holding the umbrella up
     if (this.balloon.visible) this.balloon.rotation.z = Math.sin(this.runPhase + this.floatT * 3) * 0.08;
     this.canopy.visible = this.glideActive;
     if (this.glideActive) this.canopy.rotation.y += dt * 0.8;

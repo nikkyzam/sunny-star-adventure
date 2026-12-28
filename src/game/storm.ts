@@ -9,14 +9,11 @@
  */
 import * as THREE from "three";
 import { glowTexture } from "./lostboat";
+import { Rain } from "./weather";
 
 /** How long it lasts (s), and when the gust takes the lamps. */
 export const STORM_LEN = 7.5;
 export const STORM_GUST = 2.6;
-const DROPS = 900;
-/** The box of rain round the camera (half sizes). */
-const BX = 18, BY = 12, BZ = 18;
-const FALL = 24, WIND = 7;
 
 interface FlyingLamp {
   s: THREE.Sprite;
@@ -33,24 +30,13 @@ export class Storm {
   t = 0;
   /** Where the lamps are, on average (for the camera to follow). */
   readonly centre = new THREE.Vector3();
-  private readonly rain: THREE.LineSegments;
-  private readonly drops = new Float32Array(DROPS * 3);
+  private readonly rain = new Rain({ drops: 900, fall: 24, wind: 7, opacity: 0.5, box: [18, 12, 18], streak: 0.035, width: 0.035, color: 0xb8c6dc });
   private readonly lamps: FlyingLamp[] = [];
   private readonly origin = new THREE.Vector3();
 
   constructor() {
     // rain: short slanting streaks in a box that follows the camera
-    const pos = new Float32Array(DROPS * 6);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    this.rain = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xb8c6dc, transparent: true, opacity: 0.55, fog: false, depthWrite: false }));
-    this.rain.frustumCulled = false;
-    for (let i = 0; i < DROPS; i++) {
-      this.drops[i * 3] = (Math.random() * 2 - 1) * BX;
-      this.drops[i * 3 + 1] = (Math.random() * 2 - 1) * BY;
-      this.drops[i * 3 + 2] = (Math.random() * 2 - 1) * BZ;
-    }
-    this.group.add(this.rain);
+    this.group.add(this.rain.mesh);
     // the nine lamps, each a warm light with a little trail behind it
     const tex = glowTexture();
     for (let k = 0; k < 9; k++) {
@@ -99,28 +85,11 @@ export class Storm {
     this.group.visible = false;
   }
 
-  /** `cam`: the camera, so the rain stays round it. */
-  update(dt: number, cam: THREE.Vector3): void {
+  /** `cam`: the camera, so the rain stays round it (`right`: its right, flat, so the rain faces it). */
+  update(dt: number, cam: THREE.Vector3, right: THREE.Vector3): void {
     if (!this.active) return;
     this.t += dt;
-    // rain falls and slants with the wind, wrapping round the box
-    const p = this.rain.geometry.getAttribute("position") as THREE.BufferAttribute;
-    const arr = p.array as Float32Array;
-    for (let i = 0; i < DROPS; i++) {
-      let x = this.drops[i * 3] + WIND * dt, y = this.drops[i * 3 + 1] - FALL * dt;
-      const z = this.drops[i * 3 + 2];
-      if (y < -BY) y += BY * 2;
-      if (x > BX) x -= BX * 2;
-      this.drops[i * 3] = x;
-      this.drops[i * 3 + 1] = y;
-      arr[i * 6] = cam.x + x;
-      arr[i * 6 + 1] = cam.y + y;
-      arr[i * 6 + 2] = cam.z + z;
-      arr[i * 6 + 3] = cam.x + x - WIND * 0.035;
-      arr[i * 6 + 4] = cam.y + y + FALL * 0.035;
-      arr[i * 6 + 5] = cam.z + z;
-    }
-    p.needsUpdate = true;
+    this.rain.update(dt, cam, right);
     // the lamps rattle on the gallery, then the gust takes them, whirling up and away
     let n = 0;
     this.centre.set(0, 0, 0);
