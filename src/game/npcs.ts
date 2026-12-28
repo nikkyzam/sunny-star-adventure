@@ -36,10 +36,10 @@ export interface Npc {
 /** How long a villager's happy hop lasts (seconds). */
 export const HOP_TIME = 0.55;
 
-/** A villager's name tag: job givers wear a briefcase, and the kid's friends a heart (on pink). */
-function nameTag(def: NpcDef, friend: boolean): THREE.Sprite {
-  const text = `${def.job ? "💼 " : ""}${friend ? "❤️ " : ""}${def.name}`;
-  const bg = def.job ? "rgba(41,98,255,0.92)" : friend ? "rgba(236,72,153,0.92)" : "rgba(255,169,77,0.92)";
+/** A villager's name tag: job givers wear a briefcase, the kid's friends a heart (on pink), best friends 💖 (on purple). */
+function nameTag(def: NpcDef, friend: boolean, best = false): THREE.Sprite {
+  const text = `${def.job ? "💼 " : ""}${best ? "💖 " : friend ? "❤️ " : ""}${def.name}`;
+  const bg = def.job ? "rgba(41,98,255,0.92)" : best ? "rgba(168,85,247,0.92)" : friend ? "rgba(236,72,153,0.92)" : "rgba(255,169,77,0.92)";
   const tag = makeTextSprite(text, { bg, fg: "#ffffff", size: 44, height: 0.4 });
   tag.position.y = 2.3;
   // hidden behind walls and trees like everything else (not drawn through them)
@@ -49,7 +49,7 @@ function nameTag(def: NpcDef, friend: boolean): THREE.Sprite {
   return tag;
 }
 
-function makeVillager(def: NpcDef, friend = false): { p: Player; tag: THREE.Sprite } {
+function makeVillager(def: NpcDef, friend = false, best = false): { p: Player; tag: THREE.Sprite } {
   // villagers get a mix of hair, glasses and clothes from their other choices
   const p = new Player({ ...lookOf(safeLook({
     body: (def.outfit + def.skin + def.hat) % 2,
@@ -62,7 +62,7 @@ function makeVillager(def: NpcDef, friend = false): { p: Player; tag: THREE.Spri
   p.pos.set(def.x, def.y, def.z);
   p.facing = 0;
   if (def.scale) p.group.scale.setScalar(def.scale);
-  const tag = nameTag(def, friend);
+  const tag = nameTag(def, friend, best);
   p.group.add(tag);
   return { p, tag };
 }
@@ -73,17 +73,19 @@ export class Npcs {
   /** Test hook (robe checks): villagers made to walk or run on the spot, or ride (an animal seats them). */
   readonly posed = new Map<string, { speed: number; ride: boolean }>();
 
-  /** The kid's friends (their name tags wear a heart). */
+  /** The kid's friends (their name tags wear a heart), and best friends (💖). */
   private friends = new Set<string>();
+  private best = new Set<string>();
   /** Seconds since the start (for glances), and how fast the kid is going (a running kid gets watched). */
   private clock = 0;
   private kidSpeed = 0;
   private lastLook = new THREE.Vector3(NaN, 0, 0);
 
-  build(defs: NpcDef[], spawn?: [number, number, number], friends?: Iterable<string>): void {
+  build(defs: NpcDef[], spawn?: [number, number, number], friends?: Iterable<string>, best?: Iterable<string>): void {
     this.clear();
     this.friends = new Set(friends ?? []);
-    this.items = defs.map((def) => ({ def, ...makeVillager(def, this.friends.has(def.name)), nextLine: 0, met: false }));
+    this.best = new Set(best ?? []);
+    this.items = defs.map((def) => ({ def, ...makeVillager(def, this.friends.has(def.name), this.best.has(def.name)), nextLine: 0, met: false }));
     for (const n of this.items) this.group.add(n.p.group);
     // which way each one faces before anyone comes close: toward a neighbour standing near (as if
     // chatting), or else roughly toward where kids arrive, each a little differently (not a crowd all
@@ -108,7 +110,7 @@ export class Npcs {
     this.clear();
     for (const n of kept) {
       const facing = n.p.facing;
-      Object.assign(n, makeVillager(n.def, this.friends.has(n.def.name)));
+      Object.assign(n, makeVillager(n.def, this.friends.has(n.def.name), this.best.has(n.def.name)));
       n.p.facing = facing;
       this.group.add(n.p.group);
     }
@@ -149,12 +151,13 @@ export class Npcs {
     return { at, until: this.clock + (at ? 1.3 + Math.random() * 2.2 : 2 + Math.random() * 4.5) };
   }
 
-  /** A new friend: their name tag gets its heart straight away. */
-  markFriend(name: string): void {
+  /** A new friend (or best friend): their name tag gets its heart straight away. */
+  markFriend(name: string, best = false): void {
     this.friends.add(name);
+    if (best) this.best.add(name);
     const n = this.items.find((x) => x.def.name === name);
-    if (!n || String(n.tag.userData.text ?? "").includes("❤️")) return;
-    const t = nameTag(n.def, true);
+    if (!n || String(n.tag.userData.text ?? "").includes(best ? "💖" : "❤️")) return;
+    const t = nameTag(n.def, true, best);
     t.visible = n.tag.visible;
     (t.material as THREE.SpriteMaterial).opacity = (n.tag.material as THREE.SpriteMaterial).opacity;
     disposeSprite(n.tag);

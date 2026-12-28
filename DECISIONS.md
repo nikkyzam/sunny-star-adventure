@@ -3,6 +3,20 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: 💖 Best friends (round 18)
+
+- **Why:** the friends' games (🙈 Hide and seek, 🙌 Copy me, 😆 Catch me) needed something that grows from playing them, a reason to come back to the same villagers. Friendship that deepens with time spent together is the kindest kind of progress.
+- **How:**
+  - Every friends' game played to the end counts for each villager who played it: everyone found, a Copy me finished (whatever the score), everyone caught.
+  - Three games together and that villager becomes a 💖 best friend, and a ❤️ friend too if they weren't one already.
+  - Their name tag turns purple with 💖 at once.
+  - A moment after the game's own cheer, they dance and say "💖 Best friends!". One toast names everyone new: "💖 You and Grandma Gigi are best friends now! +5 'There is a friend that sticketh closer than a brother.' (Proverbs 18:24)".
+- **Ethics:**
+  - It only ever goes up: no decay, no "visit or lose them", no daily requirement.
+  - The +5 is play coins, once per best friend moment.
+- **Stored:** `friendPlays` (name → games, the 300 most played) and `bestFriends` (names). Shown in My adventures (💖 best friends).
+- **Test:** `shots-village.mjs` plays all three games with the same three villagers, then checks that they became best friends (the toast with Proverbs 18:24), that their tags wear 💖, and the Shine book count.
+
 ## 2026-12-28: Neighbours visit each other (round 17)
 
 - **Why:** villagers stood on their spots all day; even with glances and chats, a village where nobody ever goes anywhere looks like a stage set. People pop round to see each other.

@@ -428,13 +428,19 @@ try {
       check(cd.toasts.some((t) => /You caught everyone! \+3 .*1 Corinthians 9:24/.test(t)), "caught everyone: 1 Corinthians 9:24", cd.toasts.filter((t) => /everyone/.test(t)).slice(-1)[0]);
       // (+3, and maybe a coin picked up on the way round)
       check(cd.bank >= coinsT + 3 && cd.bank <= coinsT + 5 && (await vg(page)).tagGames === 1, "and +3 play coins (and counted)", `${coinsT} → ${cd.bank}`);
+      // three games together (hide and seek, Copy me, Catch me): best friends
+      await page.waitForTimeout(2800);
+      const bf = await vg(page);
+      const bfTags = bf.villagers.filter((x) => /💖/.test(x.tag ?? "")).map((x) => x.tag);
+      check(bf.bestFriends.length >= 1 && (await hasToast(page, /best friends now! \+5 .*Proverbs 18:24/)), "three games together make 💖 best friends (Proverbs 18:24)", (await dbg(page)).toasts.filter((t) => /best friends/.test(t))[0]);
+      check(bfTags.length === bf.bestFriends.length, "a best friend's name tag wears 💖", bfTags.join(", "));
     }
 
     // the Shine book shows what the kid has done
     await page.click("#hud-shine");
     await page.waitForTimeout(500);
     const stats = await page.evaluate(() => document.getElementById("shine-stats")?.innerText ?? "");
-    check(/❤️\s*1\s*friend/.test(stats) && /🙈\s*1\s*hide and seek/.test(stats) && /🙌\s*1\s*Copy me/.test(stats) && /😆\s*1\s*Catch me/.test(stats) && /🪔\s*0\/9/.test(stats), "the Shine book shows my adventures (friends, hide and seek, lamps…)", stats.replace(/\s+/g, " "));
+    check(/❤️\s*[1-3]\s*friends?/.test(stats) && /🙈\s*1\s*hide and seek/.test(stats) && /🙌\s*1\s*Copy me/.test(stats) && /😆\s*1\s*Catch me/.test(stats) && /💖\s*[1-3]\s*best friends?/.test(stats) && /🪔\s*0\/9/.test(stats), "the Shine book shows my adventures (friends, hide and seek, lamps…)", stats.replace(/\s+/g, " "));
     await page.screenshot({ path: shot("adventures") });
     await page.click("#shine-close");
     await page.waitForTimeout(400);

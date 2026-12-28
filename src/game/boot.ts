@@ -768,6 +768,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     return [
       { icon: "🪔", n: story.lit, of: 9, label: "lamps home" },
       { icon: "❤️", n: friends, label: friends === 1 ? "friend" : "friends" },
+      { icon: "💖", n: storage.get<string[]>("bestFriends", []).length, label: storage.get<string[]>("bestFriends", []).length === 1 ? "best friend" : "best friends" },
       { icon: "🌈", n: n("rainbows"), label: n("rainbows") === 1 ? "rainbow" : "rainbows" },
       { icon: "💦", n: n("splashes"), label: "big splashes" },
       { icon: "🙈", n: n("hideSeek"), label: "hide and seek" },
@@ -3223,7 +3224,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     fleet.build(world.def.pirates ?? [], world.def.sea ?? 0);
 
     if (humansPending) swapInHumans();
-    npcs.build(world.def.npcs ?? [], world.def.spawn, storage.get<string[]>("friends", []));
+    npcs.build(world.def.npcs ?? [], world.def.spawn, storage.get<string[]>("friends", []), storage.get<string[]>("bestFriends", []));
     jobs.clear();
     hud.setJob(null);
     pet.setKind(profile.pet);
@@ -4990,6 +4991,47 @@ export function startGame(canvas: HTMLCanvasElement): void {
     hud.showSeek("🙈 1", "Eyes shut! No peeking!");
   }
 
+  // ── Best friends ──
+  /**
+   * A friends' game played to the end with these villagers: each one counts it, and three games
+   * together makes a 💖 best friend (a friend first, if they weren't already).
+   */
+  function playedWith(who: Npc[]): void {
+    const plays = storage.get<Record<string, number>>("friendPlays", {});
+    const best = new Set(storage.get<string[]>("bestFriends", []));
+    const friends = new Set(storage.get<string[]>("friends", []));
+    const fresh: Npc[] = [];
+    for (const n of who) {
+      const name = n.def.name;
+      plays[name] = Math.min(999, (plays[name] ?? 0) + 1);
+      if (plays[name] >= 3 && !best.has(name)) {
+        best.add(name);
+        friends.add(name);
+        npcs.markFriend(name, true);
+        fresh.push(n);
+      }
+    }
+    // (kept small: the most-played 300)
+    storage.set("friendPlays", Object.fromEntries(Object.entries(plays).sort((a, b) => b[1] - a[1]).slice(0, 300)));
+    storage.set("bestFriends", [...best].slice(-300));
+    storage.set("friends", [...friends].slice(-400));
+    if (!fresh.length) return;
+    // (after the game's own cheer has had its moment)
+    later(2.4, () => {
+      for (const n of fresh) {
+        n.p.dance();
+        npcSay(n, "💖 Best friends!");
+        particles.burst(n.p.pos.x, n.p.pos.y + 2.2, n.p.pos.z, 0xc084fc, 18, 3, 1, 4);
+      }
+      audio.sfx("win");
+      earn(5);
+      hud.setCoins(bank);
+      const names = fresh.map((n) => n.def.name);
+      const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+      hud.showToast(`💖 You and ${list} are best friends now! +5 "There is a friend that sticketh closer than a brother." (Proverbs 18:24)`);
+    });
+  }
+
   // ── Catch me! ──
   /** Somewhere to run to, away from the kid (but not too far from where the game began), or null. */
   function fleeLine(from: THREE.Vector3, kid: THREE.Vector3, centre: THREE.Vector3): THREE.Vector3[] | null {
@@ -5036,12 +5078,14 @@ export function startGame(canvas: HTMLCanvasElement): void {
       hud.showToast(`😆 You caught ${r.n.def.name}! ${left} more to catch.`);
       return;
     }
+    const caughtAll = tag.runners.map((x) => x.n);
     tag = null;
     earn(3);
     hud.setCoins(bank);
     audio.sfx("win");
     particles.burst(k.pos.x, k.pos.y + 2, k.pos.z, 0xffd93d, 26, 4, 1.1, 5);
     storage.set("tagGames", storage.get("tagGames", 0) + 1);
+    playedWith(caughtAll);
     hud.showToast(`😆 You caught everyone! +3 "So run, that ye may obtain." (1 Corinthians 9:24)`);
   }
 
@@ -5171,6 +5215,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     copy = null;
     hud.hintButton(null);
     storage.set("copyGames", storage.get("copyGames", 0) + 1);
+    playedWith(who);
     for (const n of who) later(0.2 + Math.random() * 0.3, () => n.p.dance());
     if (got >= 4) {
       earn(3);
@@ -5223,6 +5268,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       return;
     }
     // everyone found
+    const foundAll = seek.hiders.map((x) => x.n);
     seek = null;
     sniff = null;
     earn(5);
@@ -5231,6 +5277,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     particles.burst(k.pos.x, k.pos.y + 2, k.pos.z, 0xffd93d, 30, 4, 1.1, 5);
     const won = storage.get("hideSeek", 0) + 1;
     storage.set("hideSeek", won);
+    playedWith(foundAll);
     hud.showToast(`🙈 You found everyone! +5 "Seek, and ye shall find." (Matthew 7:7)${won > 1 ? ` · ${won} games won` : ""}`);
   }
 
@@ -7625,6 +7672,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         copyGames: storage.get("copyGames", 0), lastGame,
         tag: tag ? { t: tag.t, centre: tag.centre.toArray(), runners: tag.runners.map((r) => ({ name: r.n.def.name, caught: r.caught, mode: parade.walkOf(r.n)?.mode ?? null, at: r.n.p.pos.toArray(), tired: r.chased > 5 })) } : null,
         tagGames: storage.get("tagGames", 0),
+        friendPlays: storage.get("friendPlays", {}), bestFriends: storage.get("bestFriends", []),
         visits: [...visiting].map(([a, b]) => ({ who: a.def.name, to: b.def.name, mode: parade.walkOf(a)?.mode ?? null, at: a.p.pos.toArray(), pal: b.p.pos.toArray(), home: [a.def.x, a.def.y, a.def.z] })),
         villagers: npcs.items.map((n) => ({ name: n.def.name, tag: n.tag.userData.text, at: n.p.pos.toArray(), home: [n.def.x, n.def.y, n.def.z], d: n.p.pos.distanceTo(k), can: staysPut(n) === null, away: !!n.away, gesture: n.p.debugGesture() })),
       };
