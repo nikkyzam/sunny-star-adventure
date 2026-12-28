@@ -48,7 +48,7 @@ import { Story, type StoryCard, type StoryNow } from "./story";
 import { LostBoat } from "./lostboat";
 import { Beacon, BEACON_BOATS } from "./beacon";
 import { Storm, STORM_GUST, STORM_LEN } from "./storm";
-import { Rain, Rainbow } from "./weather";
+import { Rain, Rainbow, Puddles } from "./weather";
 import { SKY } from "./storydata";
 import { QUESTS } from "./questdata";
 import { Spots } from "./interact";
@@ -445,6 +445,12 @@ export function startGame(canvas: HTMLCanvasElement): void {
   const camRight = new THREE.Vector3();
   const rainbow = new Rainbow();
   scene.add(rainbow.group);
+  const puddles = new Puddles();
+  scene.add(puddles.group);
+  /** When the puddles start drying up (-1: not yet), and how fast (fullness a second). */
+  let puddleDryAt = -1, puddleDry = 1 / 20;
+  /** The last little splash under each kid's feet (so running through splashes in time with the steps). */
+  const splashAt = new Map<Player, number>();
   /** When (in `elapsed`) the next shower is due (-1: none here), and how long this one has rained (-1: dry). */
   let showerAt = -1, showerT = -1;
   /** The sky clearing after a shower (s left), when the rainbow comes out (-1: not coming), and when it goes. */
@@ -4395,6 +4401,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
     showerT = 0;
     showerAt = -1;
     audio.rain(true);
+    puddles.lay(puddleSpots());
+    puddleDryAt = -1;
+    puddleDry = 1 / 20;
     hud.showToast("🌧️ Pitter-patter! A little rain shower. Keep watching the sky for a rainbow afterwards! 🌈");
     // the villagers put their umbrellas up, a moment apart
     for (const n of npcs.items) if (!n.fallen) umbrellaAt.set(n.p, { at: elapsed + 0.4 + Math.random() * 2.2, up: true });
@@ -4408,6 +4417,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     clearT = SKY_OUT;
     for (const n of npcs.items) umbrellaAt.set(n.p, { at: elapsed + 0.3 + Math.random() * 2.4, up: false });
     rainbowAt = elapsed + 2.5;
+    puddleDryAt = elapsed + 75; // (a minute or so to splash in, then they dry up over 20 s)
     scheduleShower(false);
   }
 
@@ -4422,6 +4432,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     audio.rain(false);
     showerRain.mesh.visible = false;
     rainbow.clear();
+    puddles.clear();
+    puddleDryAt = -1;
     umbrellaAt.clear();
     for (const n of npcs.items) if (n.p.underUmbrella) umbrella(n, false);
   }
@@ -4446,6 +4458,48 @@ export function startGame(canvas: HTMLCanvasElement): void {
     return !npcs.items.some((n) => n.p.pos.distanceTo(v) < 1.8);
   }
   const STAND_V = new THREE.Vector3();
+
+  /** A dozen spots for puddles round the kid: open, flat ground, not in the water, a little apart. */
+  function puddleSpots(): THREE.Vector3[] {
+    const k = players[0].pos, sea = world.def.sea;
+    const out: THREE.Vector3[] = [];
+    for (let i = 0; i < 160 && out.length < 12; i++) {
+      const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 22;
+      const x = k.x + Math.cos(a) * r, z = k.z + Math.sin(a) * r;
+      const g = world.groundAt(x, z, k.y + 3);
+      if (!g || (sea !== undefined && g.y < sea + 0.25) || Math.abs(g.y - k.y) > 3) continue;
+      const v = new THREE.Vector3(x, g.y, z);
+      if (world.isInside(v) || !standable(v) || out.some((o) => o.distanceTo(v) < 3)) continue;
+      out.push(v);
+    }
+    return out;
+  }
+
+  /** Into a puddle with a jump: a big splash (a little cheer every so often), or a little one running through. */
+  function splash(p: Player, i: number, big: boolean): void {
+    const at = p.pos;
+    if (big) {
+      particles.burst(at.x, at.y + 0.1, at.z, 0xcfe9ff, 26, 4.2, 0.7, 4);
+      particles.burst(at.x, at.y + 0.1, at.z, 0xffffff, 10, 3, 0.5, 5);
+      puddles.ripple(i, at.x, at.z, 1.6, 0.9);
+      puddles.ripple(i, at.x, at.z, 0.9, 0.65);
+      audio.sfx("splash");
+      audio.sfx("plop");
+      if (p !== players[0]) return;
+      const n = storage.get("splashes", 0) + 1;
+      storage.set("splashes", n);
+      if (n === 1) hud.showToast("💦 SPLASH! Jumping in puddles is the best!");
+      else if (n === 10 || n === 25 || n === 50 || n === 100) {
+        earn(5);
+        hud.setCoins(bank);
+        hud.showToast(`💦 ${n} big splashes! ${n >= 50 ? "You're the puddle champion!" : "Splish, splash!"} +5`);
+      }
+    } else {
+      particles.burst(at.x, at.y + 0.05, at.z, 0xdff6ff, 4, 1.6, 0.4, 3);
+      puddles.ripple(i, at.x, at.z, 0.6, 0.5, 0.5);
+      audio.sfx("splash");
+    }
+  }
 
   /** Where the rainbow can touch the ground: open land ahead of the camera, 16–32 m from the kid. */
   function rainbowFoot(): THREE.Vector3 | null {
@@ -4527,6 +4581,19 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (!n || (u.up && !raining)) continue;
       umbrella(n, u.up);
       if (u.up && p.pos.distanceTo(players[0].pos) < 9) audio.sfx("pop");
+    }
+    // the puddles: filling, drying up, and splashing
+    if (puddles.count) {
+      puddles.update(dt, raining, !raining && puddleDryAt >= 0 && elapsed >= puddleDryAt ? puddleDry : 0);
+      for (const p of players) {
+        const i = puddles.under(p.pos);
+        if (i < 0) continue;
+        if (p.events.landed) splash(p, i, true);
+        else if (p.onGround && Math.hypot(p.vel.x, p.vel.z) > 2 && elapsed - (splashAt.get(p) ?? -1) > 0.3) {
+          splashAt.set(p, elapsed);
+          splash(p, i, false);
+        }
+      }
     }
     // the rainbow, and the chest where it touches the ground
     if (rainbowAt >= 0 && elapsed >= rainbowAt) showRainbow();
@@ -6545,6 +6612,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     weather: (cmd: string | null) => {
       if (cmd === "soon" && world.def.showers && showerT < 0) showerAt = elapsed + 0.5;
       if (cmd === "stop") endShower();
+      if (cmd === "dry") { puddleDryAt = elapsed; puddleDry = 1; }
       const k = players[0].pos;
       const under = npcs.items.filter((n) => n.p.underUmbrella).sort((a, b) => a.p.pos.distanceTo(k) - b.p.pos.distanceTo(k));
       const f = rainbow.foot, sea = world.def.sea;
@@ -6555,6 +6623,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         villagers: npcs.items.filter((n) => !n.fallen).length, umbrellas: under.length,
         near: under[0] ? { at: under[0].p.pos.toArray(), over: under[0].p.umbrellaOverHead() } : null,
         rainbow: { out: rainbow.out, found: rainbow.found, foot: f.toArray(), land: sea === undefined || f.y > sea + 0.2 },
+        puddles: puddles.debug().map((q) => ({ ...q, land: sea === undefined || q.at[1] > sea + 0.2 })),
       };
     },
     storm: () => ({ active: storm.active, pending: stormPending, t: storm.t, spread: storm.spread(), bg: scene.background instanceof THREE.Color ? scene.background.getHexString() : null }),

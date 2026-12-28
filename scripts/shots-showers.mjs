@@ -3,7 +3,8 @@
  * On Adventure Island a little shower passes over: the sky goes soft grey, rain falls, and the
  * villagers put up their umbrellas (held over their heads). When it stops they put them down, and a
  * rainbow comes out with one end on the land nearby, where a little chest waits: run there for
- * +12 play coins and Genesis 9:13. The first shower comes after a few minutes of play, the next a
+ * +12 play coins and Genesis 9:13. Puddles gather while it rains: running through splashes, jumping in
+ * SPLASHES (10 big ones: +5), and they dry up afterwards. The first shower comes after a few minutes of play, the next a
  * few minutes after that. No rain on the Moon, and none while the lighthouse lamp is worked.
  * No errors. Pictures: 99-showers-*.png. DIST=dist-x to test another build.
  */
@@ -78,6 +79,12 @@ try {
     check(w.villagers > 3 && w.umbrellas >= Math.ceil(w.villagers * 0.8), "the villagers put up their umbrellas", `${w.umbrellas} of ${w.villagers}`);
     check(w.near && w.near.over, "an umbrella is held up over the head", JSON.stringify(w.near));
     await page.screenshot({ path: shot("rain") });
+    {
+      const kid = await dbg(page);
+      const ps = w.puddles;
+      const near = ps.filter((q) => Math.hypot(q.at[0] - kid.px, q.at[2] - kid.pz) < 32);
+      check(ps.length >= 6 && near.length === ps.length && ps.every((q) => q.land), "puddles gather round about on open ground", `${ps.length} puddles`);
+    }
     // close up on a villager under an umbrella
     if (w.near) {
       const [x, y, z] = w.near.at;
@@ -118,6 +125,38 @@ try {
     await page.screenshot({ path: shot("chest") });
     await freeCam(page);
 
+    // ── jump in a puddle ──
+    {
+      w = await wx(page);
+      const q = w.puddles.filter((x) => x.full > 0.6).sort((a, b) => b.r - a.r)[0];
+      check(!!q, "the puddles are still there after the rain", JSON.stringify(w.puddles.slice(0, 2)));
+      if (q) {
+        const [px, py, pz] = q.at;
+        const s0 = await page.evaluate(() => Number(localStorage.getItem("game.splashes") ?? 0));
+        const b0 = (await dbg(page)).bank;
+        await warp(page, px, pz, py + 1.8);
+        await page.waitForTimeout(250);
+        await lookAt(page, [px + 2.6, py + 1.5, pz + 2.6], [px, py + 0.4, pz], 50);
+        await page.waitForTimeout(280);
+        await page.screenshot({ path: shot("splash") });
+        await freeCam(page);
+        await page.waitForTimeout(500);
+        d = await dbg(page);
+        const s1 = await page.evaluate(() => Number(localStorage.getItem("game.splashes") ?? 0));
+        check(s1 === s0 + 1 && d.toasts.some((t) => /SPLASH/.test(t)), "jumping in a puddle: SPLASH!", `${s0} → ${s1} · ${d.toasts.slice(-1)[0]}`);
+        // nine more big splashes: the tenth is a little milestone
+        for (let i = 0; i < 9; i++) {
+          await page.keyboard.down("Space");
+          await page.waitForTimeout(120);
+          await page.keyboard.up("Space");
+          await page.waitForTimeout(1100);
+        }
+        d = await dbg(page);
+        const s2 = await page.evaluate(() => Number(localStorage.getItem("game.splashes") ?? 0));
+        check(s2 >= s0 + 10 && d.toasts.some((t) => /10 big splashes/.test(t)) && d.bank >= b0 + 5, "ten big splashes: a little cheer and +5", `${s2} splashes, bank ${b0} → ${d.bank}`);
+      }
+    }
+
     // ── run there ──
     await warp(page, fx + 0.4, fz + 0.3, fy + 0.6);
     w = await waitW(page, (x) => x.rainbow.found, 4000);
@@ -135,6 +174,9 @@ try {
     await freeCam(page);
     w = await wx(page);
     check(w.showerIn > 200, "the next shower comes a few minutes later", `in ${Math.round(w.showerIn)} s`);
+    await wx(page, "dry");
+    w = await waitW(page, (x) => x.puddles.length === 0, 8000);
+    check(w.puddles.length === 0, "and the puddles dry up", `${w.puddles.length} left`);
     // a second one later says how many (it waits for the last rainbow to fade away first)
     await wx(page, "soon");
     await waitW(page, (x) => x.raining, 20000);

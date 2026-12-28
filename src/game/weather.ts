@@ -4,7 +4,8 @@
  * Every few minutes of play a little shower passes over: the sky goes soft grey, rain falls round
  * the camera with a quiet pitter-patter, and the villagers put up their umbrellas. When it stops, a
  * rainbow comes out with one end touching the ground nearby, and where it touches there's a little
- * glowing chest: run there for play coins and God's rainbow promise (Genesis 9:13). Nothing is lost
+ * glowing chest: run there for play coins and God's rainbow promise (Genesis 9:13). Puddles gather
+ * while it rains, to splash through and jump in, and dry up afterwards. Nothing is lost
  * by missing one: another shower comes along later. No lightning and no thunder: showers are for fun.
  *
  * `Rain` is shared with the storm at the start of the story (storm.ts). boot.ts runs the showers.
@@ -240,5 +241,154 @@ export class Rainbow {
       }
     }
     return false;
+  }
+}
+
+/** One puddle: where it lies, how big it is when full, and its own material (each dries on its own). */
+interface Puddle {
+  m: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+  /** How full it is (0..1): it grows in the rain and shrinks as it dries. */
+  full: number;
+}
+
+interface Ripple {
+  m: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  t: number;
+  o0: number;
+  /** How long it lasts and how big it gets (m). */
+  len: number;
+  size: number;
+}
+
+/**
+ * Puddles a shower leaves behind: they gather while it rains (rings ripple where the drops land),
+ * shine like water, splash when you run through and SPLASH when you jump in, then dry up a minute
+ * or so after the sun comes back.
+ */
+export class Puddles {
+  readonly group = new THREE.Group();
+  private items: Puddle[] = [];
+  private ripples: Ripple[] = [];
+  private readonly ringGeo = new THREE.RingGeometry(0.82, 1, 28);
+  private readonly shapes: THREE.BufferGeometry[] = [];
+
+  constructor() {
+    // a few lumpy outlines to share (no two puddles quite alike once turned and sized)
+    for (let k = 0; k < 4; k++) {
+      const g = new THREE.CircleGeometry(1, 22);
+      const pos = g.getAttribute("position");
+      const ph = [Math.random() * 6, Math.random() * 6, Math.random() * 6];
+      for (let i = 1; i < pos.count; i++) {
+        const a = Math.atan2(pos.getY(i), pos.getX(i));
+        const r = 0.82 + Math.sin(a * 2 + ph[0]) * 0.1 + Math.sin(a * 3 + ph[1]) * 0.07 + Math.sin(a * 5 + ph[2]) * 0.04;
+        pos.setXY(i, Math.cos(a) * r, Math.sin(a) * r);
+      }
+      g.rotateX(-Math.PI / 2);
+      this.shapes.push(g);
+    }
+  }
+
+  get count(): number {
+    return this.items.length;
+  }
+
+  /** Lay puddles at these spots (on the ground: x, y, z), empty to begin with. */
+  lay(spots: THREE.Vector3[]): void {
+    this.clear();
+    for (const s of spots) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0x7f9cc0, roughness: 0.06, metalness: 0.35, transparent: true, opacity: 0,
+        depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      });
+      const m = new THREE.Mesh(this.shapes[this.items.length % this.shapes.length], mat);
+      m.rotation.y = Math.random() * Math.PI * 2;
+      m.position.set(s.x, s.y + 0.03, s.z);
+      m.receiveShadow = true;
+      m.scale.setScalar(0.01);
+      this.group.add(m);
+      this.items.push({ m, x: s.x, y: s.y, z: s.z, r: 0.65 + Math.random() * 0.6, full: 0 });
+    }
+  }
+
+  clear(): void {
+    for (const p of this.items) {
+      this.group.remove(p.m);
+      p.m.material.dispose();
+    }
+    this.items = [];
+    for (const r of this.ripples) {
+      this.group.remove(r.m);
+      r.m.material.dispose();
+    }
+    this.ripples = [];
+  }
+
+  /** The puddle a kid standing at `at` is in (-1: none). */
+  under(at: THREE.Vector3): number {
+    for (let i = 0; i < this.items.length; i++) {
+      const p = this.items[i];
+      if (p.full < 0.3 || Math.abs(at.y - p.y) > 0.4) continue;
+      const r = p.r * p.full * 0.85;
+      if ((at.x - p.x) ** 2 + (at.z - p.z) ** 2 < r * r) return i;
+    }
+    return -1;
+  }
+
+  /** A ring spreading out over the water from (x, z) on puddle `i`. */
+  ripple(i: number, x: number, z: number, size: number, len: number, opacity = 0.7): void {
+    const p = this.items[i];
+    if (!p) return;
+    const m = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, p.y + 0.04, z);
+    m.scale.setScalar(0.05);
+    this.group.add(m);
+    this.ripples.push({ m, t: 0, o0: opacity, len, size });
+  }
+
+  /**
+   * `raining`: puddles fill, and drops ripple them; otherwise they shrink away at `dry` (fullness
+   * per second; 0 keeps them). Returns false once every puddle has gone.
+   */
+  update(dt: number, raining: boolean, dry: number): boolean {
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      const p = this.items[i];
+      p.full = raining ? Math.min(1, p.full + dt / 8) : Math.max(0, p.full - dt * dry);
+      const f = p.full;
+      p.m.scale.setScalar(Math.max(0.01, p.r * (0.35 + 0.65 * f)));
+      p.m.material.opacity = 0.72 * Math.min(1, f * 2);
+      if (raining && f > 0.3 && Math.random() < dt * 2.2) {
+        const a = Math.random() * Math.PI * 2, d = Math.random() * p.r * f * 0.6;
+        this.ripple(i, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, 0.22, 0.55, 0.45);
+      }
+      if (!raining && f <= 0) {
+        this.group.remove(p.m);
+        p.m.material.dispose();
+        this.items.splice(i, 1);
+      }
+    }
+    for (let i = this.ripples.length - 1; i >= 0; i--) {
+      const r = this.ripples[i];
+      r.t += dt;
+      const k = r.t / r.len;
+      if (k >= 1) {
+        this.group.remove(r.m);
+        r.m.material.dispose();
+        this.ripples.splice(i, 1);
+        continue;
+      }
+      r.m.scale.setScalar(Math.max(0.05, r.size * (1 - (1 - k) ** 2)));
+      r.m.material.opacity = r.o0 * (1 - k);
+    }
+    return this.items.length > 0;
+  }
+
+  /** For tests. */
+  debug(): { at: number[]; r: number; full: number }[] {
+    return this.items.map((p) => ({ at: [p.x, p.y, p.z], r: p.r, full: p.full }));
   }
 }

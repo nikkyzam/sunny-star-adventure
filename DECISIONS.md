@@ -3,6 +3,17 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: Puddles to jump in after a shower (round 7 of "continue until you are satisfied")
+
+- **Why:** jumping in puddles is one of the simplest joys there is for small children, and a shower is the perfect time for it. It turns the shower into something to do, not just something to watch ("not just walking about").
+- **What happens** (`Puddles` in `weather.ts`, `boot.ts` `puddleSpots`/`splash`):
+  - **Where:** when a shower starts, up to a dozen puddles are laid on open, flat ground 4–26 m round the kid. They're never in the water, indoors, against a wall or on a ledge, and at least 3 m apart. They use the same `standable` check as the rainbow's end.
+  - **Filling:** they fill over 8 s of rain, with little rings rippling out where the drops land. Each has a lumpy outline from one of four shared shapes, turned and sized differently, in a shiny blue-grey that catches the sky.
+  - **Splashing:** running through one makes a little splash in time with the steps. Jumping in makes a BIG splash: spray, two rings spreading over the water, and a splash and a plop.
+  - **Counting:** big splashes are counted on this device. The first says "💦 SPLASH! Jumping in puddles is the best!". At 10, 25, 50 and 100 there's a little cheer and +5 play coins, once each, so it can't be farmed for coins.
+  - **Drying:** they stay about 75 s after the rain stops, then dry up over 20 s. A new world clears them at once.
+- **Tests:** `shots-showers.mjs` checks that puddles gather on open ground near the kid, are still there after the rain, give a SPLASH when jumped in (counted), give the 10-splash cheer and +5, and dry up afterwards. Picture: `99-showers-splash.png`.
+
 ## 2026-12-28: Rain showers, umbrellas and rainbows on the outdoor worlds (round 6 of "continue until you are satisfied")
 
 - **Why:** the worlds always had the same weather. A shower makes a world feel alive, and it gives the villagers something real to do: they put their umbrellas up ("make characters more real"). The rainbow afterwards gives kids somewhere to run ("not just walking about"). It also carries the faith theme, God's rainbow promise, in a moment kids will remember, and it's a gentle reason to keep playing a little longer with no pressure.
