@@ -47,6 +47,7 @@ import { Quests, type QuestEvent } from "./quests";
 import { Story, type StoryCard, type StoryNow } from "./story";
 import { LostBoat } from "./lostboat";
 import { Beacon, BEACON_BOATS } from "./beacon";
+import { Storm, STORM_GUST, STORM_LEN } from "./storm";
 import { SKY } from "./storydata";
 import { QUESTS } from "./questdata";
 import { Spots } from "./interact";
@@ -425,8 +426,13 @@ export function startGame(canvas: HTMLCanvasElement): void {
   scene.add(beacon.group);
   /** When the round that just finished hands back to ordinary play (-1: not yet). */
   let beaconEndAt = -1;
-  /** The weather before the fog rolled in, to put back afterwards. */
-  const beaconSave = { bg: null as THREE.Scene["background"], fog: new THREE.Color(), near: 0, far: 0, sun: 0, hemi: 0, env: 0 };
+  // "The Night of the Big Storm": a brand-new story on the island begins with the storm itself (storm.ts)
+  const storm = new Storm();
+  scene.add(storm.group);
+  /** Start the storm once the kid is playing; has the gust taken the lamps yet. */
+  let stormPending = false, stormGusted = false;
+  /** The real sky, kept while a mood (the beacon's fog, the storm) is showing, to put back afterwards. */
+  const moodSave = { on: false, bg: null as THREE.Scene["background"], fog: new THREE.Color(), near: 0, far: 0, sun: 0, hemi: 0, env: 0 };
   /** What Skipper Sue last called out (state, lamps), so she says it once a visit and again when there's news. */
   let skipperSaid = "", boatToastAt = -1;
   /** Story pages waiting to show (after the moment that brought them has played out). */
@@ -2926,6 +2932,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
   function loadLevel(i: number): void {
     if (beacon.active) stopBeacon(); // (before the new level sets its own sky and fog)
+    stopStorm();
+    stormPending = false;
     levelIdx = i;
     selfie = null;
     sightsee = null;
@@ -2985,6 +2993,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
         // a kid whose first stop isn't Adventure Island hears how it all began first
         if (intro.id !== "island" && !story.hasSeen("island")) storyQueue.push({ card: story.card("prologue"), seen: "island" });
         storyQueue.push({ card: story.card("intro", intro), seen: intro.id });
+        // a brand-new story begins on the island with the storm itself (then this page)
+        stormPending = intro.id === "island" && !story.hasSeen("island") && !!lh && world.def.sea !== undefined;
       }
       storyQueueAt = elapsed + 0.9;
       hud.setStory(null);
@@ -3212,13 +3222,15 @@ export function startGame(canvas: HTMLCanvasElement): void {
     const dayNo = Math.floor(new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 86400000);
     const v = LIBRARY[dayNo % LIBRARY.length];
     // the coins arrive straight away; the message waits a moment so it isn't lost behind the controls tip
-    window.setTimeout(() => {
+    const surprise = (): void => {
+      if (storm.active || stormPending) { window.setTimeout(surprise, 1000); return; } // (after the storm)
       if (sm.state !== "playing") return;
       audio.sfx("chest");
       const p = players[0];
       if (p) particles.burst(p.pos.x, p.pos.y + 1.6, p.pos.z, 0xffd93d, 24, 3, 0.9, 4);
       hud.showToast(`🎁 Daily surprise! +${coins} coins${streak > 1 ? ` · ${streak} days in a row!` : ""} Today's verse: "${v.text}" (${v.ref})`);
-    }, onTouch() ? 3200 : 1200);
+    };
+    window.setTimeout(surprise, onTouch() ? 3200 : 1200);
   }
 
   function saveProgress(): void {
@@ -3842,7 +3854,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (onlineMenuOpen || dressOpen || teachOpen) return; // those screens are waiting on a button, not Space
       startRun(startLevel(), false);
     } else if (sm.is("playing")) {
-      if (!beacon.active) pendingJump = true;
+      if (!beacon.active && !storm.active) pendingJump = true;
     } else if (sm.is("paused")) {
       if (storyOpen) closeStory();
       else if (!bookOpen && !travelOpen && !photo.open && !paint.open) resumePlay(); // (the verse book and travel gate close with their own buttons)
@@ -3914,6 +3926,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   function toggleCar(): void {
     if (!sm.is("playing") || launchT >= 0) return;
     if (beacon.active) { stopBeacon(); return; }
+    if (storm.active) return;
     for (const p of players) if (mountOff(p)) return;
     for (const v of rides) {
       const rider = v.group.visible ? players.find((p) => v.has(p)) : undefined;
@@ -3986,7 +3999,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
   // ── Villagers ────────────────────────────────────────────────────────────
   function talk(): void {
-    if (!sm.is("playing") || players[0].riding) return;
+    if (!sm.is("playing") || players[0].riding || storm.active) return;
     const npc = npcs.nearest(players[0].pos);
     if (!npc) return;
     const said = npcs.talk(npc);
@@ -4222,11 +4235,14 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if (beacon.active) {
       hud.setStory(beacon.label());
       storyArrow(beacon.target());
+    } else if (storm.active || stormPending) {
+      hud.setStory(null);
+      storyArrow(null);
     } else {
       hud.setStory(story.label(now));
       storyArrow(story.target(now));
     }
-    if (storyQueue.length && elapsed >= storyQueueAt && sm.is("playing") && !selfie && !photo.open && !paint.open && !beacon.active) openStory(storyQueue.shift()!);
+    if (storyQueue.length && elapsed >= storyQueueAt && sm.is("playing") && !selfie && !photo.open && !paint.open && !beacon.active && !storm.active && !stormPending) openStory(storyQueue.shift()!);
   }
 
   // ── Shine the Light ──────────────────────────────────────────────────────
@@ -4243,35 +4259,53 @@ export function startGame(canvas: HTMLCanvasElement): void {
     return (world.def.buildings ?? []).find((b) => b.lighthouse) ?? null;
   }
 
-  /** Fog rolls in at dusk while the lamp is worked (and the old sky comes back after). */
-  function beaconWeather(on: boolean): void {
+  /** A sky for a while: colours, how far you can see, how bright the sun and sky light are (times the real ones). */
+  /** (The sky dome and the sun hide while a mood shows; the sky is the fog's colour, so the horizon melts into it.) */
+  type SkyMood = { fog: number; near: number; far: number; sun: number; hemi: number; env: number };
+  /** The misty dusk while the lighthouse lamp is worked. */
+  const FOGGY: SkyMood = { fog: 0x7f8ba3, near: 6, far: 58, sun: 0.4, hemi: 0.6, env: 0.55 };
+  /** The night of the big storm: dark, wet and windy. */
+  const STORMY: SkyMood = { fog: 0x2e384b, near: 8, far: 80, sun: 0.22, hemi: 0.45, env: 0.4 };
+
+  /** Show a mood (the real sky is kept the first time), or null to put the real sky back. */
+  function skyMood(m: SkyMood | null): void {
     const fog = scene.fog instanceof THREE.Fog ? scene.fog : null;
-    if (on) {
-      beaconSave.bg = scene.background;
-      beaconSave.sun = sun.intensity;
-      beaconSave.hemi = hemi.intensity;
-      beaconSave.env = scene.environmentIntensity;
-      if (fog) {
-        beaconSave.fog.copy(fog.color);
-        beaconSave.near = fog.near;
-        beaconSave.far = fog.far;
-        fog.color.setHex(0x7f8ba3);
-        fog.near = 6;
-        fog.far = 58;
+    if (m) {
+      if (!moodSave.on) {
+        moodSave.on = true;
+        moodSave.bg = scene.background;
+        moodSave.sun = sun.intensity;
+        moodSave.hemi = hemi.intensity;
+        moodSave.env = scene.environmentIntensity;
+        if (fog) {
+          moodSave.fog.copy(fog.color);
+          moodSave.near = fog.near;
+          moodSave.far = fog.far;
+        }
       }
-      scene.background = new THREE.Color(0x5f6d88);
-      sun.intensity *= 0.4;
-      hemi.intensity *= 0.6;
-      scene.environmentIntensity *= 0.55;
-    } else {
-      scene.background = beaconSave.bg;
-      sun.intensity = beaconSave.sun;
-      hemi.intensity = beaconSave.hemi;
-      scene.environmentIntensity = beaconSave.env;
+      scene.background = new THREE.Color(m.fog);
+      if (world.skyDome) world.skyDome.visible = false;
+      for (const o of world.sunParts) o.visible = false;
+      sun.intensity = moodSave.sun * m.sun;
+      hemi.intensity = moodSave.hemi * m.hemi;
+      scene.environmentIntensity = moodSave.env * m.env;
       if (fog) {
-        fog.color.copy(beaconSave.fog);
-        fog.near = beaconSave.near;
-        fog.far = beaconSave.far;
+        fog.color.setHex(m.fog);
+        fog.near = m.near;
+        fog.far = m.far;
+      }
+    } else if (moodSave.on) {
+      moodSave.on = false;
+      scene.background = moodSave.bg;
+      if (world.skyDome) world.skyDome.visible = true;
+      for (const o of world.sunParts) o.visible = true;
+      sun.intensity = moodSave.sun;
+      hemi.intensity = moodSave.hemi;
+      scene.environmentIntensity = moodSave.env;
+      if (fog) {
+        fog.color.copy(moodSave.fog);
+        fog.near = moodSave.near;
+        fog.far = moodSave.far;
       }
     }
   }
@@ -4285,7 +4319,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     });
     beaconEndAt = -1;
     beacon.total = storage.get("beaconTotal", 0);
-    beaconWeather(true);
+    skyMood(FOGGY);
     story.showBeams(false);
     rings.group.visible = false; // (the hoops to fly through: one hangs right where the camera stands)
     audio.sfx("powerup");
@@ -4296,7 +4330,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if (!beacon.active) return;
     beacon.stop();
     beaconEndAt = -1;
-    beaconWeather(false);
+    skyMood(null);
     story.showBeams(true);
     rings.group.visible = true;
     audio.sfx("ui");
@@ -4343,6 +4377,62 @@ export function startGame(canvas: HTMLCanvasElement): void {
     p.facing = beacon.angle;
     p.group.rotation.y = beacon.angle;
     if (beaconEndAt > 0 && elapsed >= beaconEndAt) stopBeacon();
+  }
+
+  // ── The Night of the Big Storm ───────────────────────────────────────────
+  function startStorm(): void {
+    const lh = beaconHouse();
+    if (!lh || storm.active) return;
+    storm.start(new THREE.Vector3(lh.x, lh.h + 0.85, lh.z));
+    stormGusted = false;
+    rings.group.visible = false;
+    skyMood(STORMY);
+    audio.sfx("storm");
+    document.body.classList.add("cinema");
+    hud.showToast("🌩️ One dark and stormy night, the wind blew and blew…");
+    // any key or a tap skips it
+    window.addEventListener("keydown", skipStorm);
+    renderer.domElement.addEventListener("pointerdown", skipStorm);
+  }
+
+  function skipStorm(): void {
+    if (storm.active) storm.t = STORM_LEN;
+  }
+
+  function stopStorm(): void {
+    if (!storm.active) return;
+    storm.stop();
+    skyMood(null);
+    rings.group.visible = true;
+    document.body.classList.remove("cinema");
+    window.removeEventListener("keydown", skipStorm);
+    renderer.domElement.removeEventListener("pointerdown", skipStorm);
+  }
+
+  function updateStorm(dt: number): void {
+    if (stormPending && sm.is("playing")) {
+      stormPending = false;
+      startStorm();
+    }
+    if (!storm.active) return;
+    storm.update(dt, camera.position);
+    if (!stormGusted && storm.t >= STORM_GUST) {
+      stormGusted = true;
+      audio.sfx("whoosh");
+      hud.showToast("💨 WHOOSH! The wind blew the Lighthouse's nine lamps far away!");
+    }
+    if (storm.t >= STORM_LEN) stopStorm(); // (and the story's first page opens)
+  }
+
+  /** Out over the island, drifting in toward the Lighthouse; after the gust, following the lamps up and away. */
+  function stormCamera(): void {
+    const lh = beaconHouse();
+    if (!lh) return;
+    const k = Math.min(1, storm.t / STORM_LEN);
+    camDesired.set(lh.x + 22 - k * 6, lh.h + 7 - k * 2, lh.z + 30 - k * 10);
+    const g = THREE.MathUtils.clamp((storm.t - STORM_GUST) / 2, 0, 1);
+    camTarget.set(lh.x, lh.h + 1, lh.z).lerp(storm.centre, g * 0.55);
+    if (storm.t < 0.05) camera.position.copy(camDesired); // (a cut, not a long swoop across the island)
   }
 
   /** High behind the lamp, looking down past it along the beam (so the lamp room never hides the boat in the light). */
@@ -5304,7 +5394,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
     // per-player axes: in 1P mode arrows merge into P1; in co-op arrows belong to P2
     const axesOf = (idx: number) => {
-      if (idx === 0 && beacon.active) return { wishX: 0, wishZ: 0 };
+      if (idx === 0 && (beacon.active || storm.active)) return { wishX: 0, wishZ: 0 };
       let mx: number, mz: number;
       if (idx === 0) {
         mx = p2 ? input.moveX : input.moveX + input.move2X;
@@ -5694,6 +5784,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     updateJobs(dt);
     updateStory(dt);
     updateBeacon(dt);
+    updateStorm(dt);
 
     // the travel gate: walk into it to choose where to go next
     if (world.stationPos) {
@@ -6108,6 +6199,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (selfie) selfieCamera();
     }
     if (beacon.active) beaconCamera();
+    if (storm.active) stormCamera();
     camera.position.lerp(camDesired, Math.min(1, dt * 9));
     if (shake > 0) {
       shake = Math.max(0, shake - dt * 1.8);
@@ -6210,6 +6302,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     story: () => ({ ...story.debug(storyNow()), open: storyOpen, card: storyOpen ? document.getElementById("story-title")?.textContent ?? null : null, pill: document.getElementById("hud-story")?.style.display === "none" ? null : document.getElementById("hud-story")?.textContent ?? null, arrow: document.getElementById("story-arrow")?.style.display !== "none", queue: storyQueue.length, lit: story.lit }),
     storyStep: () => story.debugStep(),
     /** Where a point `da` round from the beam lands across the screen (-1 left … 1 right). */
+    storm: () => ({ active: storm.active, pending: stormPending, t: storm.t, spread: storm.spread(), bg: scene.background instanceof THREE.Color ? scene.background.getHexString() : null }),
     beaconAhead: (da: number) => {
       const o = beacon.origin, a = beacon.angle + da;
       return arrowV.set(o.x + Math.sin(a) * 20, world.def.sea ?? 0, o.z + Math.cos(a) * 20).project(camera).x;

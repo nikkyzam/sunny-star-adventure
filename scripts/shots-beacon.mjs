@@ -206,7 +206,7 @@ try {
         const [x, y, z] = f2.at;
         const o = (await bk(page)).origin;
         const d = Math.hypot(o[0] - x, o[2] - z), ux = (o[0] - x) / d, uz = (o[2] - z) / d;
-        await lookAt(page, [x + ux * 5, y + 2.6, z + uz * 5], [x, y + 2.2, z]);
+        await lookAt(page, [x + ux * 7, y + 3, z + uz * 7], [x, y + 2.4, z]); // (the waving sailor and the thank-you over them)
         await page.waitForTimeout(350);
         await page.screenshot({ path: shot("thanks") });
         await freeCam(page);

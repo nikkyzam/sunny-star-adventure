@@ -3,6 +3,21 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: The Night of the Big Storm plays as a short opening scene (round 5 of "continue until you are satisfied")
+
+- **Why:** the whole story hangs on one event, the storm that blew the nine lamps away, but a new player only read about it on a page. Seeing it happen gives them a reason to care before the first page asks for help ("add a theme and story line to everything", "not just walking about").
+- **What happens** (`src/game/storm.ts`, `boot.ts` `startStorm`/`updateStorm`/`stormCamera`): the very first time a new story begins on Adventure Island, before its first page:
+  - The sky goes dark, rain sweeps past, wind rises and falls, and thunder rolls twice, far away. The words say "One dark and stormy night, the wind blew and blew…".
+  - The camera looks across the water at the Lighthouse, with its nine lamps rattling on the gallery.
+  - At 2.6 s a great gust ("WHOOSH! The wind blew the Lighthouse's nine lamps far away!") whirls the lamps up and off in every direction, each a warm glow with a little trail. The camera follows them up.
+  - At 7.5 s the sky comes back and the story's first page opens: "The Night of the Big Storm".
+- **Gentle on purpose:** no lightning flashes or anything that strobes (photosensitive kids), no scary sounds, and it's short. Any key or a tap anywhere on the scene skips it ("Tap to skip ⏩" in the corner).
+- **It plays like a little film:** black bars top and bottom and no buttons (`body.cinema` in `index.css`). Only the sound button stays, so a grown-up can turn the thunder off. The kid can't walk, jump, talk or ride during it.
+- **Waits its turn:** the daily surprise message holds until the storm is over, so it doesn't cover the storm's words. It never plays again once the first page has been seen, nor with `?story=0`, nor anywhere but the island. It isn't needed elsewhere: a new player always starts on the island, and a kid who starts somewhere else gets the "how it all began" page.
+- **One sky-mood helper for the storm and the lighthouse fog** (`skyMood` in `boot.ts`): it keeps the real sky and puts it back afterwards. While a mood shows, the sky dome and the sun hide and the sky is the fog's own colour, so the horizon melts into the mist. (Tinting the dome couldn't match, because the dome's colours go through tone mapping and the fog's don't, which left a light band along the horizon.) The fly-through hoops hide during the storm, as they already did in the lighthouse game.
+- **Sounds** (`audio.ts`): a new `longHiss` helper for noise longer than the 1-second buffer (looped, with its filter moving and fading in and out). It makes "storm" (wind plus two low rolls of thunder) and "whoosh" (the gust).
+- **Tests:** `scripts/shots-story.mjs` checks that a brand-new story starts with the storm, with the dark sky, the film bars and the buttons hidden. It checks that the gust blows the lamps more than 10 m from the lantern, that WHOOSH shows while the page waits, and that afterwards the sky and buttons come back and the first page opens. On a plain link, it checks that the storm plays and a tap skips it. Pictures: `99-story-storm-1/2.png`.
+
 ## 2026-12-28: Sailors on the lighthouse boats, and a keeper's tally (round 4 of "continue until you are satisfied")
 
 - **Why:** the boats in Shine the Light were empty, so finding one felt like ticking a box. A person on board who is visibly lost, and then visibly glad, turns it into helping someone, which is the whole story's point ("make characters more real").

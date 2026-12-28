@@ -12,7 +12,7 @@
 export type SfxId =
   | "jump" | "doublejump" | "land" | "boing" | "stomp" | "star" | "hurt"
   | "portal" | "checkpoint" | "ui" | "win" | "lose" | "unlock" | "fall"
-  | "coin" | "chest" | "buddy" | "powerup" | "honk" | "splash" | "talk" | "pet" | "munch" | "baa" | "rustle" | "meow" | "coo" | "dig" | "bell" | "roar" | "whee" | "fireworks" | "burner" | "pop" | "quack" | "clatter" | "woof" | "plip" | "plop" | "crackle" | "click" | "buzz" | "cluck" | "peep" | "maa" | "whistle" | "chuff" | "squawk" | "dolphin";
+  | "coin" | "chest" | "buddy" | "powerup" | "honk" | "splash" | "talk" | "pet" | "munch" | "baa" | "rustle" | "meow" | "coo" | "dig" | "bell" | "roar" | "whee" | "fireworks" | "burner" | "pop" | "quack" | "clatter" | "woof" | "plip" | "plop" | "crackle" | "click" | "buzz" | "cluck" | "peep" | "maa" | "whistle" | "chuff" | "squawk" | "dolphin" | "storm" | "whoosh";
 
 export type TrackId = "meadow" | "island" | "city" | "snow";
 
@@ -275,6 +275,26 @@ export class AudioSystem {
     src.connect(filter).connect(env).connect(this.master);
     src.start(t0, Math.random() * 0.5);
     src.stop(t0 + dur + 0.02);
+  }
+
+  /** Noise longer than the 1 s buffer (looped), its filter moving through `freqs`, fading in and out. */
+  private longHiss(kind: BiquadFilterType, freqs: number[], t0: number, dur: number, gain: number): void {
+    if (!this.ctx || !this.master || !this.noise) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = kind;
+    filter.frequency.setValueAtTime(freqs[0], t0);
+    freqs.forEach((f, i) => { if (i) filter.frequency.exponentialRampToValueAtTime(f, t0 + (dur * i) / (freqs.length - 1)); });
+    const env = this.ctx.createGain();
+    env.gain.setValueAtTime(0.001, t0);
+    env.gain.exponentialRampToValueAtTime(gain, t0 + Math.min(0.6, dur * 0.25));
+    env.gain.setValueAtTime(gain, t0 + dur * 0.7);
+    env.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    src.connect(filter).connect(env).connect(this.master);
+    src.start(t0, Math.random() * 0.5);
+    src.stop(t0 + dur + 0.05);
   }
 
   /** Pick the tune for a world. Takes effect at once; the sea ambience follows `sea`. */
@@ -541,6 +561,18 @@ export class AudioSystem {
         this.blip("sine", 1109, 1109, t + 0.16, 0.22, 0.2);
         break;
       case "powerup": this.blip("triangle", 440, 880, t, 0.2, 0.22); this.blip("sine", 880, 1760, t + 0.1, 0.2, 0.15); break;
+      case "storm":
+        // a stormy night (about 7 s): wind rising and falling, two far-off rolls of thunder
+        this.longHiss("bandpass", [450, 950, 500, 1200, 650, 400], t, 7.2, 0.14);
+        this.longHiss("lowpass", [320, 60], t + 1.1, 2.6, 0.3);
+        this.blip("sine", 58, 34, t + 1.1, 1.6, 0.16);
+        this.longHiss("lowpass", [280, 50], t + 4.6, 2.6, 0.26);
+        this.blip("sine", 52, 30, t + 4.6, 1.8, 0.14);
+        break;
+      case "whoosh":
+        // the great gust that takes the lamps
+        this.longHiss("bandpass", [300, 1800, 700], t, 1.4, 0.2);
+        break;
       case "splash":
         if (t - this.lastSplash < 0.28) break; // wading triggers this a lot
         this.lastSplash = t;

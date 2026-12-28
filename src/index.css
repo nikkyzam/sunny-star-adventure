@@ -844,3 +844,32 @@ body:not(.playing) .story-arrow { display: none !important; }
   .story-lamps { font-size: 16px; margin: 2px 0 8px; }
   .story-panel #story-ok { padding: 8px 28px; font-size: 19px; }
 }
+
+/* "The Night of the Big Storm" at the start of a new story plays like a little film:
+   black bars, no buttons (the sound button stays, for grown-ups), just the words. A tap skips it. */
+body.cinema #hud-top, body.cinema #hud-story, body.cinema #story-arrow, body.cinema #sticker-bar,
+body.cinema #btn-photo, body.cinema #btn-read, body.cinema #stick-base, body.cinema #stick-knob,
+body.cinema #btn-jump, body.cinema #btn-car, body.cinema #btn-honk, body.cinema #btn-talk,
+body.cinema #btn-book, body.cinema #shine-pop { visibility: hidden !important; }
+body.cinema #ui-overlay::before, body.cinema #ui-overlay::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 9vh;
+  background: #0b0f18;
+  pointer-events: none;
+  animation: cinema-in 0.6s ease-out;
+}
+body.cinema #ui-overlay::before { top: 0; }
+body.cinema #ui-overlay::after {
+  bottom: 0;
+  content: "Tap to skip ⏩";
+  color: rgba(255, 255, 255, 0.55);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 9vh;
+  text-align: right;
+  padding-right: 18px;
+}
+@keyframes cinema-in { from { height: 0; } }

@@ -2360,6 +2360,9 @@ const RUG_COLORS = [0xff6b9d, 0x5cb8ff, 0x7ed957, 0xb197fc, 0xffa94d, 0xffd93d];
 
 export class World {
   readonly group = new THREE.Group();
+  /** The sky dome, and the sun with its glow (hidden while the sky has a mood: a stormy night, a foggy dusk). */
+  skyDome: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null;
+  sunParts: THREE.Object3D[] = [];
   platforms: Platform[] = [];
   starSpots: [number, number, number][] = [];
   slimeSpecs: SlimeDef[] = [];
@@ -2970,6 +2973,8 @@ export class World {
     const rng = mulberry32(1234 + index * 777);
 
     this.group.clear();
+    this.skyDome = null;
+    this.sunParts = [];
     this.platforms = [];
     this.clouds = [];
     this.checkpoints = [];
@@ -3499,6 +3504,7 @@ export class World {
       sky.position.set(0, -20, -25);
       sky.renderOrder = -1;
       this.group.add(sky);
+      this.skyDome = sky;
       // the sun itself, with a soft glow around it (it sits where the sunlight comes from)
       const sunDir = new THREE.Vector3(18, 30, 28).normalize().multiplyScalar(430);
       const disc = new THREE.Mesh(new THREE.SphereGeometry(13, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfffbe6, fog: false, toneMapped: false }));
@@ -3507,6 +3513,7 @@ export class World {
         new THREE.MeshBasicMaterial({ color: def.light?.sun ?? 0xfff1c4, fog: false, transparent: true, opacity: 0.28, depthWrite: false }));
       glow.position.copy(sunDir);
       this.group.add(glow, disc);
+      this.sunParts = [glow, disc];
     }
 
     if (def.space) this.buildSpaceDetail(rng);

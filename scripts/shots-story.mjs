@@ -85,9 +85,25 @@ try {
   }, [eye, at]);
   const freeCam = () => page.evaluate(() => { window.__filmCam = undefined; document.querySelectorAll("#toast, #shine-pop, #dialog").forEach((t) => (t.style.visibility = "")); });
 
+  // ── the night of the big storm: a brand-new story begins with the storm itself ──
+  const storm = () => page.evaluate(() => window.__gameDebug().storm());
+  let sm = await storm();
+  check(sm.active && sm.bg === "2e384b", "a brand-new story begins with a dark and stormy night on the island", JSON.stringify(sm));
+  const film = await page.evaluate(() => ({ cinema: document.body.classList.contains("cinema"), jump: getComputedStyle(document.getElementById("btn-jump")).visibility, top: getComputedStyle(document.getElementById("hud-top")).visibility }));
+  check(film.cinema && film.jump === "hidden" && film.top === "hidden", "it plays like a little film: black bars, no buttons", JSON.stringify(film));
+  await page.screenshot({ path: shot("storm-1") });
+  for (let i = 0; i < 40 && sm.t < 4.4; i++) { await page.waitForTimeout(150); sm = await storm(); }
+  check(sm.spread > 10, "then a great gust blows the nine lamps off the Lighthouse, far away", `${sm.spread.toFixed(1)} m from the lantern`);
+  await page.screenshot({ path: shot("storm-2") });
+  const mid = await st();
+  check(!mid.open && mid.toasts.some((t) => /WHOOSH/.test(t)), "WHOOSH! (and the story's page waits until the storm is over)", mid.toasts.slice(-2).join(" | "));
+
   // ── chapter 1: the opening page ──
-  let d = await waitFor((x) => x.open, 6000);
+  let d = await waitFor((x) => x.open, 12000);
   check(d.open && d.card === "The Night of the Big Storm", "a new game opens with the story's first page", `${d.card}`);
+  sm = await storm();
+  const after = await page.evaluate(() => document.body.classList.contains("cinema"));
+  check(!sm.active && sm.bg !== "2e384b" && !after, "once the storm has passed, the sky comes back and the buttons too", JSON.stringify(sm));
   const page1 = await page.evaluate(() => ({ lines: document.getElementById("story-lines").textContent, lamps: document.querySelectorAll("#story-lamps .lamp").length, lit: document.querySelectorAll("#story-lamps .lamp.lit").length, go: document.getElementById("story-ok").textContent, verse: document.getElementById("story-verse").textContent }));
   check(/blew the nine lamps/.test(page1.lines) && page1.lamps === 9 && page1.lit === 0 && /help/.test(page1.go) && /Matthew 5:14/.test(page1.verse), "it tells of the storm, shows nine dark lamps and a verse", JSON.stringify(page1).slice(0, 160));
   await page.screenshot({ path: shot("prologue") });
@@ -315,6 +331,12 @@ try {
     const tl = await p9.evaluate(() => document.getElementById("title-story")?.textContent ?? "");
     check(/Lighthouse Lamps: 0 of 9/.test(tl), "the title screen shows how many lamps are home", tl);
     await p9.click("[data-action=play]");
+    // (the storm plays first; a tap on the scene skips it)
+    const stormed = await p9.waitForFunction(() => window.__gameDebug().storm().active, null, { timeout: 15000 }).then(() => true).catch(() => false);
+    await p9.waitForTimeout(700);
+    await p9.mouse.click(500, 330);
+    const skipped = await p9.waitForFunction(() => !window.__gameDebug().storm().active, null, { timeout: 2500 }).then(() => true).catch(() => false);
+    check(stormed && skipped, "a new player's first time begins with the storm, and a tap skips it", `${stormed} ${skipped}`);
     const c9 = await p9.waitForFunction(() => window.__gameDebug().story().open && window.__gameDebug().story().card, null, { timeout: 15000 }).then((h) => h.jsonValue()).catch(() => null);
     check(c9 === "The Night of the Big Storm", "a plain link starts with the first page of the story", c9);
     // the hidden Shine pop-up never catches a tap meant for a button
