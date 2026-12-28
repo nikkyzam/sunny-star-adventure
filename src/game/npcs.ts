@@ -37,11 +37,11 @@ export interface Npc {
 export const HOP_TIME = 0.55;
 
 /** A villager's name tag: job givers wear a briefcase, the kid's friends a heart (on pink), best friends 💖 (on purple). */
-function nameTag(def: NpcDef, friend: boolean, best = false): THREE.Sprite {
-  const text = `${def.job ? "💼 " : ""}${best ? "💖 " : friend ? "❤️ " : ""}${def.name}`;
+function nameTag(def: NpcDef, friend: boolean, best = false, cake = false): THREE.Sprite {
+  const text = `${cake ? "🎂 " : ""}${def.job ? "💼 " : ""}${best ? "💖 " : friend ? "❤️ " : ""}${def.name}`;
   const bg = def.job ? "rgba(41,98,255,0.92)" : best ? "rgba(168,85,247,0.92)" : friend ? "rgba(236,72,153,0.92)" : "rgba(255,169,77,0.92)";
   const tag = makeTextSprite(text, { bg, fg: "#ffffff", size: 44, height: 0.4 });
-  tag.position.y = 2.3;
+  tag.position.y = cake ? 2.85 : 2.3; // (up above the birthday balloons)
   // hidden behind walls and trees like everything else (not drawn through them)
   (tag.material as THREE.SpriteMaterial).depthTest = true;
   tag.scale.multiplyScalar(0.8);
@@ -76,6 +76,8 @@ export class Npcs {
   /** The kid's friends (their name tags wear a heart), and best friends (💖). */
   private friends = new Set<string>();
   private best = new Set<string>();
+  /** Whose birthday it is today (their name tag wears a 🎂). */
+  private cake: string | null = null;
   /** Seconds since the start (for glances), and how fast the kid is going (a running kid gets watched). */
   private clock = 0;
   private kidSpeed = 0;
@@ -85,6 +87,7 @@ export class Npcs {
     this.clear();
     this.friends = new Set(friends ?? []);
     this.best = new Set(best ?? []);
+    this.cake = null;
     this.items = defs.map((def) => ({ def, ...makeVillager(def, this.friends.has(def.name), this.best.has(def.name)), nextLine: 0, met: false }));
     for (const n of this.items) this.group.add(n.p.group);
     // which way each one faces before anyone comes close: toward a neighbour standing near (as if
@@ -157,7 +160,22 @@ export class Npcs {
     if (best) this.best.add(name);
     const n = this.items.find((x) => x.def.name === name);
     if (!n || String(n.tag.userData.text ?? "").includes(best ? "💖" : "❤️")) return;
-    const t = nameTag(n.def, true, best);
+    this.retag(n);
+  }
+
+  /** Today's birthday (a 🎂 on their name tag), or nobody's. */
+  markBirthday(name: string | null): void {
+    const was = this.cake;
+    this.cake = name;
+    for (const nm of new Set([was, name])) {
+      const n = nm ? this.items.find((x) => x.def.name === nm) : undefined;
+      if (n) this.retag(n);
+    }
+  }
+
+  /** A fresh name tag for someone whose heart or cake changed. */
+  private retag(n: Npc): void {
+    const t = nameTag(n.def, this.friends.has(n.def.name), this.best.has(n.def.name), this.cake === n.def.name);
     t.visible = n.tag.visible;
     (t.material as THREE.SpriteMaterial).opacity = (n.tag.material as THREE.SpriteMaterial).opacity;
     disposeSprite(n.tag);

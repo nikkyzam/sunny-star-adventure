@@ -84,7 +84,8 @@ try {
   await talk();
   d = await dbg();
   check("F3a Noah asks for six pairs of animals", d.job?.id === "ark" && d.job.left.length === 6, JSON.stringify(d.job?.left.length));
-  await warp(d.job.left[0].x + 3, d.job.left[0].z + 3);
+  // (a picture from beside the first pair: on the far side from the travel gate, which would open)
+  await warp(d.job.left[0].x + 3, d.job.left[0].z - 3);
   await page.waitForTimeout(1200);
   await page.screenshot({ path: join(ROOT, "verification-shots/72-ark-animals.png") });
   for (const s of d.job.left) {

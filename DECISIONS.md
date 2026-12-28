@@ -3,6 +3,48 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: A villager's birthday, every day (round 24)
+
+- **Why:** a small, warm reason to visit each day that never punishes missing one. Celebrating someone else's day is a lovely thing for a child to practise, and it makes the village feel like real people with lives of their own.
+- **What:**
+  - On each level with three or more ordinary villagers, one of them has a birthday today, picked from the date and the level.
+    - Never a worker, a shopkeeper, a quest giver, Goliath or the boat folk, so their own jobs aren't crowded out.
+  - They hold three balloons (pink, yellow, blue) that bob about, and their name tag wears a 🎂.
+  - Coming within 6 m, they wave and say "🎂 It's my birthday today!", and the 🎉 sticker glows for 10 s.
+    - A friend says it in the same breath: "👋 Hi, Bouncy Bunny! 🎂 It's my birthday today!"
+    - They say it again each time the kid comes back after being more than 15 m away.
+  - Saying 🎉 near them:
+    - they dance and say "🎂 Thank you! Hooray!", then "😊 You made my birthday so happy, Bouncy Bunny!"
+    - confetti in three colours, falling, not flashing
+    - +3 coins, and the toast "🎂 You wished … a happy birthday! +3 "This is the day which the LORD hath made; we will rejoice and be glad in it." (Psalm 118:24)"
+    - It counts once a day for each birthday person; after that they say "🎈 Thank you for my birthday wishes!"
+  - On a birthday, neighbours out visiting choose the birthday villager first (from up to 24 m), and arrive with "🎉 Happy birthday!"; the birthday villager dances and says "😄 Thank you! Come in, come in!".
+  - The Shine book counts 🎂 birthdays.
+- **Also:** when a visitor and the person who lives there are both within talking distance, talking goes to the one who lives there. A visitor standing beside Chief Blaze used to get the kid's hello instead of him, so the kid couldn't ask for the job.
+- **Ethics:** no streaks, no missed-day penalty, nothing to buy; a different villager tomorrow.
+- **Test:** `shots-village.mjs` checks the 🎂 tag and three balloons, the hello and the glowing 🎉, then that 🎉 gives +3 and the Psalm, with a picture. The debug command `birthday-rearm` makes the hello deterministic in the test.
+
+## 2026-12-28: Villagers call the kid by their nickname (round 23)
+
+- **Why:** being known by name is the heart of feeling welcome. The kid already has a game nickname (two words from fixed lists, such as "Bouncy Bunny"), shown on their HUD. Villagers who know the kid now use it.
+- **What:**
+  - Meeting someone for the first time: "👋 Nice to meet you, Bouncy Bunny! …" before their usual first line.
+  - Friends wave with "👋 Hi, Bouncy Bunny!", whether greeting the kid as they come near or waving back.
+  - Best friends say "💖 There you are, Bouncy Bunny!", "💖 I missed you, Bouncy Bunny! …" and "💖 Hello, Bouncy Bunny!".
+- **Safety:** the nickname is only ever the made-up two-word game name; never a real name, and nothing typed.
+- **Test:** `shots-village.mjs` checks a friend from before says hello using a two-word nickname.
+
+## 2026-12-28: The pet says hello to villagers (round 22)
+
+- **Why:** the pet followed the kid everywhere but never met anyone. A dog that trots up to a neighbour for a pat is one of the most real, warm little moments there is.
+- **What:**
+  - When the kid has stood still for 2.5 s within talking distance of a villager, the pet trots over to just in front of them, on the kid's side.
+  - The villager bends down to give it a pat (the pat gesture), says "🐶 Hello, puppy!" (the kid's own pet: "🦊 Hello, fox!", "🐲 Hello, baby dragon!"…) and then "😊 So sweet!".
+  - The pet does its happy spin, then goes back to the kid.
+  - Once per villager per visit.
+- **Not:** during hide and seek, Copy me, Catch me or the pet's sniffing; not to Goliath, boat folk, someone walking somewhere, or someone on a different level.
+- **Test:** `shots-village.mjs` stands by a villager (the kind-word check), then checks the pet's hello and the villager's pat, with a picture.
+
 ## 2026-12-28: The older tests now test the real build
 
 - **Found:** 28 test scripts ignored the `DIST` setting and always loaded an old `dist/` folder from 19 November. So the playtests for jobs, city, faith, the islands, driving, flying, photos and others had been checking a weeks-old game, not what was being shipped.
@@ -11,6 +53,10 @@ without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sun
   - Eleven tests drew the game in software (`swiftshader`). Adventure Island is now too much for that: starting it blocked the page for 20–30 s, and the tests timed out. They now use the real GPU, as the village test always has.
   - `playtest-jobs` stood where the bosses used to live (Chief Blaze has moved to the fire station). It now finds each villager by name, wherever they live.
   - `playtest-faith` once caught the game paused mid-job, and passed when run again. Its failure message now names any open overlay, to pin it down if it comes back.
+- **Later the same day:**
+  - `playtest-quests` moved to the GPU too.
+  - `playtest-faith`'s picture spot moved off the ark's travel gate; landing on the gate opened it and paused the game, which was the mid-job pause.
+  - The village test waits up to 45 s for friends walking home from a far hiding place (it used to give up at 25 s), and walks to where they are.
 - **Checked:** Adventure Island draws about the same as before the villager rounds (~5,800 draw calls; the same frame times on the GPU and with the CPU slowed 4×). The new village life didn't make it heavier.
 
 ## 2026-12-28: The kid comes alive when left standing (round 21)

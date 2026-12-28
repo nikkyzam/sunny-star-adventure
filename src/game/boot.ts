@@ -80,7 +80,7 @@ import { LemonadeQueue } from "./customers";
 import { Toaster } from "./shorefun";
 import { Fireflies } from "./meadowfun";
 import { buildBottle, type Bottle } from "./shorefun";
-import { BOTTLE_BEACHES, BOTTLE_NOTES, Daily, type DailyEvent } from "./surprises";
+import { BOTTLE_BEACHES, BOTTLE_NOTES, Daily, today as dayNumber, type DailyEvent } from "./surprises";
 import { Npcs, HOP_TIME } from "./npcs";
 import { Jobs, JOBS, type Villager } from "./jobs";
 import { Traffic } from "./traffic";
@@ -466,6 +466,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
   /** Villagers who have already said what they've heard about the kid this visit, and a kind word. */
   const newsSaid = new Set<string>();
   const praiseSaid = new Set<string>();
+  /** The kid's game nickname ("Bouncy Bunny": made up from word lists, never a real name). */
+  const kidName = () => nameText(profile.name);
   const PET_NAMES = ["", "puppy", "kitten", "duckling", "baby dragon", "husky puppy", "little lamb", "fox", "bunny", "fawn", "dove", "pony", "turtle", "penguin", "alpaca"];
   const HAT_NAMES = ["cap", "crown", "bunny ears", "wizard hat", "flower crown", "knight's helmet", "sun hat", "big bow", "star crown", "cowboy hat", "sunflower hat", "sailor hat", "top hat"];
   /** Copy me! (follow the leader): a friend who's following does a move, and the kid copies it. */
@@ -505,6 +507,15 @@ export function startGame(canvas: HTMLCanvasElement): void {
   const CHAT = ["😄 Hello!", "🌸 Lovely day!", "🐟 Big fish today!", "🎵 La la la!", "🍎 Yum!", "☀️ So sunny!", "😂 Ha ha!", "🐶 Cute dog!", "🙏 God is good!", "🎈 Fun!"];
   /** Villagers out visiting a neighbour: who they're visiting (that neighbour stays put for them). */
   const visiting = new Map<Npc, Npc>();
+  /**
+   * Whose birthday it is today on this level (balloons, and a 🎂 on their name tag); whether they'll
+   * tell the kid next time they come near (again after the kid has been away), and the balloons.
+   */
+  let birthday: Npc | null = null, birthdayArmed = true, birthdayThanked = false, balloons: THREE.Group | null = null;
+  let balloonKit: { geo: THREE.SphereGeometry; mats: THREE.MeshStandardMaterial[]; string: THREE.LineBasicMaterial } | null = null;
+  /** The kid's pet off to say hello to a villager (and get a pat), and who's had a hello this visit. */
+  let petVisit: { n: Npc; t: number; patT: number } | null = null;
+  const petHello = new Set<string>(), petPatted = new Set<string>();
   /** The kid standing still: how long, when the next little moment comes, and where they're glancing. */
   let idleT = 0, idleNext = 12, idleCount = 0, idleTurn: number | null = null;
   const idleGlance: { at: THREE.Vector3 | null; until: number } = { at: null, until: 0 };
@@ -787,6 +798,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       { icon: "🙈", n: n("hideSeek"), label: "hide and seek" },
       { icon: "🙌", n: n("copyGames"), label: "Copy me" },
       { icon: "😆", n: n("tagGames"), label: "Catch me" },
+      { icon: "🎂", n: n("birthdays"), label: "birthdays" },
       { icon: "⛵", n: n("beaconTotal"), label: "boats home" },
       { icon: "🧰", n: jobsDone, label: "jobs done" },
       { icon: "⭐", n: daily, label: "Daily Stars" },
@@ -3238,6 +3250,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
     if (humansPending) swapInHumans();
     npcs.build(world.def.npcs ?? [], world.def.spawn, storage.get<string[]>("friends", []), storage.get<string[]>("bestFriends", []));
+    pickBirthday();
     jobs.clear();
     hud.setJob(null);
     pet.setKind(profile.pet);
@@ -4143,8 +4156,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
   // ── Villagers ────────────────────────────────────────────────────────────
   function talk(): void {
     if (!sm.is("playing") || players[0].riding || storm.active) return;
-    const npc = npcs.nearest(players[0].pos);
+    let npc = npcs.nearest(players[0].pos);
     if (!npc) return;
+    // (someone just visiting doesn't get the hello meant for the one who lives there, such as a boss with a job)
+    if (npc.away?.mode === "visit" || npc.away?.mode === "chat") npc = npcs.items.find((n) => !n.away && !n.fallen && n.p.pos.distanceTo(players[0].pos) < 2.6) ?? npc;
     const said = npcs.talk(npc);
     let text = said.text;
     const sells = npc.def.sells;
@@ -4190,6 +4205,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       const chat = weatherLine(npc.def.name) ?? story.rumor(npc.def.name) ?? kidNews(npc.def.name) ?? kidPraise(npc.def.name);
       if (chat) text = chat;
     }
+    if (said.firstTime && text === said.text) text = `👋 Nice to meet you, ${kidName()}! ${text}`;
     hud.showDialog(said.name, text);
     audio.sfx("talk");
     if (!said.firstTime) return;
@@ -4580,6 +4596,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
   // ── Villagers who answer the kid's stickers ──────────────────────────
   /** A villager answers in a sticker bubble over their head (lifted above an umbrella). */
+  /** The last few things villagers said in their bubbles (for tests). */
+  const saidLog: string[] = [];
   function npcSay(n: Npc, text: string): void {
     let e = npcBubbles.get(n);
     if (!e || e.g !== n.p.group) {
@@ -4587,8 +4605,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
       e = { b: new Bubble(n.p.group, 2.85), g: n.p.group };
       npcBubbles.set(n, e);
     }
-    e.b.y = n.p.underUmbrella ? 3.75 : 2.85;
+    e.b.y = n.p.underUmbrella ? 3.75 : n === birthday ? 3.35 : 2.85;
     e.b.say(text);
+    saidLog.push(`${n.def.name}: ${text}`);
+    if (saidLog.length > 30) saidLog.shift();
   }
 
   function later(s: number, fn: () => void): void {
@@ -4748,10 +4768,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
     near.forEach((n, j) => later(0.25 + j * 0.18, () => {
       if (em === "👋") {
         n.p.reach(null, "wave");
-        if (j < 2) npcSay(n, friends.has(n.def.name) ? "👋 Hi, friend!" : "👋 Hi!");
+        if (j < 2) npcSay(n, friends.has(n.def.name) ? `👋 Hi, ${kidName()}!` : "👋 Hi!");
       } else if (em === "🎉") {
         n.p.dance();
-        if (j < 3) npcSay(n, "🎉 Yay!");
+        if (n === birthday) birthdayParty(n);
+        else if (j < 3) npcSay(n, "🎉 Yay!");
       } else if (em === "⭐" && j < 2) {
         npcSay(n, j ? "😮 Ooh!" : "⭐ Wow!");
       }
@@ -4797,11 +4818,13 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if ((forceVisit || (!visitsOff && Math.random() < 0.16)) && visiting.size < 2) {
       for (const v of [...far].sort(() => Math.random() - 0.5)) {
         if (staysPut(v) || (!forceVisit && elapsed - (visitedAt.get(v.def.name) ?? -999) < 75)) continue;
-        const pal = npcs.items.find((o) => {
+        const near = (o: Npc, most: number) => {
           if (o === v || !idle(o) || Math.abs(o.p.pos.y - v.p.pos.y) > 1.2 || o.p.pos.distanceTo(k) < 9) return false;
           const d = o.p.pos.distanceTo(v.p.pos);
-          return d > 5 && d < 16;
-        });
+          return d > 5 && d < most;
+        };
+        // (on someone's birthday, the neighbours drop round to see them)
+        const pal = (birthday && near(birthday, 24) ? birthday : null) ?? npcs.items.find((o) => near(o, 16));
         if (!pal) continue;
         // (to just short of them, as people stand to talk)
         const to = pal.p.pos.clone().sub(v.p.pos);
@@ -4834,6 +4857,125 @@ export function startGame(canvas: HTMLCanvasElement): void {
       later(0.7, () => npcSay(n, a));
       later(2.2, () => npcSay(pal, b));
     } else n.p.eat(); // a snack or a drink
+  }
+
+  /** One villager a day, on each level with a few people about, has a birthday (picked from the date). */
+  function pickBirthday(): void {
+    balloons?.traverse((o) => { if (o instanceof THREE.Line) o.geometry.dispose(); });
+    birthday = null;
+    balloons = null;
+    birthdayArmed = true;
+    birthdayThanked = false;
+    const who = npcs.items.filter((n) => !n.def.boat && !n.def.scale && !n.def.job && !n.def.sells && !n.def.quest);
+    if (who.length < 3) return;
+    const n = who[(dayNumber() * 7 + levelIdx * 13) % who.length];
+    birthday = n;
+    npcs.markBirthday(n.def.name);
+    balloons = makeBalloons();
+    n.p.group.add(balloons);
+  }
+
+  /** Three balloons on strings, held at the side (they bob about in the breeze). */
+  function makeBalloons(): THREE.Group {
+    balloonKit ??= {
+      geo: new THREE.SphereGeometry(0.2, 16, 12),
+      mats: [0xff6b9d, 0xffd93d, 0x4dabf7].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, metalness: 0.05 })),
+      string: new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }),
+    };
+    const kit = balloonKit;
+    const g = new THREE.Group();
+    g.userData.shared = true; // (the villagers' clean-up leaves the shared balloon parts alone)
+    const knot = new THREE.Vector3(0.42, 0.95, 0.08);
+    [[0.6, 2.05, -0.12], [0.86, 2.25, 0.1], [0.58, 2.4, 0.14]].forEach((t, i) => {
+      const b = new THREE.Mesh(kit.geo, kit.mats[i]);
+      b.scale.set(1, 1.18, 1);
+      b.position.set(t[0], t[1], t[2]);
+      b.castShadow = true;
+      b.userData.base = b.position.clone();
+      b.userData.phase = i * 2.1;
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([knot, new THREE.Vector3(t[0], t[1] - 0.24, t[2])]), kit.string);
+      b.userData.line = line;
+      g.add(b, line);
+    });
+    return g;
+  }
+
+  function updateBalloons(): void {
+    if (!balloons || !birthday) return;
+    balloons.visible = !birthday.fallen;
+    if (!birthday.p.group.visible || !birthday.p.near) return;
+    for (const o of balloons.children) {
+      const base = o.userData.base as THREE.Vector3 | undefined;
+      if (!base) continue;
+      const ph = o.userData.phase as number;
+      o.position.set(base.x + Math.sin(elapsed * 0.9 + ph) * 0.05, base.y + Math.sin(elapsed * 1.4 + ph) * 0.04, base.z + Math.cos(elapsed * 0.8 + ph) * 0.05);
+      const pos = (o.userData.line as THREE.Line).geometry.attributes.position as THREE.BufferAttribute;
+      pos.setXYZ(1, o.position.x, o.position.y - 0.24, o.position.z);
+      pos.needsUpdate = true;
+    }
+  }
+
+  function wishedToday(name: string): boolean {
+    const w = storage.get<{ day: number; names: string[] }>("birthdayWished", { day: -1, names: [] });
+    return w.day === dayNumber() && Array.isArray(w.names) && w.names.includes(name);
+  }
+
+  /** 🎉 glows for a while: that's how to say happy birthday. */
+  function birthdayHint(): void {
+    if (copy || tag || seek) return;
+    hud.hintButton(4);
+    later(10, () => { if (!copy && !tag) hud.hintButton(null); });
+  }
+
+  /** The kid said 🎉 to someone on their birthday: a little party (once a day each, +3). */
+  function birthdayParty(n: Npc): void {
+    if (wishedToday(n.def.name)) {
+      later(0.4, () => npcSay(n, "🎈 Thank you for my birthday wishes!"));
+      return;
+    }
+    const d = dayNumber();
+    const w = storage.get<{ day: number; names: string[] }>("birthdayWished", { day: -1, names: [] });
+    storage.set("birthdayWished", { day: d, names: w.day === d && Array.isArray(w.names) ? [...w.names, n.def.name] : [n.def.name] });
+    storage.set("birthdays", storage.get<number>("birthdays", 0) + 1);
+    hud.hintButton(null);
+    later(0.4, () => npcSay(n, "🎂 Thank you! Hooray!"));
+    later(2.4, () => npcSay(n, `😊 You made my birthday so happy, ${kidName()}!`));
+    [0xff6b9d, 0xffd93d, 0x4dabf7].forEach((c, j) => later(0.3 + j * 0.35, () => particles.burst(n.p.pos.x, n.p.pos.y + 2.2, n.p.pos.z, c, 18, 3.5, 1.0, 4)));
+    earn(3);
+    hud.setCoins(bank);
+    audio.sfx("win");
+    hud.showToast(`🎂 You wished ${n.def.name} a happy birthday! +3 "This is the day which the LORD hath made; we will rejoice and be glad in it." (Psalm 118:24)`);
+  }
+
+  /**
+   * The kid stands a while with a villager (talking, or just being there): their pet trots over to
+   * say hello, and the villager bends down to give it a pat. Once per villager per visit.
+   */
+  function updatePetVisit(dt: number): void {
+    const k = players[0];
+    if (!petVisit) {
+      if (!pet.active || idleT < 2.5 || seek || copy || tag || (sniff && elapsed < sniff.until)) return;
+      const n = npcs.nearest(k.pos);
+      if (!n || n.fallen || n.away || n.def.scale || n.def.boat || petHello.has(n.def.name) || Math.abs(n.p.pos.y - k.pos.y) > 1) return;
+      petHello.add(n.def.name);
+      petVisit = { n, t: 0, patT: -1 };
+      return;
+    }
+    const v = petVisit, n = v.n;
+    v.t += dt;
+    const gp = pet.group.position;
+    if (v.patT < 0 && Math.hypot(gp.x - n.p.pos.x, gp.z - n.p.pos.z) < 1.1) {
+      v.patT = v.t;
+      n.p.reach(gp.clone().setY(gp.y + 0.45), "pat");
+      petPatted.add(n.def.name);
+      const pi = profile.pet;
+      npcSay(n, `${PETS[pi] ?? "🐾"} Hello, ${PET_NAMES[pi] || "little one"}!`);
+      later(1.7, () => npcSay(n, "😊 So sweet!"));
+      pet.cheer();
+      audio.sfx("pet");
+    }
+    // back to the kid after the pat (or if it never got there, or the kid's gone off)
+    if ((v.patT >= 0 && v.t - v.patT > 2.8) || v.t > 7 || n.away || k.pos.distanceTo(n.p.pos) > 8) petVisit = null;
   }
 
   /**
@@ -4897,9 +5039,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
     const a = CHAT[Math.floor(Math.random() * CHAT.length)];
     let b = CHAT[Math.floor(Math.random() * CHAT.length)];
     if (b === a) b = "😄 Ha ha!";
-    npcSay(n, "👋 Hello, neighbour!");
-    later(0.6, () => pal.p.reach(null, "wave"));
-    later(1.6, () => npcSay(pal, "😄 Come in, come in!"));
+    const bday = pal === birthday;
+    npcSay(n, bday ? "🎉 Happy birthday!" : "👋 Hello, neighbour!");
+    later(0.6, () => (bday ? pal.p.dance() : pal.p.reach(null, "wave")));
+    later(1.6, () => npcSay(pal, bday ? "😄 Thank you! Come in, come in!" : "😄 Come in, come in!"));
     later(3.2, () => npcSay(n, a));
     later(4.8, () => npcSay(pal, b));
   }
@@ -4927,13 +5070,13 @@ export function startGame(canvas: HTMLCanvasElement): void {
             // (busy at work, or no straight way over: a big wave instead)
             n.turnTo = Math.atan2(k.x - n.p.pos.x, k.z - n.p.pos.z);
             n.p.reach(null, "wave");
-            npcSay(n, "💖 Hello, best friend!");
+            npcSay(n, `💖 Hello, ${kidName()}!`);
             break;
           }
           parade.follow(n, line);
           n.away = parade.walkOf(n);
           bestRun.add(n);
-          npcSay(n, "💖 There you are!");
+          npcSay(n, `💖 There you are, ${kidName()}!`);
           audio.sfx("buddy");
           break;
         }
@@ -4943,15 +5086,35 @@ export function startGame(canvas: HTMLCanvasElement): void {
         if (n.p.pos.distanceTo(k) > 2.8) continue;
         bestRun.delete(n);
         n.p.reach(null, "wave");
-        hud.showDialog(n.def.name, "💖 I missed you! I'm so glad you came back. Shall we play a game together?");
+        hud.showDialog(n.def.name, `💖 I missed you, ${kidName()}! I'm so glad you came back. Shall we play a game together?`);
       }
       if (friends.length) {
         for (const n of npcs.items) {
           if (greeted.has(n.def.name) || n.fallen || n.p.pos.distanceToSquared(k) > 36 || !friends.includes(n.def.name)) continue;
           greeted.add(n.def.name);
           n.p.reach(null, "wave");
-          npcSay(n, "👋 Hi, friend!");
+          if (n === birthday && birthdayArmed && !wishedToday(n.def.name)) {
+            birthdayArmed = false;
+            npcSay(n, `👋 Hi, ${kidName()}! 🎂 It's my birthday today!`);
+            birthdayHint();
+          } else npcSay(n, `👋 Hi, ${kidName()}!`);
           break;
+        }
+      }
+    }
+    // the birthday villager tells the kid as they come near (again after the kid has been away)
+    if (birthday && greetT === 0) {
+      const b = birthday, k = players[0].pos, d2 = b.p.pos.distanceToSquared(k);
+      if (d2 > 15 * 15) birthdayArmed = true;
+      else if (birthdayArmed && d2 < 36 && Math.abs(b.p.pos.y - k.y) < 3 && !b.fallen && !b.away && !copy && !tag && !seek && sm.is("playing")) {
+        birthdayArmed = false;
+        const thanks = wishedToday(b.def.name);
+        if (!thanks || !birthdayThanked) {
+          b.turnTo = Math.atan2(k.x - b.p.pos.x, k.z - b.p.pos.z);
+          b.p.reach(null, "wave");
+          npcSay(b, thanks ? "🎈 Thank you for my birthday wishes!" : "🎂 It's my birthday today!");
+          if (thanks) birthdayThanked = true;
+          else birthdayHint();
         }
       }
     }
@@ -5147,6 +5310,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   function startTag(): void {
     const fol = parade.following.slice(0, 3);
     if (!fol.length) return;
+    hud.hintButton(null);
     const k = players[0];
     lastGame = "tag";
     tag = { t: 0, centre: k.pos.clone(), runners: fol.map((n) => ({ n, caught: false, chased: 0, puff: false, re: 0, call: 3 })) };
@@ -5246,6 +5410,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   function startCopy(): void {
     const fol = parade.following;
     if (!fol.length) return;
+    hud.hintButton(null);
     lastGame = "copy";
     copy = { leaders: fol.slice(0, 3), round: -1, move: null, phase: "intro", t: 0, got: 0, miss: 0, again: false, last: null, note: "" };
     npcSay(fol[0], "🙌 Copy me!");
@@ -5464,6 +5629,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
     visiting.clear();
     visitedAt.clear();
     bestRun.clear();
+    petVisit = null;
+    petHello.clear();
+    petPatted.clear();
     forceVisit = false;
     parade.clear();
     for (const e of parade.events) e.who.away = undefined;
@@ -6414,6 +6582,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       k.lookTarget = target;
     }
     updateIdle(dt);
+    updateBalloons();
     if (traffic.cars.length) {
       // city cars wait for kids and rides in front of them
       const blockers = players.map((p) => (p.riding ? (rideOf(p)?.pos ?? p.pos) : p.pos));
@@ -6482,6 +6651,12 @@ export function startGame(canvas: HTMLCanvasElement): void {
       trail.update(dt, k.pos.x, k.pos.y, k.pos.z, k.group.visible);
       // (sniffing out a hider: run toward them a few metres at a time, so the pet never jumps there)
       let px = k.pos.x, pz = k.pos.z;
+      if (petVisit && !mine && !(sniff && elapsed < sniff.until)) {
+        // (to just in front of the villager, on the kid's side)
+        const n = petVisit.n, dx = k.pos.x - n.p.pos.x, dz = k.pos.z - n.p.pos.z, dl = Math.hypot(dx, dz) || 1;
+        px = n.p.pos.x + (dx / dl) * 0.75;
+        pz = n.p.pos.z + (dz / dl) * 0.75;
+      }
       if (sniff && elapsed < sniff.until && !mine) {
         const gp = pet.group.position, dx = sniff.x - gp.x, dz = sniff.z - gp.z, dl = Math.hypot(dx, dz) || 1;
         const m = Math.min(dl, 8) / dl;
@@ -6493,7 +6668,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
           audio.sfx("pet");
         }
       }
-      pet.update(dt, elapsed, mine ? ft.x : px, petGroundY(pet.group.position.x, pet.group.position.z, k.pos.y), mine ? ft.z : pz, mine ? ft.reach : sniff && elapsed < sniff.until ? 1.2 : undefined);
+      pet.update(dt, elapsed, mine ? ft.x : px, petGroundY(pet.group.position.x, pet.group.position.z, k.pos.y), mine ? ft.z : pz, mine ? ft.reach : sniff && elapsed < sniff.until ? 1.2 : petVisit ? 0.15 : undefined);
+      if (!mine) updatePetVisit(dt);
       const kn = world.kennels[0];
       if (kn) {
         const bis = ft && dog === biscuit;
@@ -7760,6 +7936,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (cmd === "sniff" && seek?.phase === "seek") { seek.t = 36; seek.sniffAt = -99; }
       if (cmd === "visit" && !visiting.size) { forceVisit = true; lifeT = 0; } // (one already under way will do)
       if (cmd === "visits-off" || cmd === "visits-on") visitsOff = cmd === "visits-off";
+      if (cmd === "birthday-rearm") birthdayArmed = true;
       const k = players[0].pos;
       return {
         followers: parade.followers,
@@ -7773,6 +7950,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
         copyGames: storage.get("copyGames", 0), lastGame,
         tag: tag ? { t: tag.t, centre: tag.centre.toArray(), runners: tag.runners.map((r) => ({ name: r.n.def.name, caught: r.caught, mode: parade.walkOf(r.n)?.mode ?? null, at: r.n.p.pos.toArray(), tired: r.chased > 5 })) } : null,
         tagGames: storage.get("tagGames", 0),
+        birthday: birthday?.def.name ?? null, balloons: balloons ? balloons.children.filter((o) => o instanceof THREE.Mesh).length : 0, birthdays: storage.get("birthdays", 0),
+        said: saidLog.slice(),
+        petVisit: petVisit ? { who: petVisit.n.def.name, patted: petVisit.patT >= 0 } : null, petHello: [...petHello], petPatted: [...petPatted],
         friendPlays: storage.get("friendPlays", {}), bestFriends: storage.get("bestFriends", []),
         visits: [...visiting].map(([a, b]) => ({ who: a.def.name, to: b.def.name, mode: parade.walkOf(a)?.mode ?? null, at: a.p.pos.toArray(), pal: b.p.pos.toArray(), home: [a.def.x, a.def.y, a.def.z] })),
         villagers: npcs.items.map((n) => ({ name: n.def.name, tag: n.tag.userData.text, at: n.p.pos.toArray(), home: [n.def.x, n.def.y, n.def.z], d: n.p.pos.distanceTo(k), can: staysPut(n) === null, away: !!n.away, gesture: n.p.debugGesture() })),

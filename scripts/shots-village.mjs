@@ -156,6 +156,50 @@ try {
         said = await page.evaluate(() => document.getElementById("dialog-text")?.textContent ?? "");
       }
       check(/lovely|sweet|love your|splendid/i.test(said), "villagers notice the kid's pet or hat (a kind word)", `${who.name}: ${said}`);
+      // standing there a while: the pet trots over to say hello, and gets a pat
+      let seen = false, w = null;
+      const tp = Date.now();
+      while (Date.now() - tp < 9000) {
+        w = await vg(page);
+        if (w.villagers.find((x) => x.name === who.name)?.gesture === "pat" && w.petPatted.includes(who.name)) {
+          seen = true;
+          await page.screenshot({ path: shot("pet-pat") });
+          break;
+        }
+        if (w.petPatted.includes(who.name)) break;
+        await page.waitForTimeout(120);
+      }
+      check(w.petPatted.includes(who.name), "the pet trots over to say hello, and the villager gives it a pat", `${who.name}: ${w.petPatted.includes(who.name) ? "patted" : "no pat"}${seen ? " (picture)" : ""} · hello ${JSON.stringify(w.petHello)}`);
+    }
+  }
+
+  // ── a birthday: one villager a day has balloons and 🎂 on their name tag; 🎉 wishes them happy birthday ──
+  {
+    const bv = await vg(page);
+    const bn = bv.birthday;
+    const b = bv.villagers.find((x) => x.name === bn);
+    check(!!b && /🎂/.test(b.tag) && bv.balloons === 3, "one villager has a birthday today (🎂 on their name tag, balloons)", `${bn}: ${b?.tag} · ${bv.balloons} balloons`);
+    if (b && !b.away) {
+      const c0 = (await dbg(page)).bank;
+      await vg(page, "birthday-rearm");
+      await warp(page, b.at[0] + 1.6, b.at[2], b.at[1] + 0.4);
+      await page.waitForTimeout(1300);
+      const hinted = await page.evaluate(() => document.querySelectorAll("#sticker-bar button")[4]?.classList.contains("hint") ?? false);
+      const told = (await vg(page)).said.filter((x) => x.startsWith(`${bn}:`)).pop() ?? "";
+      check(/birthday/.test(told) && hinted, "they say it's their birthday as the kid comes near, and 🎉 glows", `${told} · 🎉 ${hinted ? "glows" : "doesn't glow"}`);
+      await press(page, "Digit5");
+      await page.waitForTimeout(1600);
+      const after = await dbg(page);
+      check(after.bank - c0 >= 3 && after.toasts.some((t) => /Psalm 118:24/.test(t)), "saying 🎉 wishes them a happy birthday (+3, Psalm 118:24)", `+${after.bank - c0}`);
+      for (let i = 0; i < 20 && (await page.evaluate(() => document.getElementById("toast")?.classList.contains("show"))); i++) await page.waitForTimeout(250);
+      const bb = (await vg(page)).villagers.find((x) => x.name === bn);
+      const kb = await dbg(page);
+      // (from beside the kid, a little back, so the balloons and the 🎂 tag are in the picture)
+      const ex = kb.px - bb.at[0], ez = kb.pz - bb.at[2], el = Math.hypot(ex, ez) || 1;
+      await lookAt(page, [bb.at[0] + (ex / el) * 4.2 + (ez / el) * 1.4, bb.at[1] + 2.4, bb.at[2] + (ez / el) * 4.2 - (ex / el) * 1.4], [bb.at[0], bb.at[1] + 1.8, bb.at[2]], 50);
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: shot("birthday") });
+      await freeCam(page);
     }
   }
 
@@ -173,6 +217,9 @@ try {
   /** Walk the kid (in small steps) to 1.6 m short of a villager's spot. */
   const walkTo = async (to) => {
     const k = await dbg(page);
+    // (to wherever they are now: usually home)
+    const at = (await vg(page)).villagers.find((x) => x.name === to.name)?.at ?? to.home;
+    to = { ...to, home: at };
     const dx = to.home[0] - k.px, dz = to.home[2] - k.pz, dl = Math.hypot(dx, dz);
     const n = Math.max(1, Math.ceil((dl - 1.6) / 1.5));
     for (let i = 1; i <= n; i++) {
@@ -327,7 +374,8 @@ try {
     const tw = Date.now();
     // (neighbours out visiting don't count: just the three)
     const three = [best.a.name, b1.name, b2.name];
-    while (Date.now() - tw < 25000 && (await vg(page)).walks.some((w) => three.includes(w.name))) await page.waitForTimeout(500);
+    // (a long way from a far hiding place takes a while, at a stroll)
+    while (Date.now() - tw < 45000 && (await vg(page)).walks.some((w) => three.includes(w.name))) await page.waitForTimeout(500);
     await page.waitForTimeout(400);
     await press(page, "Digit3");
     await walkTo(b1);
@@ -335,6 +383,11 @@ try {
     await walkTo(b2);
     await press(page, "Digit3");
     await page.waitForTimeout(1200);
+    {
+      const g3 = await vg(page), k3 = await dbg(page);
+      const where = three.map((nm) => { const x = g3.villagers.find((y) => y.name === nm); const w = g3.walks.find((y) => y.name === nm); return `${nm} ${w ? w.mode : "home"} ${x ? Math.hypot(x.at[0] - k3.px, x.at[2] - k3.pz).toFixed(1) : "?"} m${x?.gesture ? ` (${x.gesture})` : ""}`; });
+      check(g3.followers === 3, "the three come along again for the next game", `${g3.followers} following · ${where.join(" · ")} · said ${g3.said.slice(-4).join(" | ")}`);
+    }
 
     // 🙌 Copy me!: the game button takes turns, so after hide and seek it offers Copy me
     let cd = await dbg(page);
@@ -544,6 +597,8 @@ try {
     await warp(p2, a.home[0] + 1.6, a.home[2], a.home[1] + 0.4);
     await p2.waitForTimeout(800);
     const g = await vg(p2);
+    const hiText = g.said.filter((x) => x.startsWith(`${a.name}:`)).pop() ?? "";
+    check(/Hi, [A-Z][a-z]+ [A-Z][a-z]+!/.test(hiText), "a friend says hello by the kid's nickname", hiText || "(nothing said)");
     check(g.greeted.includes(a.name) && g.villagers.find((x) => x.name === a.name)?.gesture === "wave", "a friend from before waves hello", `${a.name}: greeted ${g.greeted.join(",")}, ${g.villagers.find((x) => x.name === a.name)?.gesture}`);
     const btn = await p2.$$("#sticker-bar button");
     check(btn.length >= 7, "the sticker bar has all seven buttons on a phone", `${btn.length}`);

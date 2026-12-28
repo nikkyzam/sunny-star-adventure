@@ -19,7 +19,7 @@ const server = createServer(async (req, res) => {
 });
 await new Promise((r) => server.listen(0, r));
 const port = server.address().port;
-const browser = await chromium.launch({ args: ["--no-sandbox", "--use-gl=swiftshader"] });
+const browser = await chromium.launch({ args: ["--no-sandbox", "--use-angle=metal", "--enable-gpu"] });
 const errors = [];
 const only = process.argv[2] ? process.argv[2].split(",").map(Number) : null;
 let failed = 0;
