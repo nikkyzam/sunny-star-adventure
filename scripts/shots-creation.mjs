@@ -61,11 +61,9 @@ async function partA() {
   await warp(-3, -13.2);
   b = await until((x) => x.met > 0, 15000);
   const id = Object.keys(b.got)[0];
-  let d = await dbg();
-  check(b.met >= 1 && d.toasts.some((t) => /You met the .*first page of your Creation Book/.test(t)) && d.coins > c0 && await page.isVisible("#hud-creation"), "come near an animal and you meet it: the first page", `${id} · ${d.toasts.filter((t) => /You met/.test(t)).pop()}`);
+  let d;
   // watching: it gets curious, and comes closer to a child who stands still; moving off too soon does not count
   b = await until((x) => x.watching, 9000);
-  const far0 = b.near[0].d;
   await page.waitForTimeout(500);
   const hush = await page.evaluate(() => document.getElementById("seek-small").textContent);
   await page.screenshot({ path: shot("watching") });
@@ -78,9 +76,14 @@ async function partA() {
   check(/Watching the/.test(hush) && early, "stand still and it says to hush; walk off too soon and nothing is lost, nothing is learned", hush);
   b = await until((x) => Object.values(x.got).some((v) => v & 2), 15000);
   const seen = Object.entries(b.got).find(([, v]) => v & 2)?.[0];
+  await page.waitForTimeout(600);
   d = await dbg();
   check(!!seen, "stand still long enough and it teaches you its secret", d.toasts[d.toasts.length - 1]);
   check(d.hearts === 3, "and nothing bumps into a child who is watching", `${d.hearts} hearts`);
+  // (it waits until the day's first message has been read)
+  await page.waitForFunction(() => window.__gameDebug().toasts.some((t) => /You met/.test(t)), null, { timeout: 12000 }).catch(() => {});
+  d = await dbg();
+  check(b.met >= 1 && d.toasts.some((t) => /You met the .*first page of your Creation Book/.test(t)) && d.coins > c0 && await page.isVisible("#hud-creation"), "come near an animal and you meet it: the first page", `${id} · ${d.toasts.filter((t) => /You met/.test(t)).pop()}`);
   // a kind thing: a ride together (donkeys, horses and alpacas are for riding; the others are patted)
   let patted = null;
   for (let i = 0; i < 24 && !patted; i++) {

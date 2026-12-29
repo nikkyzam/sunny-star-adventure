@@ -12,6 +12,7 @@ without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sun
 - A 🐾 appears at the top once there is a creature in the book. A step pays 2 coins, a whole page 5, the whole book 50.
 - **At a horse, donkey or alpaca the button is for riding,** so for those three a ride together is how you make friends (a child could never have patted one).
 - **King James wording everywhere.** Families are promised King James verses, but 25 of the short sayings around the game were in modern wording, which can belong to a publisher. All are now King James, the title screen's too ("Ye shine as lights in the world"). The memory-verse library was already right. `check-verses.mjs` goes over all 206 quotations in a second and stops at modern words. It is a safety net: somebody should still check them against a printed Bible.
+- The book waits its turn to speak: at first "You met the Sea turtle!" pushed "the eggs are hatching!" off the screen.
 - **Found while looking at the pictures:** in the alpacas' field the hot-air balloon stood between the camera and the child and filled the whole screen. It now goes see-through whenever it is in the way. And you hop *on* a horse or a bike, not *in*.
 - A bouncy slime patrolled straight through that field and bumped whoever stood still in it. It has moved, and nothing bumps a child who is quietly watching a creature.
 - **Test:** `shots-creation.mjs`.

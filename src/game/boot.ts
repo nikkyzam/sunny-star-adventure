@@ -1153,7 +1153,20 @@ export function startGame(canvas: HTMLCanvasElement): void {
   // ── the Creation Book (creation.ts): creatures to meet, watch and befriend ──
   const creation = new CreationBook();
   const drawCreation = (): void => hud.setCreation(CREATURES.map((c) => ({ id: c.id, icon: c.icon, name: c.name, where: c.where, secret: c.secret, kind: c.kind, steps: c.steps.map((s) => ({ step: s, done: creation.has(c.id, s) })) })));
-  /** Something new for the book: say so, with a coin or two. */
+  /**
+   * What the book has to say waits its turn: whatever else is being said (the eggs are hatching! the hens come
+   * running!) is read to the end first, and its own messages each get a few seconds.
+   */
+  const bookSays: string[] = [];
+  let bookSaid = "", bookSaidAt = -9;
+  function sayBook(): void {
+    if (!bookSays.length) return;
+    if (hud.toastShowing && (hud.toastLog[hud.toastLog.length - 1] !== bookSaid || elapsed - bookSaidAt < 3.2)) return;
+    bookSaid = bookSays.shift()!;
+    bookSaidAt = elapsed;
+    hud.showToast(bookSaid);
+  }
+  /** Something new for the book: a coin or two, and a word about it. */
   function creationNews(f: Found | null): void {
     if (!f) return;
     const { c } = f;
@@ -1163,12 +1176,12 @@ export function startGame(canvas: HTMLCanvasElement): void {
     audio.sfx(f.whole ? "win" : f.step === "watch" ? "powerup" : "star");
     const p = players[0];
     particles.burst(p.pos.x, p.pos.y + 1.7, p.pos.z, 0x9be38f, f.whole ? 24 : 12, 3, 0.9, 4);
-    if (f.all) { hud.showToast('🐾 The whole Creation Book! +50 coins "And God saw every thing that he had made, and, behold, it was very good." (Genesis 1:31)'); return; }
+    if (f.all) { bookSays.push('🐾 The whole Creation Book! +50 coins "And God saw every thing that he had made, and, behold, it was very good." (Genesis 1:31)'); return; }
     const page = f.whole ? ` That's the ${c.name}'s whole page! 🌟` : "";
-    if (f.step === "watch") hud.showToast(`${c.icon} ${c.secret}${page}`);
-    else if (f.step === "friend") hud.showToast(`${c.icon} You made a friend: the ${c.name}!${page || " It's in your Creation Book 🐾"}`);
-    else if (f.first) hud.showToast(`${c.icon} You met the ${c.name}! It's the first page of your Creation Book 🐾. Now stand still and watch it quietly…`);
-    else hud.showToast(`${c.icon} You met the ${c.name}!${page || (c.steps.includes("watch") ? " Stand still and watch it quietly to learn its secret." : "")}`);
+    if (f.step === "watch") bookSays.push(`${c.icon} ${c.secret}${page}`);
+    else if (f.step === "friend") bookSays.push(`${c.icon} You made a friend: the ${c.name}!${page || " It's in your Creation Book 🐾"}`);
+    else if (f.first) bookSays.push(`${c.icon} You met the ${c.name}! It's the first page of your Creation Book 🐾. Now stand still and watch it quietly…`);
+    else bookSays.push(`${c.icon} You met the ${c.name}!${page || (c.steps.includes("watch") ? " Stand still and watch it quietly to learn its secret." : "")}`);
   }
   const friendOf = (id: CreatureId): void => creationNews(creation.mark(id, "friend"));
   let natureT = 0, peekT = 0;
@@ -1197,6 +1210,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if ((natureT += dt) < 0.25) return;
     const step = natureT;
     natureT = 0;
+    if (sm.is("playing") && !partyOn()) sayBook();
     const p = players[0];
     const busy = !sm.is("playing") || partyOn() || p.riding || storm.active || beacon.active || !!seek || !!tag || !!copy || !!selfie;
     if (busy) { if (creation.watching) hud.showSeek(null); creation.rest(); return; }
