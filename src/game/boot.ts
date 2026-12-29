@@ -47,6 +47,7 @@ import { MAX_KIDS as DEVICE_KIDS } from "./storage";
 import { cloud, backupText, restoreText, showCode, cleanCode } from "./cloud";
 import { StarTrail, type Tile } from "./startrail";
 import { Derby } from "./derby";
+import { HelperStar } from "./helperstar";
 import { CreationBook, CREATURES, type CreatureId, type Found } from "./creation";
 import { SportsDay, GAMES, GAME_NAME, GAME_ICON, type Game } from "./sportsday";
 import { Herds, loadCarKit, RIDE_EMOJI } from "./critters";
@@ -192,6 +193,7 @@ declare global {
       trail: (cmd?: string, a?: number, b?: string) => Record<string, unknown> | null;
       derby: (k?: number, s?: number, d?: number) => Record<string, unknown> | null;
       creation: () => Record<string, unknown>;
+      helper: () => Record<string, unknown> | null;
       groundAt: (x: number, z: number) => number | null;
       solidAt: (x: number, z: number) => number | null;
     };
@@ -3455,6 +3457,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
   let friend: { look: Look; hat: number; name: string } | null = null;
   /** What to call them in Sports Day: their nicknames if both are kids of this device, or Player 1 and 2. */
   const playerName = (k: number): string => (friend ? (k === 0 ? nameText(profile.name) : friend.name) : `Player ${k + 1}`);
+  /** Player 2 as a little flying star (helperstar.ts), for somebody much younger; or an ordinary child (null). */
+  let helper: HelperStar | null = null;
+  let helperNext = false;
+  /** The star is out (not put away for a party game, when player 2 is a child like any other). */
+  const starOut = (): boolean => !!helper && !partyOn();
   /** Two children: a coloured name tag each, the same colour as their stick on a touch screen. */
   const twoTags: THREE.Sprite[] = [];
 
@@ -3464,6 +3471,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     }
     for (const t of twoTags) disposeSprite(t);
     twoTags.length = 0;
+    helper?.dispose();
+    helper = null;
     for (const b of blobs) scene.remove(b);
     for (const b of bubbles) b.clear();
     players.length = 0;
@@ -3495,7 +3504,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
       scene.add(blob);
     }
     input.setTwo(coop);
-    hud.setTwo(coop);
+    hud.setTwo(coop, coop && helperNext);
+    if (coop && helperNext) helper = new HelperStar(scene, world, "Helper Star");
   }
 
   function loadLevel(i: number): void {
@@ -3761,7 +3771,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     hud.setPlayingUi(true);
     audio.startMusic();
     audio.sfx("ui");
-    if (onTouch()) hud.showToast(coop ? `👈 ${playerName(0)}: the blue side · ${playerName(1)}: the orange side 👉` : "👈 Left thumb moves · JUMP is on the right 👉");
+    if (coop && helper) hud.showToast(`🌟 The Helper Star flies beside you! ${onTouch() ? "The orange side steers it, and CLOUD makes" : "The arrow keys fly it, and Enter makes"} a little cloud to stand on.`);
+    else if (onTouch()) hud.showToast(coop ? `👈 ${playerName(0)}: the blue side · ${playerName(1)}: the orange side 👉` : "👈 Left thumb moves · JUMP is on the right 👉");
     dailyGift();
     // the garden grew while they were away: say so once they've settled in
     drawCreation();
@@ -3817,7 +3828,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (p) particles.burst(p.pos.x, p.pos.y + 1.6, p.pos.z, 0xffd93d, 24, 3, 0.9, 4);
       hud.showToast(`🎁 Daily surprise! +${coins} coins${streak > 1 ? ` · ${streak} days in a row!` : ""} Today's verse: "${v.text}" (${v.ref})`);
     };
-    window.setTimeout(surprise, onTouch() ? 3200 : 1200);
+    window.setTimeout(surprise, players.length > 1 ? 7500 : onTouch() ? 3200 : 1200); // (two of them: who has which side comes first)
   }
 
   function saveProgress(): void {
@@ -4301,16 +4312,17 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if (!sm.is("title") || connecting) return;
     const box = document.getElementById("two-list");
     const others = kidSlots().filter((s) => s !== storage.slot);
-    const begin = (two: boolean, slot: number | null): void => {
+    const begin = (two: boolean, slot: number | null, star = false): void => {
       teachOpen = false;
       friend = null;
+      helperNext = star;
       if (two && slot !== null) {
         const f = storage.peek<Partial<Record<keyof Look | "hat" | "name", unknown>>>(slot, "profile", {});
         friend = { look: safeLook(f), hat: safeHat(f.hat), name: nameText(safeName(f.name)) };
       }
       if (why === "sports") startSports(two); else startRun(startLevel(), true);
     };
-    if (!box || (why === "play" && !others.length)) { begin(true, null); return; }
+    if (!box) { begin(true, null); return; }
     teachOpen = true; // (Back goes to the title screen)
     const chip = (id: string, face: string, name: string, sub: string, go: () => void) => {
       const b = document.createElement("button");
@@ -4327,6 +4339,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if (why === "sports") list.push(chip("one", "🏃", "Just me", "against three young athletes", () => begin(false, null)));
     for (const s of others) { const r = kidReport(s); list.push(chip(`kid${s}`, r.hat || r.pet || "🙂", `Me and ${r.name}`, "two of us, on this device", () => begin(true, s))); }
     list.push(chip("friend", "👫", "Me and a friend", "two of us, on this device", () => begin(true, null)));
+    if (why === "play") list.push(chip("helper", "🌟", "Me and a Helper Star", "for a little one: flies, can't fall, makes clouds", () => begin(true, null, true)));
     box.replaceChildren(...list);
     const title = document.getElementById("two-title"), sub = document.getElementById("two-sub");
     if (title) title.textContent = why === "sports" ? "🎉 Who's playing?" : "Who's playing with you? 👥";
@@ -8181,7 +8194,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
     // two on one touch screen have no hand free to look round: the camera turns gently the way they are both walking
     if (players.length > 1 && !partyOn() && document.body.classList.contains("touch")) {
-      const vx = (players[0].vel.x + players[1].vel.x) / 2, vz = (players[0].vel.z + players[1].vel.z) / 2;
+      const k = helper ? 1 : 2, vx = (players[0].vel.x + players[1].vel.x) / k, vz = (players[0].vel.z + players[1].vel.z) / k;
       const side = vx * Math.cos(camYaw) - vz * Math.sin(camYaw); // (how fast the pair moves to the right of the picture)
       camYaw -= THREE.MathUtils.clamp(side, -6, 6) * 0.14 * dt;
     }
@@ -8261,6 +8274,23 @@ export function startGame(canvas: HTMLCanvasElement): void {
     // on the Star Trail nobody walks about: JUMP throws the die, and the game moves the players
     // (and in the derby it hops the cart)
     const onTrail = upThere();
+    if (helper && players[1]) {
+      const p = players[1], out = starOut();
+      if (out && !helper.shown) helper.join(players[0]);
+      helper.shown = out;
+      if (out) {
+        // (the child player 2 would be is put away: nothing can bump it, and it opens no doors)
+        p.riding = true;
+        p.group.visible = false;
+        const a = axesOf(1);
+        if (helper.update(dt, players[0], a.wishX, a.wishZ, jump2Now)) {
+          audio.sfx("pop");
+          particles.burst(helper.pos.x, helper.pos.y - 0.6, helper.pos.z, 0xffffff, 8, 2, 0.5, 3);
+        }
+        p.pos.set(helper.pos.x, helper.pos.y - 0.8, helper.pos.z);
+        p.vel.set(0, 0, 0);
+      } else if (p.riding && !upThere()) { p.riding = false; p.group.visible = true; }
+    }
     if (starTrail?.here) { if (jumpNow) starTrail.press(0); if (jump2Now) starTrail.press(1); }
     else if (derby?.active) { if (jumpNow) derby.press(0); if (jump2Now) derby.press(1); }
     for (let i = 0; i < players.length; i++) {
@@ -8392,6 +8422,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (buddies.has("bunny")) handlePickupAt(p.pos, 3.2, "coin");
       handlePickupAt(p.pos, 1.3, "balloon", p);
     }
+    if (starOut()) handlePickupAt(players[1].pos, 1.5); // (the Helper Star gathers things too)
     for (const v of rides) {
       if (!v.group.visible || !v.occupied) continue;
       handlePickupAt(v.pos, 2.0, "coin");
@@ -8942,7 +8973,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
     // co-op: stay together — long separation teleports the straggler
     // (not during Sports Day: a race is allowed to spread out)
-    if (players.length > 1 && !partyOn()) {
+    if (players.length > 1 && !partyOn() && !helper) {
       const p1 = players[0], q = players[1];
       const sep = Math.hypot(p1.pos.x - q.pos.x, p1.pos.z - q.pos.z);
       if (input.consumeAction("KeyT")) {
@@ -8987,7 +9018,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     const focus = scratch.set(0, 0, 0);
     let sep = 0;
     // (taking turns at the long jump, it watches the one who is jumping)
-    const only = sports?.star ?? null;
+    // (and with a Helper Star, player 1: the star is never far off)
+    const only = sports?.star ?? (starOut() ? 0 : null);
     for (const p of players) {
       focus.x += p.pos.x;
       focus.y += p.pos.y;
@@ -9176,6 +9208,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       return derby?.debug() ?? null;
     },
     creation: () => ({ ...creation.debug(), near: creaturesNear(players[0].pos).sort((a, b) => a.d - b.d).slice(0, 5) }),
+    helper: () => helper?.debug() ?? null,
     trail: (cmd?: string, a?: number, b?: string) => {
       // (tests: "ask" the die for a number, "set" what is on a tile)
       if (cmd === "ask" && a !== undefined) starTrail?.ask(a);

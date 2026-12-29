@@ -158,7 +158,7 @@ async function partB() {
   await page.tap("[data-action=play2]");
   const cards = await page.$$eval("[data-two]", (l) => l.map((b) => b.innerText.replace(/\n/g, " ")));
   await page.screenshot({ path: shot("who") });
-  check(cards.length === 2 && cards.some((c) => /Me and Sunny Otter/.test(c)), "2 Players asks who: another kid on this device can play as themselves", cards.join(" | "));
+  check(cards.length === 3 && cards.some((c) => /Me and Sunny Otter/.test(c)) && cards.some((c) => /Helper Star/.test(c)), "2 Players asks who: another kid on this device can play as themselves", cards.join(" | "));
   await page.tap("[data-two=kid1]");
   await playing();
   let d = await dbg();

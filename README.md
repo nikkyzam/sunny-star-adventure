@@ -18,7 +18,8 @@ bright worlds, helps the people there, learns Bible verses and brings the lamps 
 - **Our own characters:** every person has a round head with a drawn face that blinks, talks,
   smiles and looks sad (`src/game/starhead.ts`).
 - **Two on one device:** half a tablet each (a stick and a jump button of their own), one keyboard, or two
-  game controllers (`src/game/input.ts`, `src/game/gamepad.ts`).
+  game controllers (`src/game/input.ts`, `src/game/gamepad.ts`). For a very young second player there is the
+  Helper Star, who flies, can't fall and makes clouds to stand on (`src/game/helperstar.ts`).
 - **Baby Play:** a separate gentle toy for babies and toddlers, with a timer and a lock (`src/baby/`).
 - **For grown-ups:** up to four kids per device, a progress page behind a sum, a backup file,
   an optional cloud backup (`src/game/kids.ts`, `src/game/cloud.ts`), verse classes for teachers.
@@ -27,7 +28,7 @@ bright worlds, helps the people there, learns Bible verses and brings the lamps 
 
 **What is in the box**
 - About 51,000 lines of TypeScript (Three.js, React, Vite). No game engine licence to pay.
-- 86 automated tests that play the real game in a browser (`scripts/shots-*.mjs`,
+- 87 automated tests that play the real game in a browser (`scripts/shots-*.mjs`,
   `scripts/playtest-*.mjs`). Each prints PASS or FAIL lines and saves pictures to
   `verification-shots/`.
 - A page for parents that works as a product page, a privacy page, a share-preview picture and

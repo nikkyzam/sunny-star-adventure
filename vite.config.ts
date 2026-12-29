@@ -39,7 +39,11 @@ function licenses(): Plugin {
       const modules = path.join(__dirname, "node_modules");
       for (const dir of [...dirs.values()]) {
         const deps = (JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")) as { dependencies?: Record<string, string> }).dependencies ?? {};
-        for (const d of Object.keys(deps)) if (!dirs.has(d) && existsSync(path.join(modules, d, "package.json"))) dirs.set(d, path.join(modules, d));
+        for (const d of Object.keys(deps)) {
+          // (its own copy first: another package may have a different version of it at the top)
+          const at = [path.join(dir, "node_modules", d), path.join(modules, d)].find((q) => existsSync(path.join(q, "package.json")));
+          if (at && !dirs.has(d)) dirs.set(d, at);
+        }
       }
       if (dirs.has("three") && existsSync(path.join(modules, "meshoptimizer"))) dirs.set("meshoptimizer", path.join(modules, "meshoptimizer"));
       const parts = [...dirs].sort(([a], [b]) => a.localeCompare(b)).map(([name, dir]) => {

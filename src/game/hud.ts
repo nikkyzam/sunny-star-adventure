@@ -348,8 +348,10 @@ export class Hud {
   }
 
   /** Two children share this device: on a touch screen each half gets a stick and a jump button (index.css). */
-  setTwo(on: boolean): void {
+  setTwo(on: boolean, star = false): void {
     document.body.classList.toggle("two", on);
+    this.jump2Btn.textContent = star ? "☁️ CLOUD" : "⬆ JUMP";
+    this.jump2Btn.setAttribute("aria-label", star ? "Helper Star: make a cloud" : "Player 2: jump");
     this.layoutTop();
     this.jump2Held = false;
   }

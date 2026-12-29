@@ -40,6 +40,7 @@ await page.goto(`http://127.0.0.1:${port}/?story=0`, { waitUntil: "networkidle" 
 await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 8000 });
 await page.waitForTimeout(400);
 await page.click('[data-action="play2"]');
+await page.click('[data-two="friend"]'); // (it asks who is playing)
 await page.waitForTimeout(2600);
 await page.keyboard.down("ArrowRight");
 await page.waitForTimeout(500);

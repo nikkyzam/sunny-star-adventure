@@ -3,6 +3,17 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-29: The Helper Star, for a much younger brother or sister (round 56)
+
+- **Why:** the last idea from the round 54 look: a helper's part. "2 Players" needed two children who could both run, jump and keep up. A three-year-old falls in the sea, loses the hearts, and spoils it for both.
+- **Player 2 can be a little flying star** (`helperstar.ts`). It can't fall, be hurt or get lost: it floats beside player 1, never more than a few metres off. The camera stays with player 1.
+- **Its one button makes a little cloud:** a step up where there is ground, a bridge where there is not (a gap, the sea). Three at a time; each melts after a while, never from under anybody's feet. It gathers coins and stars by touching them.
+- So the small one can only ever help, and the big one has a reason to say thank you. It works the other way round too: an older child as the star, making a way for a little one.
+- In the party games player 2 is a child like any other; afterwards the star is back.
+- "2 Players" now always asks who is playing (before, only when other kids were saved on the device).
+- **Fewer packages:** the project's starting template had installed five that nothing used (a 2D game engine, a physics engine, icons, two test tools), about 200 MB. Gone; the built game is the same, byte for byte.
+- **Test:** `shots-helper.mjs`, with keys and with fingers on a tablet.
+
 ## 2026-12-29: The Creation Book, and every verse in King James wording (round 55)
 
 - **Why:** the second idea from round 54: discovering creatures with no way to fail. The worlds were already full of animals with real habits; nothing asked a child to look at them.
