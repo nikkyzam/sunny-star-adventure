@@ -1,9 +1,63 @@
 # Shine Like Stars ⭐🪂
 
-A cheerful 3D platformer for kids, playable in the browser. Guide a little adventurer across
-floating sky islands, a big Toy City, snowy Frosty Mountain and sunny Bubbly Beach — collect
-every golden star, ride party balloons, adopt animal buddies, drive the car, parachute off the
-tower, and **play online with friends**!
+A safe 3D Bible adventure for children, playable in the browser on a tablet, a phone or a
+computer. A storm has blown the Lighthouse's nine lamps all over the world: a child explores
+bright worlds, helps the people there, learns Bible verses and brings the lamps home.
+
+**Play it:** https://nikkyzam.github.io/sunny-star-adventure/ ·
+**Baby Play:** https://nikkyzam.github.io/sunny-star-adventure/#/baby ·
+**For parents:** https://nikkyzam.github.io/sunny-star-adventure/parents.html
+
+## At a glance (for a buyer or a new developer)
+
+**What it is**
+- 17 worlds, one story through all of them, six "find what was lost" quests, 13 jobs with their
+  own little stories, a daily challenge, pets, a wardrobe, villagers who make friends, write
+  letters and need cheering up.
+- **Our own characters:** every person has a round head with a drawn face that blinks, talks,
+  smiles and looks sad (`src/game/starhead.ts`).
+- **Baby Play:** a separate gentle toy for babies and toddlers, with a timer and a lock (`src/baby/`).
+- **For grown-ups:** up to four kids per device, a progress page behind a sum, a backup file,
+  an optional cloud backup (`src/game/kids.ts`, `src/game/cloud.ts`), verse classes for teachers.
+- **Safe by design:** no accounts, no real names, no typed chat, nothing to buy, ads off,
+  King James verses, public-domain songs. The rules are in `public/privacy.html`.
+
+**What is in the box**
+- About 47,000 lines of TypeScript (Three.js, React, Vite). No game engine licence to pay.
+- 75 automated tests that play the real game in a browser (`scripts/shots-*.mjs`,
+  `scripts/playtest-*.mjs`). Each prints PASS or FAIL lines and saves pictures to
+  `verification-shots/`.
+- A page for parents that works as a product page, a privacy page, a share-preview picture and
+  six store screenshots (`scripts/make-store-shots.mjs` remakes them).
+- Deploys by itself: every push to `main` builds and publishes to GitHub Pages.
+
+**Where to read more**
+| File | What it tells you |
+| --- | --- |
+| `DECISIONS.md` | Every design decision, newest first, with the reason. Start here. |
+| `MONETIZATION.md` | Ways to sell it or earn from it, and the checklist before charging. |
+| `FIREBASE.md` | Turning on the cloud backup (two values to set). |
+| `public/parents.html`, `public/privacy.html` | What families are told. |
+
+**Running the tests**
+```bash
+npm run build                               # → dist/
+DIST=dist node scripts/shots-village.mjs    # one test; PASS/FAIL lines, pictures in verification-shots/
+```
+Run them one at a time, on a computer that isn't busy: they replay timed key presses and touches,
+so a heavily loaded machine makes them time out.
+
+**Rights**
+- The code is the owner's.
+- The body models, animals, vehicles and many world models are by Quaternius and others under
+  CC0 (public domain); the credits are at the foot of `public/parents.html`. The heads, faces,
+  hair and all of Baby Play's characters are drawn by this project's own code.
+- Songs are public-domain tunes; Bible text is the King James Version.
+
+**Not done yet (honest list)**
+- The cloud backup has only been tested against a stand-in for Firebase, never a real project.
+- No native app-store builds: it is a web app that can be installed to a home screen.
+- English only.
 
 ## Play with friends online 🌐
 
