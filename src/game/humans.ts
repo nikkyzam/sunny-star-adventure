@@ -209,7 +209,9 @@ function regionOf(bone: string): number {
 
 /** Which regions each piece covers, per style. Hips and chest are always covered. */
 /** `overlap`: the top also covers the waistband, outside the bottoms (no skin showing between them). */
-const STYLE_PIECES: Record<number, { part: "top" | "bottom" | "shoes"; regions: number[]; inflate: number; overlap?: boolean }[]> = {
+/** `shape`: dungarees come up over the tummy to a straight edge ("bib"), with a strap over each shoulder. */
+type Shape = "bib" | "strapL" | "strapR";
+const STYLE_PIECES: Record<number, { part: "top" | "bottom" | "shoes"; regions: number[]; inflate: number; overlap?: boolean; shape?: Shape }[]> = {
   0: [
     { part: "top", regions: [R_TORSO, R_UPPERARM, R_LOWERARM], inflate: 0.024, overlap: true },
     { part: "bottom", regions: [R_PELVIS, R_THIGH, R_CALF], inflate: 0.019 },
@@ -226,7 +228,9 @@ const STYLE_PIECES: Record<number, { part: "top" | "bottom" | "shoes"; regions: 
   ],
   3: [
     { part: "top", regions: [R_TORSO, R_UPPERARM, R_LOWERARM], inflate: 0.018 },
-    { part: "bottom", regions: [R_PELVIS, R_THIGH, R_CALF], inflate: 0.021 },
+    { part: "bottom", regions: [R_PELVIS, R_THIGH, R_CALF, R_TORSO], inflate: 0.032, shape: "bib" },
+    { part: "bottom", regions: [R_TORSO, R_UPPERARM], inflate: 0.031, shape: "strapL" },
+    { part: "bottom", regions: [R_TORSO, R_UPPERARM], inflate: 0.031, shape: "strapR" },
     { part: "shoes", regions: [R_FOOT], inflate: 0.02 },
   ],
 };
@@ -264,7 +268,21 @@ function childShape(gltf: GLTF, mesh: THREE.SkinnedMesh, regions: Uint8Array, gi
   const bump = (h: number, mid: number, w: number) => { const t = (h - mid) / w; return Math.abs(t) >= 1 ? 0 : 0.5 + 0.5 * Math.cos(t * Math.PI); };
   const pos = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
   const v = new THREE.Vector3(), rel = new THREE.Vector3();
-  const chest = girl ? 0.72 : 0.3, hips = girl ? 0.13 : 0.05, seat = girl ? 0.3 : 0.12;
+  // a child's chest: one gentle curve from the tummy to the collarbone, the same for girls and boys.
+  // The curve is measured on the body itself (how far forward it comes at the tummy and just under the
+  // neck, and how wide it is), and nothing on the front of the chest comes further forward than that.
+  // (Only squashing the grown-up base body's bust left its outline there.)
+  let tummy = 0, top = 0, wide = 0;
+  for (let i = 0; i < pos.count; i++) {
+    if (regions[i] !== R_TORSO) continue;
+    rel.fromBufferAttribute(pos, i).sub(pelvis);
+    const h = rel.dot(up) / H, f = rel.dot(fwd), sd = Math.abs(rel.dot(side));
+    if (h > 0.4 && h < 0.52) wide = Math.max(wide, sd);
+    if (sd > 0.12 * H) continue;
+    if (h > 0.24 && h < 0.4) tummy = Math.max(tummy, f);
+    if (h > 0.86 && h < 0.98) top = Math.max(top, f);
+  }
+  const chest = girl ? 0.05 : 0.12, hips = girl ? 0.13 : 0.05, seat = girl ? 0.5 : 0.36;
   for (let i = 0; i < pos.count; i++) {
     const r = regions[i];
     if (r !== R_TORSO && r !== R_PELVIS && r !== R_THIGH) continue;
@@ -273,7 +291,15 @@ function childShape(gltf: GLTF, mesh: THREE.SkinnedMesh, regions: Uint8Array, gi
     const h = rel.dot(up) / H, f = rel.dot(fwd), sd = rel.dot(side);
     let df = 0, ds = 0;
     // a flatter chest (the front of the ribcage and the bust), most at bust height
-    if (f > 0 && r === R_TORSO) df -= f * chest * bump(h, 0.64, 0.38);
+    if (f > 0 && r === R_TORSO) {
+      df -= f * chest * bump(h, 0.64, 0.38);
+      if (tummy > 0 && top > 0 && wide > 0) {
+        const most = THREE.MathUtils.lerp(tummy, top, THREE.MathUtils.smoothstep(h, 0.32, 0.92))
+          * Math.max(0.42, Math.sqrt(Math.max(0, 1 - (sd / (wide * 1.12)) ** 2)));
+        const w = THREE.MathUtils.smoothstep(h, 0.2, 0.34) * (1 - THREE.MathUtils.smoothstep(h, 0.92, 1.04));
+        if (f + df > most) df += (most - (f + df)) * 0.95 * w;
+      }
+    }
     // a smaller bottom
     if (f < 0) df -= f * seat * bump(h, -0.1, 0.3);
     // narrower hips
@@ -500,13 +526,33 @@ function waistBand(bk: BodyKit, src: THREE.BufferGeometry): { up: THREE.Vector3;
   return Number.isFinite(band) ? { up, band } : null;
 }
 
-function cutsFor(bk: BodyKit, src: THREE.BufferGeometry, want: Set<number>, overlap: boolean, underTop: boolean): Cut[] {
+function cutsFor(bk: BodyKit, src: THREE.BufferGeometry, want: Set<number>, overlap: boolean, underTop: boolean, shape?: Shape): Cut[] {
   const cuts: Cut[] = [];
+  if (shape) {
+    const up = bodyUp(bk), hip = bonePos(bk, "pelvis"), neck = bonePos(bk, "neck_01"), l = bonePos(bk, "thigh_l"), r = bonePos(bk, "thigh_r");
+    if (up && hip && neck && l && r) {
+      const H = neck.distanceTo(hip), torso = new Set([R_TORSO]);
+      if (shape === "bib") cuts.push({ p: hip.clone().addScaledVector(up, H * 0.55), n: up.clone().negate(), regions: torso, reach: 0 });
+      else {
+        // a band of the body's own surface, front, over the shoulder and down the back (the patch where
+        // the shoulder becomes the arm belongs to it too, or its edge is ragged there)
+        torso.add(R_UPPERARM);
+        const out = l.clone().sub(r);
+        out.addScaledVector(up, -out.dot(up)).normalize().multiplyScalar(shape === "strapL" ? 1 : -1);
+        cuts.push({ p: hip.clone().addScaledVector(out, H * 0.17), n: out.clone(), regions: torso, reach: 0 });
+        cuts.push({ p: hip.clone().addScaledVector(out, H * 0.255), n: out.clone().negate(), regions: torso, reach: 0 });
+        cuts.push({ p: hip.clone().addScaledVector(up, H * 0.5), n: up.clone(), regions: torso, reach: 0 });
+        return cuts;
+      }
+    }
+  }
   const wb = overlap || underTop ? waistBand(bk, src) : null;
   if (wb) {
     const { up, band } = wb;
     {
-      const trunk = new Set([R_TORSO, R_PELVIS]);
+      // (and the thighs: on the girl's body they reach up past the waistband at the hips, and left out
+      // of the cut they took ragged bites from the hem)
+      const trunk = new Set([R_TORSO, R_PELVIS, R_THIGH]);
       if (overlap) cuts.push({ p: up.clone().multiplyScalar(band - 0.015), n: up.clone(), regions: trunk, reach: 0.15 });
       // (the trousers keep their own waist edge, out of sight under the top: cut straight too, their
       // new edge points bent a little differently from the body under them and skin showed through)
@@ -523,19 +569,19 @@ function cutsFor(bk: BodyKit, src: THREE.BufferGeometry, want: Set<number>, over
     }
   };
   limb("lowerarm", "hand", 0.9, R_LOWERARM, R_SKIN);      // long sleeves
-  limb("upperarm", "lowerarm", 0.55, R_UPPERARM, R_LOWERARM); // short sleeves
+  limb("upperarm", "lowerarm", 0.55, R_UPPERARM, R_LOWERARM); // short sleeves (straps have returned by now)
   limb("calf", "foot", 0.93, R_CALF, R_FOOT);              // trouser legs
   limb("thigh", "calf", 0.72, R_THIGH, R_CALF);            // shorts
   return cuts;
 }
 
 /** `underTop`: these are trousers or shorts under a top that overlaps them (their waist is cut too). */
-function shell(bk: BodyKit, src: THREE.BufferGeometry, regions: number[], inflate: number, overlap = false, underTop = false): THREE.BufferGeometry {
+function shell(bk: BodyKit, src: THREE.BufferGeometry, regions: number[], inflate: number, overlap = false, underTop = false, shape?: Shape): THREE.BufferGeometry {
   const want = new Set(regions);
   const pos = src.getAttribute("position"), uv = src.getAttribute("uv");
   const si = src.getAttribute("skinIndex"), sw = src.getAttribute("skinWeight");
   const idx = src.getIndex()!;
-  const cuts = cutsFor(bk, src, want, overlap, underTop);
+  const cuts = cutsFor(bk, src, want, overlap, underTop, shape);
   const V0 = new THREE.Vector3();
   const at = (i: number) => V0.set(pos.getX(i), pos.getY(i), pos.getZ(i));
   // does this cut apply to vertex i (its region, and for a limb, the right arm or leg)?
@@ -679,7 +725,7 @@ function outfitFor(bk: BodyKit, style: number) {
     const src = findBodyMesh(bk.gltf.scene).geometry;
     const pieces = STYLE_PIECES[style] ?? STYLE_PIECES[0];
     const topOverlaps = pieces.some((p) => p.overlap);
-    o = pieces.map((p) => ({ geo: shell(bk, src, p.regions, p.inflate, p.overlap, topOverlaps && p.part === "bottom"), part: p.part }));
+    o = pieces.map((p) => ({ geo: shell(bk, src, p.regions, p.inflate, p.overlap, topOverlaps && p.part === "bottom", p.shape), part: p.part }));
     bk.outfits.set(style, o);
   }
   return o;

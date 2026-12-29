@@ -3,6 +3,14 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-29: Children who are shaped like children; neat hems; real dungarees (round 50)
+
+- **Why:** in the sharper picture the girl still had a grown woman's outline (the base model is an adult; its bust was squashed, not gone), and her shirt had a ragged hem. Not right for a children's game.
+- **One child's shape for girls and boys:** the front of the chest is now a single gentle curve from tummy to collarbone, measured on the body itself, and nothing comes further forward. A flatter seat too.
+- **Straight hems on the girl's shirts:** the cut along the waist left out the triangles where her thighs reach up at the hips.
+- **Dungarees** were trousers with a gap of skin at the waist. They now come up over the tummy, with a strap over each shoulder.
+- **Test:** `shots-bodies.mjs` films every outfit on both, front, back and running, on one sheet.
+
 ## 2026-12-29: A cleaner, sharper picture, up to Ultra HD (round 49)
 
 - **Asked for:** "can the whole game look cleaner like UHD or something".
