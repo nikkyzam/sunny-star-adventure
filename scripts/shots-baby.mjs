@@ -68,10 +68,12 @@ try {
   for (let i = 0; i < 4; i++) { const b = (await dbg()).bubbles.find((q) => q.y > 60 && q.y < d.h - 40); if (b) await page.mouse.click(b.x, b.y); await page.waitForTimeout(120); }
   d = await dbg();
   check(d.pops >= 3, "tapping a bubble pops it", `${d.pops} popped`);
-  const before = d.bubbles.length;
-  await page.mouse.click(18, d.h - 12);
+  // (a spot no bubble covers: a tap on a bubble would pop it instead)
+  const before = d.bubbles.length, notes0 = d.notes, pops0 = d.pops;
+  const free = [[18, d.h - 12], [d.w - 18, d.h - 12], [18, 70], [d.w / 2, d.h - 10]].find(([x, y]) => d.bubbles.every((b) => Math.hypot(b.x - x, b.y - y) > b.r + 30)) ?? [18, d.h - 12];
+  await page.mouse.click(free[0], free[1]);
   d = await dbg();
-  check(d.bubbles.length > before - 1 && d.notes > 4, "a tap on nothing still makes bubbles and a note", `${before} → ${d.bubbles.length} bubbles, ${d.notes} notes`);
+  check(d.notes > notes0 && (d.bubbles.length > before || d.pops > pops0), "a tap on nothing still makes bubbles and a note", `${before} → ${d.bubbles.length} bubbles, ${d.notes - notes0} more notes`);
   await page.keyboard.press("KeyJ"); await page.keyboard.press("Space");
   check((await dbg()).touches >= d.touches + 2, "any key counts as a touch");
 

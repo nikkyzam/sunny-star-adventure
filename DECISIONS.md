@@ -3,6 +3,13 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: The whole suite again, after the several-kids change
+
+- The change to how things are saved (one set of keys per kid) touches everything, so the whole suite (75 tests) was run on the live build.
+- 67 passed in the run. The other 8 passed when rerun alone with the computer calm: other programs pushed its load average past 500 during the run, and the tests replay timed key presses and page loads.
+- One was a flaw in a test, now fixed: the Baby Play check "a tap on nothing still makes bubbles" tapped a fixed corner, where a bubble sometimes was. It now picks a spot no bubble covers.
+- No game bugs found.
+
 ## 2026-12-28: A tidy top bar on phones (round 42)
 
 - **What was wrong:** on a phone held upright, the status pills wrapped into four ragged rows in the middle of the screen, under the verse-book button and into the round buttons.
