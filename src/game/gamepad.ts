@@ -154,7 +154,7 @@ export class Pads {
       else if (d && (this.dirT -= dt) <= 0) { this.dirT = NEXT_REPEAT; this.step(all, d); }
     }
     if (press.has(B.down)) this.at?.click();
-    else if (press.has(B.right)) (root.querySelector<HTMLElement>("[data-action=back], .sticker-close, [data-paint=done]") ?? null)?.click();
+    else if (press.has(B.right)) (root.querySelector<HTMLElement>("[data-action=back], [data-action=games-close], [data-action=travel-close], .sticker-close, [data-paint=done]") ?? null)?.click();
     else if (press.has(B.start) && this.ctx.paused()) this.ctx.input.press("Escape");
   }
 

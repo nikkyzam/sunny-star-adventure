@@ -56,7 +56,8 @@ async function on(name, options, touch) {
   check(fits, `${name}: starts, and Play is on the screen`, `${((Date.now() - t0) / 1000).toFixed(1)} s`);
   await press("[data-action=sports]");
   await press("[data-two=one]");
-  await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 45000 });
+  await page.waitForFunction(() => document.getElementById("ov-games").style.display === "flex", null, { timeout: 45000 }); // (the list of games opens by itself)
+  await press("[data-action=games-close]");
   await page.waitForTimeout(3000);
   const pos = () => page.evaluate(() => { const d = window.__gameDebug(); return { x: d.px, y: d.py, z: d.pz, gfx: d.gfx, sports: d.sports()?.state }; });
   const a = await pos();

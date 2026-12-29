@@ -1,5 +1,5 @@
 /**
- * partygames.ts — four more games for Sports Day (sportsday.ts runs the day: the countdown, the places,
+ * partygames.ts — five more games for Sports Day (sportsday.ts runs the day: the countdown, the places,
  * the points and the mats; each game here looks after its own few minutes).
  *
  *  - **The Sack Race:** hop to the finish in a sack. Every press of JUMP is one hop.
@@ -7,6 +7,9 @@
  *  - **Colour Mats:** Coach calls a colour (then a picture); run to that mat before the whistle.
  *  - **The Lost Sheep:** lambs have wandered all over the field. Touch one and it follows; lead it home
  *    to your own fold. "Rejoice with me; for I have found my sheep which was lost." (Luke 15:6)
+ *  - **Pass the Lamp:** everybody on one team, with one lamp. Its flame sinks while one person holds it, and
+ *    only being passed on makes it bright again. Light the eight posts together. Nobody wins alone, and
+ *    nobody loses. "Let your light so shine before men." (Matthew 5:16)
  *
  * They are kind, like the rest of Sports Day: a fall costs a moment, never the game.
  */
@@ -38,6 +41,8 @@ export interface PartyGame {
   readonly say: string;
   /** The best score is the lowest (a race against the clock) or the highest. */
   readonly lowWins: boolean;
+  /** Everybody plays on one team: they all share first place, however it went. */
+  readonly together?: boolean;
   /** Everybody to their places. */
   setup(h: PartyHost): void;
   /** Every step: `clock` is null while it counts down, then the seconds since GO. Everybody's score once it is over. */
@@ -513,7 +518,142 @@ class LostSheep implements PartyGame {
   debug(): Record<string, unknown> { return { lambs: this.lambs.map((l) => ({ at: [+l.x.toFixed(2), +l.z.toFixed(2)], with: l.with, home: l.home })), folds: this.folds.map((f) => [f.x, f.z]), score: this.score.slice() }; }
 }
 
-export type PartyId = "sack" | "egg" | "mats" | "sheep";
+// ── Pass the Lamp ──────────────────────────────────────────────────────────
+const POSTS = 8, FLAME = 6.5, LAMP_TIME = 80;
+interface Post { x: number; z: number; glass: THREE.MeshStandardMaterial; lit: boolean }
+
+class PassTheLamp implements PartyGame {
+  readonly say = '🪔 Pass the Lamp! We are all one team. The flame gets small if you hold it too long: run to a friend to pass it on, and light all the lamp posts together!';
+  readonly lowWins = false;
+  readonly together = true;
+  private kit = new Kit();
+  private posts: Post[] = [];
+  private next = 0;
+  private holder = 0;
+  private last = -1;
+  private flame = FLAME;
+  private since = 0;       // seconds since it was last passed
+  private out = 0;         // seconds until a flame that went out is burning again
+  private lamp!: THREE.Group;
+  private fire!: THREE.Mesh;
+  private fireM!: THREE.MeshStandardMaterial;
+  private ring!: THREE.Mesh;
+  private think = 0;
+  private passes = 0;
+  private litBy = 0;       // posts lit since the holder got it (an athlete passes it on after one)
+  private shown = 0;
+
+  setup(h: PartyHost): void {
+    const cx = h.fx - 0.5, cz = h.fz - 1.3, wood = this.kit.mat(0x6a4a33), cap = this.kit.mat(0x3d3f52);
+    const pole = this.kit.own(new THREE.CylinderGeometry(0.07, 0.1, 1.7, 10)), lid = this.kit.own(new THREE.ConeGeometry(0.3, 0.22, 10)), ball = this.kit.own(new THREE.SphereGeometry(0.24, 18, 14));
+    for (let i = 0; i < POSTS; i++) {
+      // (each one is across the field from the one before, so there is always somebody nearer to pass to)
+      const a = ((i * 3) % POSTS) / POSTS * Math.PI * 2 + 0.2, x = cx + Math.cos(a) * 9, z = cz + Math.sin(a) * 6.1, y = h.ctx.ground(x, z);
+      const glass = this.kit.mat(0x9aa0b4, { emissive: 0xffc640, emissiveIntensity: 0, roughness: 0.35 });
+      const p = this.kit.add(h.group, new THREE.Mesh(pole, wood)); p.position.set(x, y + 0.85, z); p.castShadow = true;
+      const g = this.kit.add(h.group, new THREE.Mesh(ball, glass)); g.position.set(x, y + 1.88, z);
+      const l = this.kit.add(h.group, new THREE.Mesh(lid, cap)); l.position.set(x, y + 2.18, z);
+      this.posts.push({ x, z, glass, lit: false });
+    }
+    // where to go now: a bright ring round the next post
+    this.ring = this.kit.add(h.group, new THREE.Mesh(this.kit.own(new THREE.TorusGeometry(1.0, 0.09, 8, 36).rotateX(Math.PI / 2)), this.kit.mat(0xffd23d, { emissive: 0xffa500, emissiveIntensity: 0.8 })));
+    // the lamp: a little clay lamp with a flame, carried high so everybody can see who has it
+    this.lamp = this.kit.add(h.group, new THREE.Group());
+    const clay = this.kit.mat(0xc9793f), bowl = new THREE.Mesh(this.kit.own(new THREE.SphereGeometry(0.2, 18, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1.25, 0.8, 1)), clay);
+    const rim = new THREE.Mesh(this.kit.own(new THREE.CircleGeometry(0.2, 20).rotateX(-Math.PI / 2).scale(1.25, 1, 1)), clay);
+    this.fireM = this.kit.mat(0xffd23d, { emissive: 0xff9a1f, emissiveIntensity: 1.6, roughness: 0.4 });
+    this.fire = new THREE.Mesh(this.kit.own(new THREE.SphereGeometry(0.17, 14, 12).scale(1, 1.7, 1).translate(0, 0.27, 0)), this.fireM);
+    this.lamp.add(bowl, rim, this.fire);
+    h.ctx.kids().forEach((k, i) => h.place(k, cx + (h.n === 1 ? 0 : i ? 1.6 : -1.6), cz + 1.2, Math.PI));
+    h.field.forEach((r, i) => h.snap(r, cx + [-4.5, 4.5, 0][i], cz + [-1.5, -1.5, -3.6][i], 0));
+    this.show(h, 0);
+  }
+
+  private at(h: PartyHost, w: number): THREE.Vector3 { return w < h.n ? h.ctx.kids()[w].pos : h.field[w - h.n].pos; }
+  private show(h: PartyHost, t: number): void {
+    const p = this.at(h, this.holder), k = Math.max(0.12, this.out > 0 ? 0.12 : this.flame / FLAME);
+    this.lamp.position.set(p.x, p.y + 2.75 + Math.sin(t * 3) * 0.05, p.z);
+    this.fire.scale.setScalar(0.35 + 0.85 * k);
+    // (gold, then orange, then a small red glow: never a flicker or a flash)
+    this.fireM.color.setRGB(1, 0.3 + 0.52 * k, 0.12 + 0.12 * k);
+    this.fireM.emissive.setRGB(1, 0.18 + 0.45 * k, 0.05);
+    const n = this.posts[this.next];
+    this.ring.visible = !!n;
+    if (n) { this.ring.position.set(n.x, h.ctx.ground(n.x, n.z) + 0.12, n.z); this.ring.scale.setScalar(1 + Math.sin(t * 2.6) * 0.08); }
+  }
+
+  update(h: PartyHost, dt: number, clock: number | null): number[] | null {
+    if (clock === null) { this.show(h, 0); return null; }
+    if (this.shown > 0 && (this.shown -= dt) <= 0) h.ctx.big(null);
+    this.since += dt;
+    const me = this.at(h, this.holder);
+    if (this.out > 0) {
+      if ((this.out -= dt) <= 0) this.flame = FLAME;
+    } else if ((this.flame -= dt) <= 0) {
+      // it went out: no harm done, a moment and it burns again
+      this.out = 1.6;
+      h.ctx.sfx("plop");
+      h.ctx.say("🪔 Oh, the flame went out! Never mind, it is burning again. Pass it on a little sooner.");
+    }
+    // passed on? (not straight back again)
+    if (this.since > 0.7) for (let w = 0; w < 4; w++) {
+      if (w === this.holder || (w === this.last && this.since < 1.8)) continue;
+      const o = this.at(h, w);
+      if (Math.hypot(o.x - me.x, o.z - me.z) > 1.3) continue;
+      this.last = this.holder; this.holder = w; this.since = 0; this.flame = FLAME; this.out = 0; this.litBy = 0; this.passes++;
+      h.ctx.sfx("coin");
+      h.ctx.burst(o.x, o.y + 2.6, o.z, 0xffd23d, 10);
+      if (w < h.n) { h.ctx.big("🪔", h.n === 1 ? "You have the lamp!" : `${h.who(w)} has the lamp!`, true); this.shown = 1; }
+      break;
+    }
+    // at the next post?
+    const n = this.posts[this.next], p = this.at(h, this.holder);
+    if (this.out <= 0 && Math.hypot(p.x - n.x, p.z - n.z) < 1.25) {
+      n.lit = true; n.glass.color.setHex(0xffe9a8); n.glass.emissiveIntensity = 1.5;
+      this.next++; this.litBy++;
+      h.ctx.sfx("star");
+      h.ctx.burst(n.x, h.ctx.ground(n.x, n.z) + 2, n.z, 0xffe9a8, 16);
+      h.ctx.big(`🪔 ${this.next}`, `of ${POSTS}`, true); this.shown = 0.9;
+      if (this.next >= POSTS) { this.show(h, clock); return Array(4).fill(this.next) as number[]; }
+    }
+    if ((this.think -= dt) <= 0) { this.think = 0.3; this.plan(h); }
+    this.show(h, clock);
+    return clock > LAMP_TIME ? (Array(4).fill(this.next) as number[]) : null;
+  }
+
+  /** The athletes: carry it to a post, pass it to a child, and be somewhere useful the rest of the time. */
+  private plan(h: PartyHost): void {
+    const kids = h.ctx.kids(), n = this.posts[this.next], after = this.posts[Math.min(POSTS - 1, this.next + 1)], hold = this.at(h, this.holder);
+    let helper = 0;
+    h.field.forEach((r, i) => {
+      const w = h.n + i;
+      if (w === this.holder) {
+        // light one, then give it to a child; or sooner, if the flame is getting small
+        const child = kids.map((k, c) => ({ c, d: Math.hypot(k.pos.x - r.pos.x, k.pos.z - r.pos.z) })).filter((o) => o.c !== this.last || this.since > 1.8).sort((a, b) => a.d - b.d)[0];
+        const far = Math.hypot(n.x - r.pos.x, n.z - r.pos.z) / 5;
+        if (child && (this.litBy >= 1 || far > this.flame - 0.6)) h.send(r, kids[child.c].pos.x, kids[child.c].pos.z, 5);
+        else h.send(r, n.x, n.z, 5);
+      } else if (helper++ === 0) {
+        // one goes to meet whoever is carrying it (right up to them once the flame is low)
+        const k = this.flame < FLAME * 0.55 ? 0 : 0.5;
+        h.send(r, hold.x + (n.x - hold.x) * k, hold.z + (n.z - hold.z) * k, 4.8);
+      } else {
+        // the others wait on the way to the post after
+        const f = helper === 2 ? 0.55 : 0.8;
+        h.send(r, n.x + (after.x - n.x) * f, n.z + (after.z - n.z) * f, 4.4);
+      }
+    });
+  }
+
+  how(scores: number[]) {
+    const all = scores[0] >= POSTS;
+    return { told: all ? `All ${POSTS} lamps, lit together!` : `You lit ${scores[0]} of ${POSTS} lamps together!`, marks: [], verse: '"Let your light so shine before men." (Matthew 5:16)' };
+  }
+  tidy(): void { this.kit.clear(); }
+  debug(): Record<string, unknown> { return { next: this.next, holder: this.holder, flame: +this.flame.toFixed(2), out: this.out > 0, passes: this.passes, posts: this.posts.map((p) => ({ at: [+p.x.toFixed(2), +p.z.toFixed(2)], lit: p.lit })) }; }
+}
+
+export type PartyId = "sack" | "egg" | "mats" | "sheep" | "lamp";
 export function makeParty(id: PartyId): PartyGame {
-  return id === "sack" ? new SackRace() : id === "egg" ? new EggAndSpoon() : id === "mats" ? new ColourMats() : new LostSheep();
+  return id === "sack" ? new SackRace() : id === "egg" ? new EggAndSpoon() : id === "mats" ? new ColourMats() : id === "lamp" ? new PassTheLamp() : new LostSheep();
 }

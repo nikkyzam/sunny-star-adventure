@@ -11,7 +11,7 @@ bright worlds, helps the people there, learns Bible verses and brings the lamps 
 ## At a glance (for a buyer or a new developer)
 
 **What it is**
-- 17 worlds, one story through all of them, Sports Day (nine party games with medals, for one or two players), six "find what was lost" quests, 13 jobs with their
+- 17 worlds, one story through all of them, ten party games with medals, a giant board game (the Star Trail) and a cart race with a split screen (the Soapbox Derby) for one or two players, six "find what was lost" quests, 13 jobs with their
   own little stories, a daily challenge, pets, a wardrobe, villagers who make friends, write
   letters and need cheering up.
 - **Our own characters:** every person has a round head with a drawn face that blinks, talks,
@@ -25,12 +25,12 @@ bright worlds, helps the people there, learns Bible verses and brings the lamps 
   King James verses, public-domain songs. The rules are in `public/privacy.html`.
 
 **What is in the box**
-- About 49,000 lines of TypeScript (Three.js, React, Vite). No game engine licence to pay.
-- 82 automated tests that play the real game in a browser (`scripts/shots-*.mjs`,
+- About 50,000 lines of TypeScript (Three.js, React, Vite). No game engine licence to pay.
+- 85 automated tests that play the real game in a browser (`scripts/shots-*.mjs`,
   `scripts/playtest-*.mjs`). Each prints PASS or FAIL lines and saves pictures to
   `verification-shots/`.
 - A page for parents that works as a product page, a privacy page, a share-preview picture and
-  six store screenshots (`scripts/make-store-shots.mjs` remakes them).
+  nine store screenshots (`scripts/make-store-shots.mjs` remakes them).
 - Deploys by itself: every push to `main` builds and publishes to GitHub Pages.
 
 **Where to read more**

@@ -43,29 +43,32 @@ async function open(opts, init) {
   page.on("pageerror", (e) => errors.push(String(e.stack || e)));
   await page.goto(url, { waitUntil: "load" });
   await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 120000 });
-  const dbg = () => page.evaluate(() => { const d = window.__gameDebug(); return { px: d.px, py: d.py, pz: d.pz, qx: d.p2x, qy: d.p2y, qz: d.p2z, yaw: d.camYaw, coins: d.bank ?? d.coins, toasts: d.toasts, state: d.state, use: d.use }; });
+  const dbg = () => page.evaluate(() => { const d = window.__gameDebug(); return { px: d.px, py: d.py, pz: d.pz, qx: d.p2x, qy: d.p2y, qz: d.p2z, yaw: d.camYaw, coins: d.bank ?? d.coins, toasts: d.toasts.map((t) => t.replace(/\u00a0/g, " ")), state: d.state, use: d.use }; });
   const sp = (arg) => page.evaluate((l) => window.__gameDebug().sports(l), arg);
   const until = async (fn, ms = 20000) => { const t0 = Date.now(); for (;;) { const s = await sp(); if (fn(s) || Date.now() - t0 > ms) return s; await page.waitForTimeout(60); } };
   const big = () => page.evaluate(() => { const b = document.getElementById("seek-count"); return b?.classList.contains("show") ? `${document.getElementById("seek-big").textContent}|${document.getElementById("seek-small").textContent}` : ""; });
-  const playing = async () => { await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 30000 }); await page.waitForTimeout(1500); };
-  return { ctx, page, dbg, sp, until, big, playing };
+  const playing = async () => { await page.waitForFunction(() => window.__gameDebug().state !== "title", null, { timeout: 30000 }); await page.waitForTimeout(1500); };
+  /** (from the Party games tile the list of games opens by itself: put it away) */
+  const noList = async () => { await page.waitForFunction(() => document.getElementById("ov-games").style.display === "flex", null, { timeout: 9000 }); await page.click("[data-action=games-close]"); await page.waitForTimeout(150); };
+  return { ctx, page, dbg, sp, until, big, playing, noList };
 }
 
 /** a: Sports Day for two, with the keys two children use. */
 async function partA() {
-  const { page, dbg, sp, until, big, playing } = await open({ viewport: { width: 1100, height: 700 } });
+  const { page, dbg, sp, until, big, playing, noList } = await open({ viewport: { width: 1100, height: 700 } });
   await page.click("[data-action=sports]");
   const cards = await page.$$eval("[data-two]", (l) => l.map((b) => b.innerText.replace(/\n/g, " ")));
   await page.screenshot({ path: shot("card") });
   await page.click("[data-two=friend]");
   await playing();
+  await noList();
   let s = await sp(), d = await dbg();
   check(cards.length === 2 && Math.hypot(d.px - s.sign[0], d.pz - s.sign[2]) < 5 && Math.hypot(d.px - d.qx, d.pz - d.qz) < 3, "Sports Day for two: both children start together at the field", cards.join(" | "));
   // E at the sign (either child may be the one standing there)
   await page.keyboard.down("KeyW"); await page.keyboard.down("ArrowUp");
-  for (let i = 0; i < 100 && !/Sports Day/.test(String((await dbg()).use)); i++) await page.waitForTimeout(40);
+  for (let i = 0; i < 100 && !/Party games/.test(String((await dbg()).use)); i++) await page.waitForTimeout(40);
   await page.keyboard.up("KeyW"); await page.keyboard.up("ArrowUp");
-  check(/Sports Day/.test(String((await dbg()).use)), "walking up to the sign together offers Sports Day", String((await dbg()).use));
+  check(/Party games/.test(String((await dbg()).use)), "walking up to the sign together offers the party games", String((await dbg()).use));
   await sp("dash,jump,statues");
   s = await until((x) => x.state === "ready", 5000);
   d = await dbg();
@@ -203,11 +206,12 @@ async function partB() {
 /** c: small screens: no control on top of another. */
 async function partC() {
   for (const [name, w, h] of [["phone", 390, 844], ["phone-side", 844, 390], ["small-tablet", 820, 1180]]) {
-    const { ctx, page, playing } = await open({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }, FAMILY);
+    const { ctx, page, playing, noList } = await open({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }, FAMILY);
     await page.tap("[data-action=sports]");
     const over = await page.evaluate(() => { const p = document.querySelector("#ov-two .panel"); const r = p.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 && [...document.querySelectorAll("[data-two]")].every((b) => { b.scrollIntoView({ block: "nearest" }); const q = b.getBoundingClientRect(); return q.top >= -1 && q.bottom <= innerHeight + 1; }); });
     await page.tap("[data-two=kid1]");
     await playing();
+    await noList();
     // up to the sign, so its button is showing too
     await page.evaluate(() => { const g = window.__gameDebug(), s = g.sports().sign; g.warp(s[0] + 1, s[2], 3); });
     await page.waitForTimeout(3200);

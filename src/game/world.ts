@@ -1360,7 +1360,9 @@ const ADVENTURE_ISLAND: LevelDef = {
     {
       name: "Coach Kiko", x: -65.4, y: 0, z: -13.6, outfit: 3, hat: 0, skin: 2,
       lines: [
-        "Welcome to the Sports Field! Step up to the sign and press E to start Sports Day: the Dash, the Long Jump and the Star Scramble!",
+        "Welcome to the Sports Field! Step up to the sign to play: three surprise games for a whole Sports Day, or pick your favourite.",
+        "Have you been up the Star Trail? It's a giant board game on a hill in the clouds. Throw the die, and hop all the way to the star!",
+        "Playing with a brother, a sister or a friend? Two of you can play here together. Take turns, and cheer for each other!",
         "Zoe, Dan and Hana train here every day. They love a good race, and they'll cheer for you whoever wins.",
         "Winning is fun, but I'm proudest when someone does their best and claps for a friend. \"Let us run with patience the race that is set before us.\" (Hebrews 12:1)",
         "For the Long Jump: run fast, and jump just before the white board. Jump again in the air to go even further!",
@@ -2443,6 +2445,8 @@ export class World {
   private portalTorus: THREE.Mesh | null = null;
   private portalDisc: THREE.Mesh | null = null;
   private clouds: THREE.Group[] = [];
+  /** No drifting clouds here just now (one of the hilltops in the sky is out: the Star Trail, the derby). */
+  skyHole: { x: number; z: number; r: number } | null = null;
   private snow: THREE.Points | null = null;
   private ocean: THREE.Mesh | null = null;
   private ferris: { wheel: THREE.Group; cabins: THREE.Object3D[]; gate: THREE.Vector3; facing: number } | null = null;
@@ -3027,6 +3031,7 @@ export class World {
     this.sunParts = [];
     this.platforms = [];
     this.clouds = [];
+    this.skyHole = null;
     this.checkpoints = [];
     this.solids = [];
     this.houses = [];
@@ -4474,7 +4479,9 @@ export class World {
       this.ferris.wheel.rotation.z += dt * 0.12 * this.ferrisSpin;
       for (const c of this.ferris.cabins) c.rotation.z = -this.ferris.wheel.rotation.z;
     }
+    const hole = this.skyHole;
     for (const c of this.clouds) {
+      c.visible = !hole || Math.hypot(c.position.x - hole.x, c.position.z - hole.z) > hole.r;
       c.position.x += dt * 0.6;
       if (c.position.x > 80) c.position.x = -80;
     }

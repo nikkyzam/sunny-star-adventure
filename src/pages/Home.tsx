@@ -53,6 +53,8 @@ export default function Home() {
         </div>
         {/* Shine Levels (src/game/shine.ts): a celebration card, and the book of gifts and the Treasure Shop */}
         <button id="shine-pop" className="shine-pop" aria-label="Wear your new gift" />
+        {/* the Soapbox Derby (src/game/derby.ts): lap and place, for one child or for two */}
+        <div id="race-hud" className="race-hud" />
         <div id="seek-count" className="seek-count" aria-live="polite"><div id="seek-big" className="seek-big" /><div id="seek-small" className="seek-small" /></div>
         <div id="shine-book" className="sticker-book shine-book" style={{ display: 'none' }}>
           <div className="sticker-card shine-card">
@@ -140,7 +142,7 @@ export default function Home() {
             <div className="tiles">
               <button className="tile christmas" data-action="christmas"><b>⭐</b><span>Christmas in Bethlehem</span></button>
               <button className="tile friends" data-action="online"><b>🌐</b><span>Play with friends</span></button>
-              <button className="tile sports" data-action="sports"><b>🏅</b><span>Sports Day</span></button>
+              <button className="tile sports" data-action="sports"><b>🎉</b><span>Party games</span></button>
               <button className="tile two" data-action="play2"><b>👥</b><span>2 Players</span></button>
               <a id="btn-baby" className="tile baby" href="#/baby"><b>👶</b><span>Baby Play</span></a>
             </div>
@@ -251,8 +253,12 @@ export default function Home() {
         {/* Sports Day's games (src/game/sportsday.ts): three as they come, or a favourite */}
         <div id="ov-games" className="overlay" style={{ display: 'none' }}>
           <div className="panel games-panel">
-            <h2>🏅 Sports Day</h2>
-            <button className="big-btn primary" data-action="games-mix">🎲 Three surprise games</button>
+            <h2>🎉 Party games</h2>
+            <div className="games-top">
+              <button className="big-btn primary" data-action="games-mix">🏅 Sports Day<small>three surprise games</small></button>
+              <button className="big-btn trail" data-action="games-trail">🌟 The Star Trail<small>the giant board game</small></button>
+              <button className="big-btn derby" data-action="games-derby">🏁 Soapbox Derby<small>a cart race, three laps</small></button>
+            </div>
             <p className="tagline">…or pick just one:</p>
             <div id="games-list" className="games-list" />
             <button className="big-btn" data-action="games-close">⬅ Not now</button>

@@ -45,6 +45,8 @@ import { loadHumanKit, gaitInfo, gaitTrace } from "./humans";
 import { kidSlots, kidReport, addKid, switchKid, removeKid, timeText } from "./kids";
 import { MAX_KIDS as DEVICE_KIDS } from "./storage";
 import { cloud, backupText, restoreText, showCode, cleanCode } from "./cloud";
+import { StarTrail, type Tile } from "./startrail";
+import { Derby } from "./derby";
 import { SportsDay, GAMES, GAME_NAME, GAME_ICON, type Game } from "./sportsday";
 import { Herds, loadCarKit, RIDE_EMOJI } from "./critters";
 import { PhotoMode } from "./photo";
@@ -186,6 +188,8 @@ declare global {
       /** Test hook: park the car somewhere else. */
       placeCar: (x: number, z: number, heading: number) => void;
       sports: (arg?: number | string) => Record<string, unknown> | null;
+      trail: (cmd?: string, a?: number, b?: string) => Record<string, unknown> | null;
+      derby: (k?: number, s?: number, d?: number) => Record<string, unknown> | null;
       groundAt: (x: number, z: number) => number | null;
       solidAt: (x: number, z: number) => number | null;
     };
@@ -311,7 +315,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   const scene = new THREE.Scene();
   /** Daylight: strong enough that yellow is yellow and sand is cream (it used to be dimmer, and they came out mustard and khaki). */
   const DAY = { sun: 2.45, hemi: 0.62, env: 0.74 };
-  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 600);
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 800); // (far enough for the whole sky from any corner of a world, and from up on the Star Trail)
 
   const hemi = new THREE.HemisphereLight(0xffffff, 0x88aa66, softwareGl ? 0.85 : 0.45); // (the sky light does the rest)
   scene.add(hemi);
@@ -957,7 +961,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   function shineUp(ups: LevelUp[]): void {
     const up = ups[ups.length - 1];
     markLocks();
-    if (sports?.active) { shineLater = ups; return; } // (not over the winners' mats: when Sports Day is done)
+    if (partyOn()) { shineLater = ups; return; } // (not over the winners' mats: when Sports Day is done)
     shineUi.celebrate(up);
     hud.readAloud(`Shine Level ${up.level}! ${up.gift ? `You got the ${up.gift.name}! Tap to wear it.` : ""} ${up.verse}`);
     audio.sfx("fireworks");
@@ -1159,7 +1163,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       kids: () => players,
       nameOf: (k) => playerName(k),
       makeRival: (i) => { const p = new Player(lookOf(safeLook(looks[i]))); p.setHat(13); return p; },
-      say: (text) => hud.showToast(text),
+      say: (text) => hud.showToast(text, true),
       view: (face, front) => { camYaw = face + (front ? 0 : Math.PI); camPitch = front ? 0.25 : 0.42; },
       big: (text, small, little) => hud.showSeek(text, small ?? "", true, little),
       sfx: (id) => audio.sfx(id),
@@ -1175,6 +1179,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         const best = storage.get<Partial<Record<Game, number>>>("sportsBest", {});
         games.forEach((g, i) => { const p = results[0].places[i]; if (p) best[g] = Math.min(best[g] ?? 4, p); });
         storage.set("sportsBest", best);
+        dailyNote({ e: "party", games });
         const place = Math.min(...results.map((r) => r.place));
         const coins = first ? [20, 15, 12, 10][place - 1] : 3;
         earn(coins);
@@ -1194,10 +1199,112 @@ export function startGame(canvas: HTMLCanvasElement): void {
           : `${playerName(0)} came ${nth[results[0].place - 1]} and ${playerName(1)} came ${nth[results[1].place - 1]}. Well played, both of you!`;
         window.setTimeout(() => {
           if (sm.state !== "playing") return;
-          hud.showToast(`${medal} ${whole ? "Sports Day" : GAME_NAME[games[0]]}: ${said} +${coins} coins${first || !whole ? "" : " (the big prize is once a day)"} "So run, that ye may obtain." (1 Corinthians 9:24)`);
+          hud.showToast(`${medal} ${whole ? "Sports Day" : GAME_NAME[games[0]]}: ${said} +${coins} coins${first || !whole ? "" : " (the big prize is once a day)"} "So run, that ye may obtain." (1 Corinthians 9:24)`, true);
         }, 3200);
       },
     }, at[0], at[1]);
+    // the Star Trail: a board game on a hill in the clouds, high over the field
+    starTrail = new StarTrail({
+      scene,
+      kids: () => players,
+      nameOf: (k) => playerName(k),
+      athletes: () => sports?.athletes ?? [],
+      say: (text) => hud.showToast(text, true),
+      big: (text, small, little) => hud.showSeek(text, small ?? "", true, little),
+      sfx: (id) => audio.sfx(id),
+      burst: (x, y, z, color, n = 16) => particles.burst(x, y, z, color, n, 4, 0.9, 5),
+      play: (g, field, then) => {
+        sports?.play(g, field, (place) => {
+          if (sports) sports.lent = true;
+          then(place);
+        });
+      },
+      done: (r) => {
+        sports?.home();
+        backToSign();
+        if (!r) return;
+        // the first Star Trail of the day pays best; every star found is two coins
+        const day = new Date().toDateString(), first = storage.get<string>("trailDay", "") !== day;
+        storage.set("trailDay", day);
+        const place = Math.min(...r.places.slice(0, r.stars.length)), stars = r.stars.reduce((a, b) => a + b, 0);
+        const coins = (first ? [20, 15, 12, 10][place - 1] : 4) + stars * 2;
+        earn(coins);
+        hud.setCoins(bank);
+        storage.set("trails", storage.get<number>("trails", 0) + 1);
+        dailyNote({ e: "trail" });
+        for (const p of players) p.feel("happy", 6);
+        hud.showToast(`🌟 The Star Trail: +${coins} coins${stars ? ` (${stars} ${stars === 1 ? "star" : "stars"} found)` : ""}! Well played${players.length > 1 ? ", both of you" : ""}!`, true);
+      },
+    }, at[0], 58, at[1]);
+    // the Soapbox Derby: cart races on another hilltop up there (only one of the two is ever out)
+    derby = new Derby({
+      scene,
+      kids: () => players,
+      nameOf: (k) => playerName(k),
+      athletes: () => sports?.athletes ?? [],
+      stick: (k) => (k === 0
+        ? { x: THREE.MathUtils.clamp(input.moveX + (players.length > 1 ? 0 : input.move2X), -1, 1), z: THREE.MathUtils.clamp(input.moveZ + (players.length > 1 ? 0 : input.move2Z), -1, 1) }
+        : { x: input.move2X, z: input.move2Z }),
+      say: (text) => hud.showToast(text, true),
+      big: (text, small, little) => hud.showSeek(text, small ?? "", true, little),
+      board: (rows) => hud.setRace(rows),
+      sfx: (id) => audio.sfx(id),
+      burst: (x, y, z, color, n = 16) => particles.burst(x, y, z, color, n, 4, 0.9, 5),
+      easy: () => profile.easy,
+      done: (r) => {
+        sports?.home();
+        backToSign();
+        if (!r) return;
+        const day = new Date().toDateString(), first = storage.get<string>("derbyDay", "") !== day;
+        storage.set("derbyDay", day);
+        const place = Math.min(...r.places.slice(0, r.stars.length)), stars = r.stars.reduce((a, b) => a + b, 0);
+        const coins = (first ? [20, 15, 12, 10][place - 1] : 4) + Math.floor(stars / 3); // (three stars make a coin)
+        earn(coins);
+        hud.setCoins(bank);
+        storage.set("derbies", storage.get<number>("derbies", 0) + 1);
+        dailyNote({ e: "derby" });
+        // player 1's own best lap, to beat next time
+        const was = storage.get<number>("derbyLap", 0), lap = r.laps[0], record = lap > 0 && (!was || lap < was);
+        if (record) storage.set("derbyLap", Math.round(lap * 10) / 10);
+        for (const p of players) p.feel("happy", 6);
+        hud.showToast(`🏁 The Soapbox Derby: +${coins} coins${stars ? ` (${stars} ${stars === 1 ? "star" : "stars"})` : ""}! ${record && was ? `A new best lap: ${lap.toFixed(1)} seconds!` : `Well driven${players.length > 1 ? ", both of you" : ""}!`}`, true);
+      },
+    }, at[0], 58, at[1]);
+  }
+  let derby: Derby | null = null;
+  function startDerby(): void {
+    if (!derby || !sports || derby.active || starTrail?.active || sports.active || !gamesOpen || !sm.is("paused")) return;
+    resumePlay();
+    sports.lent = true;
+    derby.start();
+  }
+  /** Up on the Star Trail or in the derby: the game itself moves the players. */
+  const upThere = (): boolean => !!starTrail?.here || !!derby?.active;
+  /** A party game of any kind is on: nothing else should cut in. */
+  const partyOn = (): boolean => !!sports?.active || !!starTrail?.active || !!derby?.active;
+  let starTrail: StarTrail | null = null;
+  /** Back on the ground beside the Sports Field's sign, looking down the field. */
+  function backToSign(): void {
+    const d = sports?.debug() as { sign: number[] } | undefined;
+    if (!d) return;
+    players.forEach((p, k) => {
+      const x = d.sign[0] + 1.6, z = d.sign[2] + (players.length > 1 ? (k ? 0.8 : -0.8) : 0);
+      p.respawn(x, world.groundAt(x, z, 3)?.y ?? 0, z);
+      p.invuln = 0;
+      p.facing = -Math.PI / 2;
+      p.group.rotation.y = -Math.PI / 2;
+    });
+    camYaw = Math.PI / 2;
+    camPitch = 0.42;
+    cutTo = true;
+  }
+  /** The camera goes straight to its place this once, instead of gliding there. */
+  let cutTo = false;
+  function startBoard(): void {
+    if (!starTrail || !sports || starTrail.active || sports.active || !gamesOpen || !sm.is("paused")) return;
+    resumePlay();
+    sports.lent = true;
+    starTrail.start();
   }
   function kindnessCan(id: Kindness["id"]): boolean {
     if (id === "trick") return profile.pet > 0;
@@ -1756,12 +1863,17 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (q) return { kid: p, icon: q.icon, label: q.label, go: () => questEvents(q.act()) };
     }
     {
+      // on the Star Trail: a way back down
+      if (derby?.active) return { kid: players[0], icon: "🚪", label: "Leave the derby", go: () => derby?.leave() };
+      if (starTrail?.here) return { kid: players[0], icon: "🚪", label: "Leave the trail", go: () => starTrail?.leave() };
+    }
+    {
       // the Sports Field's sign: start Sports Day (one child, or two sharing a device)
       const p = players.find((k) => !k.riding && sports?.atSign(k.pos));
       if (sports && !sports.active && p) {
-        return { kid: p, icon: "🏅", label: "Start Sports Day", go: () => {
-          if (net) { hud.showToast("🏅 Sports Day can't be played online yet. Two of you can play it on one device!"); return; }
-          if (players.some((k) => k.riding)) { hud.showToast("🏅 Hop off first, both of you, and then Sports Day can start!"); return; }
+        return { kid: p, icon: "🎉", label: "Party games", go: () => {
+          if (net) { hud.showToast("🎉 Party games can't be played online yet. Two of you can play it on one device!"); return; }
+          if (players.some((k) => k.riding)) { hud.showToast("🏅 Hop off first, both of you, and then the party games can start!"); return; }
           openGames();
         } };
       }
@@ -3301,6 +3413,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
   function loadLevel(i: number): void {
     batcher.clear(); // (the new level gets its own batches once it settles)
     clearSad();
+    starTrail?.dispose();
+    starTrail = null;
+    derby?.dispose();
+    derby = null;
     sports?.dispose();
     sports = null;
     paradeHome();
@@ -4124,7 +4240,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     list.push(chip("friend", "👫", "Me and a friend", "two of us, on this device", () => begin(true, null)));
     box.replaceChildren(...list);
     const title = document.getElementById("two-title"), sub = document.getElementById("two-sub");
-    if (title) title.textContent = why === "sports" ? "🏅 Who's playing?" : "Who's playing with you? 👥";
+    if (title) title.textContent = why === "sports" ? "🎉 Who's playing?" : "Who's playing with you? 👥";
     const np = pads.count;
     if (sub) sub.textContent = np > 1 ? "Two players? One controller each: player 1 has the first one, player 2 the second."
       : np === 1 ? "Two players? Player 1 has the controller. Player 2 uses the arrow keys and Enter."
@@ -4145,7 +4261,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
       p.group.rotation.y = -Math.PI / 2;
     });
     camYaw = Math.PI / 2; // (looking through the gate, down the field)
-    hud.showToast(`🏅 The Sports Field! ${two && onTouch() ? `${playerName(0)} has the blue side, ${playerName(1)} the orange side. ` : ""}Walk up to the sign and press E (or tap the button) to start Sports Day.`);
+    // (a moment to see where they are, then the list of games)
+    window.setTimeout(() => { if (sm.is("playing") && sports && !sports.active && !starTrail?.active && Math.hypot(players[0].pos.x - d.sign[0], players[0].pos.z - d.sign[2]) < 8) openGames(); }, 900);
   }
 
   function addNewKid(): void {
@@ -4420,7 +4537,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
       case "book-close": if (bookOpen) resumePlay(); break;
       case "travel-close": if (travelOpen) resumePlay(); break;
       case "games-mix": startGames(); break;
-      case "games-close": if (gamesOpen) resumePlay(); break;
+      case "games-trail": startBoard(); break;
+      case "games-derby": startDerby(); break;
+      case "games-close": if (gamesOpen) { resumePlay(); hud.showToast(onTouch() ? "🎉 The Sports Field! Walk up to the sign and tap the button to play." : "🎉 The Sports Field! Walk up to the sign and press E to play."); } break;
       case "teach": openGate(); break;
       case "progress": openGate("progress"); break;
       case "kids": openKids(); break;
@@ -4936,7 +5055,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       hud.setStory(story.label(now));
       storyArrow(story.target(now));
     }
-    if (storyQueue.length && elapsed >= storyQueueAt && sm.is("playing") && !selfie && !photo.open && !paint.open && !beacon.active && !storm.active && !stormPending) openStory(storyQueue.shift()!);
+    if (storyQueue.length && elapsed >= storyQueueAt && sm.is("playing") && !partyOn() && !selfie && !photo.open && !paint.open && !beacon.active && !storm.active && !stormPending) openStory(storyQueue.shift()!);
   }
 
   // ── Shine the Light ──────────────────────────────────────────────────────
@@ -7014,7 +7133,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
   // ── Photo mode ───────────────────────────────────────────────────────────
   function startSelfie(): void {
-    if (!sm.is("playing") || selfie || photo.open) return;
+    if (!sm.is("playing") || selfie || photo.open || upThere()) return; // (on the hilltops the game holds the camera)
     selfie = { t: 0, snap: false };
     const kid = players[0];
     if (!kid.riding) kid.dance();
@@ -7528,7 +7647,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
     updateMail();
     updateSad(dt);
     sports?.update(dt);
-    if (shineLater && !sports?.active && sm.is("playing")) { const u = shineLater; shineLater = null; shineUp(u); }
+    if (sm.is("playing")) { starTrail?.update(dt); derby?.update(dt); }
+    hud.setQuiet(partyOn());
+    { const h = derby?.active ? derby : starTrail?.active ? starTrail : null; world.skyHole = h ? { x: h.x, z: h.z, r: h === derby ? 78 : 40 } : null; }
+    if (shineLater && !partyOn() && sm.is("playing")) { const u = shineLater; shineLater = null; shineUp(u); }
     // time played (kept every 20 s; a long pause between frames counts as one second at most)
     playSecs += Math.min(dt, 1);
     if ((playSaveT += dt) >= 20) { playSaveT = 0; storage.set("playSecs", Math.round(playSecs)); }
@@ -7964,7 +8086,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     }
 
     // two on one touch screen have no hand free to look round: the camera turns gently the way they are both walking
-    if (players.length > 1 && !sports?.active && document.body.classList.contains("touch")) {
+    if (players.length > 1 && !partyOn() && document.body.classList.contains("touch")) {
       const vx = (players[0].vel.x + players[1].vel.x) / 2, vz = (players[0].vel.z + players[1].vel.z) / 2;
       const side = vx * Math.cos(camYaw) - vz * Math.sin(camYaw); // (how fast the pair moves to the right of the picture)
       camYaw -= THREE.MathUtils.clamp(side, -6, 6) * 0.14 * dt;
@@ -8042,8 +8164,14 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if (mounts.size) updateMounts(dt, axesOf, [jumpNow, jump2Now]);
     updateCastle(dt);
 
+    // on the Star Trail nobody walks about: JUMP throws the die, and the game moves the players
+    // (and in the derby it hops the cart)
+    const onTrail = upThere();
+    if (starTrail?.here) { if (jumpNow) starTrail.press(0); if (jump2Now) starTrail.press(1); }
+    else if (derby?.active) { if (jumpNow) derby.press(0); if (jump2Now) derby.press(1); }
     for (let i = 0; i < players.length; i++) {
       const p = players[i];
+      if (onTrail) continue;
       if (p.riding) {
         if (p.group.visible) p.rideTick(dt); // sitting and steering
         continue;
@@ -8720,7 +8848,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
     // co-op: stay together — long separation teleports the straggler
     // (not during Sports Day: a race is allowed to spread out)
-    if (players.length > 1 && !sports?.active) {
+    if (players.length > 1 && !partyOn()) {
       const p1 = players[0], q = players[1];
       const sep = Math.hypot(p1.pos.x - q.pos.x, p1.pos.z - q.pos.z);
       if (input.consumeAction("KeyT")) {
@@ -8801,6 +8929,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
     }
     if (beacon.active) beaconCamera();
     if (storm.active) stormCamera();
+    if (starTrail?.here && starTrail.view(camDesired, camTarget)) cutTo = true;
+    if (derby?.active) { derby.view(0, camDesired, camTarget); cutTo = true; } // (it keeps its own smoothness)
+    if (cutTo) { cutTo = false; camera.position.copy(camDesired); }
     if (glanceT >= 0) {
       // up at the rainbow and back again, softly, over three and a half seconds
       glanceT += dt;
@@ -8827,6 +8958,31 @@ export function startGame(canvas: HTMLCanvasElement): void {
   }
 
   const filmSave = { pos: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 60 };
+  /** The derby with two children: the screen in two halves, a cart each (player 1 on the left, like their stick). */
+  const camTwo = new THREE.PerspectiveCamera(68, 1, 0.1, 800);
+  const twoFrom = new THREE.Vector3(), twoAt = new THREE.Vector3(), twoSize = new THREE.Vector2();
+  function drawTwo(): void {
+    renderer.getSize(twoSize);
+    const w = twoSize.x, h = twoSize.y, half = Math.floor(w / 2);
+    camTwo.aspect = half / Math.max(1, h);
+    camTwo.fov = camTwo.aspect < 0.8 ? 74 : 64; // (a tall, narrow half needs a wider eye)
+    camTwo.updateProjectionMatrix();
+    renderer.setScissorTest(true);
+    for (const k of [0, 1]) {
+      derby!.view(k, twoFrom, twoAt);
+      camTwo.position.copy(twoFrom);
+      camTwo.lookAt(twoAt);
+      renderer.setViewport(k * half, 0, half, h);
+      renderer.setScissor(k * half, 0, half, h);
+      // (the shadows are the same in both halves: worked out once)
+      renderer.shadowMap.autoUpdate = k === 0;
+      renderer.render(scene, camTwo);
+    }
+    renderer.shadowMap.autoUpdate = true;
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, w, h);
+  }
+
   const loop = new GameLoop({
     update: (dt) => {
       step(dt);
@@ -8847,7 +9003,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
         film(camera, scene, players[0].pos);
         camera.updateProjectionMatrix();
       }
-      renderer.render(scene, camera);
+      if (derby?.split && !film && sm.is("playing")) drawTwo();
+      else renderer.render(scene, camera);
       if (film) {
         camera.position.copy(filmSave.pos);
         camera.quaternion.copy(filmSave.q);
@@ -8918,6 +9075,17 @@ export function startGame(canvas: HTMLCanvasElement): void {
     /** Where a point `da` round from the beam lands across the screen (-1 left … 1 right). */
     // (tests: villagers who follow, help and make friends; "hurt" takes two hearts away)
     /** Test helper: could a villager walk straight from a to b ([x, y, z])? */
+    derby: (k?: number, s?: number, d?: number) => {
+      // (tests: put a child's cart somewhere on the track)
+      if (k !== undefined && s !== undefined) derby?.put(k, s, d ?? 0);
+      return derby?.debug() ?? null;
+    },
+    trail: (cmd?: string, a?: number, b?: string) => {
+      // (tests: "ask" the die for a number, "set" what is on a tile)
+      if (cmd === "ask" && a !== undefined) starTrail?.ask(a);
+      if (cmd === "set" && a !== undefined && b) starTrail?.set(a, b as Tile);
+      return starTrail?.debug() ?? null;
+    },
     sports: (arg?: number | string) => {
       // (tests: a number is a long jump that has just landed; "dash,jump,stars" starts with those games)
       if (typeof arg === "number") sports?.testLand(arg);

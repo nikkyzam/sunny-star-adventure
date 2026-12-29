@@ -54,7 +54,7 @@ Then upload the `dist` folder through their developer dashboard. Use their test 
 ## Pictures for a store page or a portal
 
 - `public/og-cover.jpg` (1200 × 630): the cover. It is also what a shared link shows.
-- `public/shots/1-title.jpg` … `6-baby-play.jpg` (1280 × 720): six screenshots, filmed in the real game.
+- `public/shots/1-title.jpg` … `9-soapbox-derby.jpg` (1280 × 720): nine screenshots, filmed in the real game.
 - To remake them after the look changes: build, then `DIST=dist node scripts/make-store-shots.mjs`, then build again so they ship.
 - Selling points to lead with: a safe 3D world with no accounts, chat or ads; Bible stories and King James verses; our own friendly characters; Baby Play for the littlest ones, with a timer and a lock.
 

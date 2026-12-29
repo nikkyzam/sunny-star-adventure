@@ -34,7 +34,7 @@ async function open() {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 700 } });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(String(e.stack || e)));
-  const dbg = () => page.evaluate(() => { const d = window.__gameDebug(); return { px: d.px, py: d.py, pz: d.pz, coins: d.bank ?? d.coins, toasts: d.toasts, state: d.state }; });
+  const dbg = () => page.evaluate(() => { const d = window.__gameDebug(); return { px: d.px, py: d.py, pz: d.pz, coins: d.bank ?? d.coins, toasts: d.toasts.map((t) => t.replace(/\u00a0/g, " ")), state: d.state }; });
   // (a number: a long jump that has just landed; "dash,jump,stars": start with those games)
   const sp = (arg) => page.evaluate((l) => window.__gameDebug().sports(l), arg);
   const warp = (x, z) => page.evaluate(([a, b]) => window.__gameDebug().warp(a, b, 3), [x, z]);
@@ -52,7 +52,8 @@ async function atField() {
   await g.page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 120000 });
   await g.page.click("[data-action=sports]");
   await g.page.click("[data-two=one]");
-  await g.page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 30000 });
+  await g.page.waitForFunction(() => document.getElementById("ov-games").style.display === "flex", null, { timeout: 40000 }); // (the list of games opens by itself)
+  await g.page.click("[data-action=games-close]");
   await g.page.waitForTimeout(1500);
   return g;
 }
@@ -66,7 +67,8 @@ async function partA() {
   await page.click("[data-action=sports]");
   check(await page.isVisible("#ov-two") && await page.isVisible("[data-two=one]") && await page.isVisible("[data-two=friend]"), "it asks who is playing: just me, or me and a friend");
   await page.click("[data-two=one]");
-  await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 30000 });
+  await page.waitForFunction(() => document.getElementById("ov-games").style.display === "flex", null, { timeout: 40000 }); // (the list of games opens by itself)
+  await page.click("[data-action=games-close]");
   await page.waitForTimeout(2500);
   let s = await sp();
   let d = await dbg();
@@ -85,8 +87,8 @@ async function partA() {
   await page.click("[data-action=games-mix]"); // (the list of games: three surprises)
   s = await until((x) => x.state !== "idle", 5000);
   d = await dbg();
-  const races = ["dash", "hurdles", "statues"];
-  check(/Sports Day/.test(String(prompt)) && s.plan.length === 3 && new Set(s.plan).size === 3 && races.includes(s.plan[0]) && s.state === "ready" && d.toasts.some((t) => /Today's games: .*Hebrews 12:1/.test(t)), "E at the sign starts it: three different games, a race on the track first", `${prompt} · ${s.plan.join(", ")}`);
+  const races = ["dash", "hurdles", "statues", "sack", "egg"];
+  check(/Party games/.test(String(prompt)) && s.plan.length === 3 && new Set(s.plan).size === 3 && races.includes(s.plan[0]) && s.state === "ready" && d.toasts.some((t) => /Today's games: .*Hebrews 12:1/.test(t)), "E at the sign starts it: three different games, a race on the track first", `${prompt} · ${s.plan.join(", ")}`);
   // (for the test, the same three every time: stop that one and start the Dash, the Long Jump and the Star Scramble)
   await warp(0, 12);
   await until((x) => x.state === "idle", 5000);

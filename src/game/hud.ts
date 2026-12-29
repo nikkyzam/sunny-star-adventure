@@ -8,7 +8,7 @@ export type HudAction =
   | "online" | "host" | "join" | "back" | "reroll" | "easy" | "gfx" | "drive" | "car" | "honk"
   | "photo" | "christmas" | "dress" | "island" | "city" | "ark" | "jonah" | "david" | "resort" | "talk" | "verse-ready" | "verse-check" | "verse-peek"
   | "teach" | "gate-ok" | "class-start" | "family" | "own-add" | "book" | "book-close" | "class-link" | "travel-close"
-  | "story-ok" | "story-open" | "kids" | "kid-add" | "progress" | "sports" | "jump2" | "games-mix" | "games-close";
+  | "story-ok" | "story-open" | "kids" | "kid-add" | "progress" | "sports" | "jump2" | "games-mix" | "games-close" | "games-trail" | "games-derby";
 
 type OverlayName = "title" | "pause" | "gameover" | "clear" | "win" | "online" | "dress" | "verse" | "gate" | "teach" | "book" | "travel" | "story" | "kids" | "progress" | "two" | "games";
 
@@ -612,10 +612,35 @@ export class Hud {
     el("seek-small").textContent = small;
   }
 
+  /** The derby's lap and place, one for each child playing (null: put it away). */
+  setRace(rows: { lap: number; laps: number; place: number }[] | null): void {
+    const box = el("race-hud");
+    document.body.classList.toggle("racing", rows !== null);
+    document.body.classList.toggle("race-two", rows !== null && rows.length > 1);
+    if (!rows) return;
+    const text = rows.map((r) => `${["🥇 1st", "🥈 2nd", "🥉 3rd", "4th"][r.place - 1]}|Lap ${r.lap} of ${r.laps}`);
+    if (box.dataset.now === text.join("/")) return;
+    box.dataset.now = text.join("/");
+    box.replaceChildren(...text.map((t) => { const d = document.createElement("div"), b = document.createElement("b"), s = document.createElement("span"); [b.textContent, s.textContent] = t.split("|"); d.append(b, s); return d; }));
+  }
+
   /** The last few messages shown (newest last), for tests. */
   readonly toastLog: string[] = [];
 
-  showToast(text: string): void {
+  /** During a party game only the game itself talks; anything else waits until it is over (the newest one). */
+  private quiet = false;
+  private held: string | null = null;
+  setQuiet(on: boolean): void {
+    if (on === this.quiet) return;
+    this.quiet = on;
+    if (on || !this.held) return;
+    const text = this.held;
+    this.held = null;
+    window.setTimeout(() => { if (!this.quiet && !this.toastShowing) this.showToast(text); }, 7000);
+  }
+
+  showToast(text: string, party = false): void {
+    if (this.quiet && !party) { this.held = text; return; }
     this.toastLog.push(text);
     if (this.toastLog.length > 20) this.toastLog.shift();
     this.toast.textContent = text;

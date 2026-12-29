@@ -3,6 +3,42 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-29: Pass the Lamp, a game with no losers (round 54)
+
+- **Asked for:** "check out the new mario games". Looked at reviews of the three from 2026 (a tennis game, a park of short games to play together, a book of creatures to discover) and the newest racing and party games, for what makes them fun. **Ideas only: no names, characters, levels or looks from them are in this game.**
+- **What stood out:** children love helping each other against the clock, and one of the gentlest new games has no way to fail. Every party game here still had a first and a last.
+- **Pass the Lamp** (`partygames.ts`): one team, one lamp, eight dark lamp posts. The flame sinks while one person holds it, and only being passed on makes it bright again, so nobody can do it alone. If it goes out, it is burning again a moment later. The athletes pass to a child whenever they can. "Let your light so shine before men." (Matthew 5:16)
+- Everybody shares first place, and there is gold for all on the mats. On the Star Trail everybody moves on three.
+- **For later, from the same look:** a helper's part for an older child, and a Creation Book of creatures to find and get to know.
+- **Test:** `shots-lamp.mjs`: one child, two children, and two who only stand there (the athletes come to them).
+
+## 2026-12-29: The Soapbox Derby, a cart race with a split screen (round 53)
+
+- **Why:** racing is what children ask for most, and nothing in the game was a race you drive.
+- **What it is** (`derby.ts`): home-made wooden carts, three laps round a dirt track on a hilltop above the clouds, about a minute. One or two children, with athletes to make four. Carts, track and rules are our own; there is nothing to throw at anybody.
+- **Made for small hands.** The carts roll by themselves, the track carries them round, and nobody can turn the wrong way, fall off or get stuck: a cart has a place along the track and across it, and that is all. A child who only holds the tablet still finishes. Steering into the bends, hopping logs and puddles and catching the arrows is what wins.
+- **Easy mode** (on to begin with) drifts less, and the athletes wait more for a child who is behind.
+- **Two children, two pictures:** the screen is split down the middle, player 1 on the left, the same side as their stick. The shadows are worked out once for both halves. At 1280 x 720 here: 59 frames a second for one player, 48 for two (Best picture).
+- **Quiet while it matters:** during any party game, other messages ("Today's challenge…") wait until it is over.
+- The drifting clouds keep clear of the two hilltops while they are out (one floated through the track).
+- Your best lap is kept, to beat next time. "I press toward the mark for the prize." (Philippians 3:14)
+- **Level 1's autopilot test** (`playtest-clear.mjs`) ran without a graphics chip at about two frames a second and fell off ledges, in the old build as well. At a normal frame rate it collects all ten stars and finishes, so it now runs that way.
+- **Test:** `shots-derby.mjs` drives whole races with real keys and with two thumbs on a tablet and a phone.
+
+## 2026-12-29: The Star Trail, a giant board game (round 52)
+
+- **Asked for:** "more fun games". The nine party games are quick; this one ties them together into something to sit down to, about ten minutes long.
+- **What it is** (`startrail.ts`): thirty tiles wind up a green hill above the clouds to a great golden star. Throw the die (JUMP), hop along. One or two children, with athletes to make four. The rules are the oldest there are (throw and move); the hill, the tiles and the kindness rule are ours.
+- **Every tile is kind.** A star to keep, a rainbow lift of four, another throw, a puddle (back two, the only one that goes backwards). A **kindness** tile takes you *and whoever is farthest behind* on two: a gift for the last, given by a friend. "Bear ye one another's burdens." (Galatians 6:2). Nobody is ever out.
+- **Party game tiles:** everybody goes down to the field for one of the nine games, and back up again. The better the place, the farther on: three, two or one.
+- **"Thy word is a lamp unto my feet"** (Psalm 119:105): little lamps along the way light up as somebody passes.
+- **Waiting is hard when you are four:** the athletes throw at once and hop fast, about two seconds and a half each. A child waiting for their turn can press JUMP to hop and cheer.
+- **It is chance, not gambling:** nothing is staked or bought, the die is fair, and everybody gets coins at the end.
+- **The way in is shorter:** the title tile is now 🎉 Party games. Choose who is playing, then the list of games opens straight away.
+- The daily challenge can now ask for one of the new games or the Star Trail, and Coach Kiko tells children about them.
+- The sky had a hole in its far side, seen from the corners of a world and from up here: the camera now sees far enough.
+- **Test:** `shots-trail.mjs` plays a whole game with real keys, every kind of tile, and a game for two. Two new store pictures (`make-store-shots.mjs`).
+
 ## 2026-12-29: Party games for two, on a tablet, a keyboard or controllers (round 51)
 
 - **Asked for:** "more fun games", after "can we add games like mario party sports". All our own; nothing is copied from any game.

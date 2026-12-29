@@ -45,7 +45,7 @@ async function open(path) {
   page.on("pageerror", (e) => errors.push(String(e.stack || e)));
   await page.goto(base + path, { waitUntil: "load" });
   const pad = (i, down = [], axes = [0, 0, 0, 0]) => page.evaluate(([k, d, a]) => { window.__pads[k] = d === null ? null : { down: d, axes: a }; }, [i, down, axes]);
-  const tap = async (i, b) => { await pad(i, [b]); await page.waitForTimeout(60); await pad(i); await page.waitForTimeout(60); };
+  const tap = async (i, b) => { await pad(i, [b]); await page.waitForTimeout(90); await pad(i); await page.waitForTimeout(90); };
   const ring = () => page.evaluate(() => { const e = document.querySelector(".pad-focus"); return e ? e.dataset.action || e.dataset.two || e.id || e.textContent : null; });
   return { page, pad, tap, ring };
 }
@@ -107,8 +107,9 @@ async function partA() {
   await page.screenshot({ path: shot("card") });
   check(first === "one" && second === "friend" && /One controller each/.test(words), "on a card the ring moves from choice to choice", `${first} → ${second} · ${words}`);
   await tap(0, A);
-  await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 30000 });
-  await page.waitForTimeout(1200);
+  await page.waitForFunction(() => document.getElementById("ov-games").style.display === "flex", null, { timeout: 30000 }); // (the list of games opens by itself)
+  await tap(0, RIGHT);
+  await page.waitForTimeout(500);
   let a = await dbg();
   await pad(0, [], [0, -1, 0, 0]); await pad(1, [], [0, 1, 0, 0]);
   await page.waitForTimeout(600);
@@ -132,8 +133,14 @@ async function partA() {
   await page.waitForTimeout(700);
   await tap(0, LEFT);
   await page.waitForTimeout(300);
+  const onList = await ring();
+  await tap(0, DOWN);
+  for (let i = 0; i < 4 && !/Dash/.test(await ring()); i++) await tap(0, DL);
+  const picked = await ring();
+  await tap(0, A);
+  await page.waitForTimeout(300);
   let s = await sp();
-  check(s.state === "ready" && s.kids === 2, "the left button uses the sign: Sports Day begins", s.state);
+  check(onList === "games-mix" && s.state === "ready" && s.plan.join() === "dash" && s.kids === 2, "the left button uses the sign, and the ring picks a game from the list", `${onList} → ${picked}`);
   for (let i = 0; i < 200 && (s = await sp()).state === "ready"; i++) await page.waitForTimeout(50);
   await pad(0, [], [0, -1, 0, 0]); await pad(1, [], [0, -1, 0, 0]);
   await page.waitForTimeout(700);

@@ -19,6 +19,9 @@ import { storage } from "./storage";
 export type DailyEvent =
   | { e: "skip"; n: number }
   | { e: "golden" }
+  | { e: "party"; games: string[] }
+  | { e: "trail" }
+  | { e: "derby" }
   | { e: "butterfly"; kind: string }
   | { e: "pool"; find: string }
   | { e: "boat" }
@@ -100,6 +103,8 @@ const MAKERS: { id: string; make: Maker }[] = [
   { id: "train", make: () => ({ icon: "🚂", text: "Ride the train to the other station", why: "The engine driver has an empty seat, and a whistle that wants blowing.", yay: "Toot toot! What a ride over the sea.", need: 1, counts: (ev) => ev.e === "train" }) },
   { id: "turtles", make: () => ({ icon: "🐢", text: "Help the baby turtles reach the sea", why: "The baby turtles are hatching, and they need a friend on their way to the sea.", yay: "Every little turtle is swimming in the big blue sea.", need: 1, counts: (ev) => ev.e === "turtles" }) },
   { id: "goat", make: () => ({ icon: "🐐", text: "Feed, brush and play with Poppy the goat", why: "Poppy the goat feels a bit lonely today.", yay: "Poppy isn't lonely any more.", need: 1, counts: (ev) => ev.e === "goat" }) },
+  { id: "party", make: (r) => { const [g, name, icon] = pickOf(r, [["sack", "the Sack Race", "🥔"], ["egg", "Egg and Spoon", "🥚"], ["mats", "Colour Mats", "🌈"], ["sheep", "the Lost Sheep", "🐑"], ["lamp", "Pass the Lamp", "🪔"]] as const); return { icon, text: `Play ${name} at the Sports Field`, why: `Zoe, Dan and Hana are setting up ${name}, and they need one more player.`, yay: "What a game! They hope you'll come again.", need: 1, counts: (ev) => ev.e === "party" && ev.games.includes(g) }; } },
+  { id: "trail", make: () => ({ icon: "🌟", text: "Play the Star Trail at the Sports Field", why: "The great star on the hill is shining, and somebody has to hop up and say hello.", yay: "Up the hill, tile by tile, all the way to the star!", need: 1, counts: (ev) => ev.e === "trail" }) },
   { id: "goal", make: (r) => { const n = pickOf(r, [1, 2]); return { icon: "⚽", text: n === 1 ? "Score a goal" : `Score ${n} goals`, why: "The village team needs a goal to win the cup!", yay: "GOAL! The whole village cheered.", need: n, counts: (ev) => ev.e === "goal" }; } },
 ];
 

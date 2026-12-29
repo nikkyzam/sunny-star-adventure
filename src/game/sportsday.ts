@@ -2,13 +2,13 @@
  * sportsday.ts — Sports Day: three quick party games on the Sports Field, against three friendly
  * young athletes who live there.
  *
- * Each Sports Day is three of these nine, a different mix each time (or one game, picked from the list):
+ * Each Sports Day is three of these ten, a different mix each time (or one game, picked from the list):
  *  - **The Dash:** a 24-metre sprint. 3, 2, 1, GO!
  *  - **The Hurdles:** the same sprint with four low hurdles to jump.
  *  - **Stop and Go:** run on GO, stand still as a statue on STOP; move and it's a few steps back.
  *  - **The Long Jump:** run, jump at the white board, land in the sand. Best of three.
  *  - **The Star Scramble:** stars pop up all over the field; whoever gathers most wins.
- *  - **The Sack Race, Egg and Spoon, Colour Mats and The Lost Sheep:** partygames.ts.
+ *  - **The Sack Race, Egg and Spoon, Colour Mats, The Lost Sheep and Pass the Lamp:** partygames.ts.
  *
  * Each game gives 4, 3, 2 or 1 points; the totals decide who stands on which mat at the end. It is
  * a game for small children, so it is kind: everyone gets a ribbon, a tie goes to the child, there
@@ -52,13 +52,13 @@ const MEDAL = ["🥇", "🥈", "🥉", "🎗️"];
 const PLACE = ["1st", "2nd", "3rd", "4th"];
 const TRACK = 24, LANE = 2.4, PIT = 11, STARS = 14;
 export type Game = "dash" | "hurdles" | "statues" | "jump" | "stars" | PartyId;
-export const GAMES: Game[] = ["dash", "hurdles", "statues", "sack", "egg", "jump", "stars", "mats", "sheep"];
+export const GAMES: Game[] = ["dash", "hurdles", "statues", "sack", "egg", "jump", "stars", "mats", "sheep", "lamp"];
 /** Races down the lanes, and games all over the field: a Sports Day has some of each. */
 const RACES: Game[] = ["dash", "hurdles", "statues", "sack", "egg"];
-export const GAME_NAME: Record<Game, string> = { dash: "Dash", hurdles: "Hurdles", statues: "Stop and Go", jump: "Long Jump", stars: "Star Scramble", sack: "Sack Race", egg: "Egg and Spoon", mats: "Colour Mats", sheep: "Lost Sheep" };
-export const GAME_ICON: Record<Game, string> = { dash: "🏃", hurdles: "🚧", statues: "🚦", jump: "🦘", stars: "⭐", sack: "🥔", egg: "🥚", mats: "🌈", sheep: "🐑" };
+export const GAME_NAME: Record<Game, string> = { dash: "Dash", hurdles: "Hurdles", statues: "Stop and Go", jump: "Long Jump", stars: "Star Scramble", sack: "Sack Race", egg: "Egg and Spoon", mats: "Colour Mats", sheep: "Lost Sheep", lamp: "Pass the Lamp" };
+export const GAME_ICON: Record<Game, string> = { dash: "🏃", hurdles: "🚧", statues: "🚦", jump: "🦘", stars: "⭐", sack: "🥔", egg: "🥚", mats: "🌈", sheep: "🐑", lamp: "🪔" };
 /** ("the Dash", but "Stop and Go") */
-const named = (g: Game): string => (g === "statues" || g === "egg" || g === "mats" ? "" : "the ") + GAME_NAME[g];
+const named = (g: Game): string => (g === "statues" || g === "egg" || g === "mats" || g === "lamp" ? "" : "the ") + GAME_NAME[g];
 const HURDLES = [5, 10, 15, 20]; // metres from the start
 type State = "idle" | "ready" | "dash" | "between" | "jumpIntro" | "jump" | "jumpRivals" | "starsIntro" | "stars" | "partyIntro" | "party" | "podium";
 
@@ -267,7 +267,7 @@ export class SportsDay implements PartyHost {
     this.group.add(this.hurdleGroup);
     // the sign where it starts
     add(new THREE.CylinderGeometry(0.06, 0.07, 1.5, 8), mat(0x8a5a33), this.sign.x, y + 0.75, this.sign.z, true);
-    const s = makeTextSprite("🏅 Sports Day: start here!", { bg: "rgba(255,244,200,0.96)", fg: "#7a4600", size: 44, height: 0.42 });
+    const s = makeTextSprite("🎉 Party games: start here!", { bg: "rgba(255,244,200,0.96)", fg: "#7a4600", size: 44, height: 0.42 });
     s.position.set(this.sign.x, y + 1.75, this.sign.z);
     this.group.add(s);
     this.medals.push(s);
@@ -281,12 +281,13 @@ export class SportsDay implements PartyHost {
 
   // ── running the day ────────────────────────────────────────────────────
   /** Start a Sports Day: three games, a different mix from last time (or the ones asked for). */
-  start(plan?: Game[]): void {
+  start(plan?: Game[], field?: Rival[]): void {
     if (this.active) return;
+    this.only = null;
     this.n = Math.min(2, this.ctx.kids().length);
     // two children: one of the athletes sits this one out, and cheers
     const rest = this.n === 2 ? Math.floor(Math.random() * 3) : -1;
-    this.field = this.rivals.filter((_, i) => i !== rest);
+    this.field = field ?? this.rivals.filter((_, i) => i !== rest);
     this.points = [0, 0, 0, 0];
     this.places = [[], []];
     this.clearMedals();
@@ -307,6 +308,20 @@ export class SportsDay implements PartyHost {
     this.rivals.forEach((r) => { if (!this.field.includes(r)) this.snap(r, this.fx + 5, this.fz + 8.9, Math.PI); });
     this.begin();
   }
+
+  /** One game for the Star Trail (startrail.ts), against these athletes: no mats and no medals, just everybody's place (null: left half way). */
+  play(g: Game, field: Rival[], then: (place: number[] | null) => void): void {
+    this.lent = false;
+    this.start([g], field);
+    this.only = then;
+  }
+  private only: ((place: number[] | null) => void) | null = null;
+  private lastPlace = [1, 2, 3, 4];
+  /** The athletes are up on the Star Trail, which moves them itself. */
+  lent = false;
+  get athletes(): Rival[] { return this.rivals; }
+  /** The athletes walk back to their own places. */
+  home(): void { this.lent = false; for (const r of this.rivals) { r.air = null; r.wait = 0; r.hop = 0; this.snap(r, r.home.x, r.home.z, -Math.PI / 2); } }
 
   /** Set up the game we are on. */
   private begin(): void {
@@ -388,6 +403,7 @@ export class SportsDay implements PartyHost {
     const place = this.order(scores, lowWins);
     place.forEach((p, who) => { this.points[who] += 5 - p; });
     for (let k = 0; k < this.n; k++) this.places[k].push(place[k]);
+    this.lastPlace = place;
     return place;
   }
   /** Everybody's place (1–4), in the order children then athletes. */
@@ -399,10 +415,23 @@ export class SportsDay implements PartyHost {
     return place;
   }
 
+  /** One team: everybody comes first. */
+  private shareFirst(): number[] {
+    for (let w = 0; w < 4; w++) this.points[w] += 4;
+    for (let k = 0; k < this.n; k++) this.places[k].push(1);
+    return (this.lastPlace = [1, 1, 1, 1]);
+  }
+  private tellTogether(told: string, verse = ""): void {
+    this.ctx.sfx("win");
+    for (const k of this.ctx.kids()) this.ctx.burst(k.pos.x, k.pos.y + 1.6, k.pos.z, 0xffd23d, 24);
+    this.ctx.big("🥇", "Together!");
+    this.ctx.say(`🪔 ${told} ${verse}`.trim());
+  }
+
   who(i: number): string { return i < this.n ? this.ctx.nameOf(i) : this.field[i - this.n].name; }
   /** "🥇 Player 1 (3.6 s) · 🥈 Dashing Dan (3.9 s) · …", in the order they came. */
   private results(place: number[], marks: string[]): string {
-    return [0, 1, 2, 3].sort((a, b) => place[a] - place[b] || a - b).map((i) => `${MEDAL[place[i] - 1]} ${this.who(i)}${marks[i] ? ` (${marks[i]})` : ""}`).join(" · ");
+    return [0, 1, 2, 3].sort((a, b) => place[a] - place[b] || a - b).map((i) => `${MEDAL[place[i] - 1]} ${this.who(i)}${marks[i] ? ` (${marks[i]})` : ""}`.replace(/ /g, "\u00a0")).join(" · "); // (each one stays on one line)
   }
 
   /** Say how a game went: `detail` is for a child playing alone; two children get everybody's marks. */
@@ -467,7 +496,9 @@ export class SportsDay implements PartyHost {
       // a breath between games, then the next one (or the mats)
       if (this.t > 3.6) {
         this.gi++;
-        if (this.gi < this.plan.length) this.begin(); else this.toPodium();
+        if (this.gi < this.plan.length) this.begin();
+        else if (this.only) { const then = this.only; this.only = null; this.hurdleGroup.visible = false; this.ctx.big(null); this.go("idle"); then(this.lastPlace); }
+        else this.toPodium();
       }
     } else if (s === "jumpIntro") {
       if (this.t > 2.4) {
@@ -516,10 +547,10 @@ export class SportsDay implements PartyHost {
       if (this.hideBig > 0 && this.clock > this.hideBig) { this.ctx.big(null); this.hideBig = 0; }
       const scores = this.party.update(this, dt, this.clock);
       if (scores) {
-        const place = this.rank(scores, this.party.lowWins);
-        const { told, marks, verse } = this.party.how(scores);
+        const { together } = this.party, { told, marks, verse } = this.party.how(scores);
+        const place = together ? this.shareFirst() : this.rank(scores, this.party.lowWins);
         this.endParty();
-        this.tell(GAME_NAME[this.plan[this.gi]], place, told, marks, verse);
+        if (together) this.tellTogether(told, verse); else this.tell(GAME_NAME[this.plan[this.gi]], place, told, marks, verse);
         this.go("between");
       }
     } else if (s === "podium") {
@@ -729,9 +760,12 @@ export class SportsDay implements PartyHost {
   private toPodium(): void {
     const place = this.order(this.points, false);
     const kids = this.ctx.kids();
-    const tied = this.n === 2 && place[0] === place[1];
+    // (after a game played as one team everybody has the same points: four mats, and gold for all)
+    const all = this.points.every((v) => v === this.points[0]);
+    if (all) place.fill(1);
+    const tied = this.n === 2 && place[0] === place[1] && !all;
     place.forEach((p, who) => {
-      const m = this.mats[p - 1], x = m.x + (tied && who < 2 ? (who ? 0.5 : -0.5) : 0);
+      const m = this.mats[all ? who : p - 1], x = m.x + (tied && who < 2 ? (who ? 0.5 : -0.5) : 0);
       if (who < this.n) this.place(kids[who], x, m.z, Math.PI, true);
       else this.snap(this.field[who - this.n], m.x, m.z, Math.PI);
       const s = makeTextSprite(MEDAL[p - 1], { bg: "rgba(0,0,0,0)", fg: "#ffffff", size: 64, height: 0.6 });
@@ -741,7 +775,7 @@ export class SportsDay implements PartyHost {
     });
     const best = Math.min(...place.slice(0, this.n));
     const champ = place[0] === best ? 0 : 1;
-    this.ctx.big(MEDAL[best - 1], this.n === 1
+    this.ctx.big(MEDAL[best - 1], all ? "Champions together!" : this.n === 1
       ? (best === 1 ? "Sports Day champion!" : `${PLACE[best - 1]} place. Well played!`)
       : tied ? (best === 1 ? "Champions together!" : `${PLACE[best - 1]} place, together!`) : best === 1 ? `${this.who(champ)} is the champion!` : `${this.who(0)} ${PLACE[place[0] - 1]} · ${this.who(1)} ${PLACE[place[1] - 1]}`);
     this.ctx.sfx("fireworks");
@@ -775,11 +809,14 @@ export class SportsDay implements PartyHost {
     this.hurdleGroup.visible = false;
     this.rivals.forEach((r) => { r.air = null; r.wait = 0; this.send(r, r.home.x, r.home.z, 3.5); });
     this.go("idle");
-    if (why) this.ctx.say(why);
+    const then = this.only;
+    this.only = null;
+    if (then) then(null); else if (why) this.ctx.say(why);
   }
 
   /** Walk, run and jump the athletes (they are drawn like a friend playing online: by where they are and how fast). */
   private moveRivals(dt: number): void {
+    if (this.lent) return;
     for (const r of this.rivals) {
       let vx = 0, vz = 0, onGround = true;
       if (r.air) {

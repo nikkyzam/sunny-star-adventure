@@ -1,7 +1,8 @@
 /**
  * make-store-shots.mjs — the pictures used to show the game off: the share preview (public/og-cover.jpg,
- * 1200 × 630, what a link shows in a chat or on a church page) and six store screenshots
- * (public/shots/*.jpg, 1280 × 720). All filmed in the real game. DIST=dist-x to film another build.
+ * 1200 × 630, what a link shows in a chat or on a church page) and nine store screenshots
+ * (public/shots/*.jpg, 1280 × 720). All filmed in the real game. DIST=dist-x to film another build;
+ * ONLY=party makes just the three party-game pictures.
  * Run after a change to the look, then rebuild so the new pictures ship.
  */
 import { chromium } from "playwright";
@@ -45,7 +46,74 @@ const play = async (page) => {
 };
 const quiet = (page) => page.evaluate(() => { document.querySelectorAll(".toast, #hud-toast, #toast, #hud-story, #story-arrow").forEach((t) => (t.style.visibility = "hidden")); });
 
+/** 7, 8 and 9: a party game, the Star Trail and the Soapbox Derby, two children playing on one device. */
+async function party() {
+  const page = await open(1280, 720, "?time=day&season=none&story=0&gfx=uhd");
+  // (a sister on the same device plays as herself)
+  await page.evaluate(() => localStorage.setItem("game.k1.profile", JSON.stringify({ name: [2, 2], body: 1, outfit: 3, hair: 0, hairColor: 0, clothes: 2, hat: 0, skin: 3 })));
+  await page.reload({ waitUntil: "load" });
+  await ready(page);
+  const film = (f, a, v) => page.evaluate(([from, at, fov]) => { window.__filmCam = (c) => { c.fov = fov; c.updateProjectionMatrix?.(); c.position.set(...from); c.lookAt(...at); }; }, [f, a, v]);
+  const list = async () => { await page.waitForFunction(() => document.getElementById("ov-games").style.display === "flex", null, { timeout: 40000 }); };
+  const bare = () => page.evaluate(() => { for (const id of ["toast", "seek-count", "hud-story", "story-arrow", "sticker-bar", "btn-car", "btn-jump"]) { const e = document.getElementById(id); if (e) e.style.visibility = "hidden"; } });
+  await page.click("[data-action=sports]");
+  await page.click("[data-two=kid1]");
+  await list();
+  await page.click("[data-game=sheep]");
+  await page.waitForFunction(() => window.__gameDebug().sports().state === "party", null, { timeout: 15000 });
+  await bare();
+  const g = await page.evaluate(() => window.__gameDebug().sports());
+  await film([g.center[0] + 15.5, 6.2, g.center[1] + 1.5], [g.center[0] + 2, 0.7, g.center[1] - 1.6], 46);
+  // (off they go to the lambs)
+  await page.keyboard.down("KeyW"); await page.keyboard.down("ArrowUp");
+  await page.waitForTimeout(900);
+  await page.keyboard.up("KeyW"); await page.keyboard.up("ArrowUp");
+  await page.waitForTimeout(700);
+  await jpg(page, "shots/7-party-games.jpg");
+  // leave that one, and go up the hill
+  await page.evaluate(() => { window.__filmCam = undefined; window.__gameDebug().warp(0, 12, 3); });
+  await page.waitForFunction(() => window.__gameDebug().sports().state === "idle", null, { timeout: 8000 });
+  await page.evaluate(([x, z]) => window.__gameDebug().warp(x + 1, z, 3), [g.sign[0], g.sign[2]]);
+  await page.waitForTimeout(900);
+  await page.keyboard.press("KeyE");
+  await list();
+  await page.click("[data-action=games-trail]");
+  await page.waitForFunction(() => window.__gameDebug().trail().state === "turn", null, { timeout: 15000 });
+  for (const [who, key, n] of [[0, "Space", 5], [1, "Enter", 3]]) {
+    await page.waitForFunction((k) => { const t = window.__gameDebug().trail(); return t.state === "turn" && t.now === k; }, who, { timeout: 40000 });
+    await page.evaluate((v) => { const t = window.__gameDebug().trail(); window.__gameDebug().trail("set", t.at[t.now] + v, "plain"); window.__gameDebug().trail("ask", v); }, n);
+    await page.keyboard.press(key);
+    await page.waitForTimeout(600);
+  }
+  await page.waitForFunction(() => { const t = window.__gameDebug().trail(); return t.state === "turn" && t.now === 0; }, null, { timeout: 60000 });
+  await bare();
+  const c = (await page.evaluate(() => window.__gameDebug().trail())).spots;
+  const mid = [c[30][0], c[30][1] - 7.6, c[30][2]], a = Math.atan2(c[4][2] - mid[2], c[4][0] - mid[0]);
+  await film([mid[0] + Math.cos(a) * 25, mid[1] + 11.5, mid[2] + Math.sin(a) * 25], [mid[0], mid[1] + 4.9, mid[2]], 47);
+  await page.waitForTimeout(900);
+  await jpg(page, "shots/8-star-trail.jpg");
+  // down again, and off to the races
+  await page.evaluate(() => { window.__filmCam = undefined; });
+  await page.keyboard.press("KeyE"); await page.waitForTimeout(500); await page.keyboard.press("KeyE");
+  await page.waitForFunction(() => window.__gameDebug().trail().state === "idle", null, { timeout: 8000 });
+  await page.evaluate(([x, z]) => window.__gameDebug().warp(x + 1, z, 3), [g.sign[0], g.sign[2]]);
+  await page.waitForTimeout(900);
+  await page.keyboard.press("KeyE");
+  await list();
+  await page.click("[data-action=games-derby]");
+  await page.waitForFunction(() => window.__gameDebug().derby().state === "race", null, { timeout: 20000 });
+  await page.keyboard.down("KeyW"); await page.keyboard.down("ArrowUp");
+  for (const [t, keys] of [[3300, []], [700, ["KeyD", "ArrowRight"]], [900, []]]) { for (const k of keys) await page.keyboard.down(k); await page.waitForTimeout(t); for (const k of keys) await page.keyboard.up(k); }
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(260);
+  await bare();
+  await jpg(page, "shots/9-soapbox-derby.jpg");
+  await page.context().close();
+}
+
 try {
+  await party();
+  if (process.env.ONLY === "party") throw "done";
   // ── the share preview: the kid waving, the name of the game beside them ──
   let page = await open(1200, 630, "?time=day&season=none&gfx=uhd");
   await ready(page);
@@ -125,8 +193,7 @@ try {
   await jpg(page, "shots/6-baby-play.jpg");
   await page.context().close();
 } catch (e) {
-  console.log("FAIL  " + (e.stack || e));
-  fails++;
+  if (e !== "done") { console.log("FAIL  " + (e.stack || e)); fails++; }
 } finally {
   await browser.close();
   server.close();

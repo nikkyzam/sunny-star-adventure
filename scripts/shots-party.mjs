@@ -55,9 +55,10 @@ async function open(two) {
   await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 120000 });
   await page.click("[data-action=sports]");
   await page.click(`[data-two=${two ? "friend" : "one"}]`);
-  await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 30000 });
+  await page.waitForFunction(() => document.getElementById("ov-games").style.display === "flex", null, { timeout: 40000 }); // (the list of games opens by itself)
+  await page.click("[data-action=games-close]");
   await page.waitForTimeout(1200);
-  const dbg = () => page.evaluate(() => { const d = window.__gameDebug(); return { px: d.px, py: d.py, pz: d.pz, qx: d.p2x, qz: d.p2z, coins: d.bank ?? d.coins, toasts: d.toasts, state: d.state, use: d.use }; });
+  const dbg = () => page.evaluate(() => { const d = window.__gameDebug(); return { px: d.px, py: d.py, pz: d.pz, qx: d.p2x, qz: d.p2z, coins: d.bank ?? d.coins, toasts: d.toasts.map((t) => t.replace(/\u00a0/g, " ")), state: d.state, use: d.use }; });
   const sp = (arg) => page.evaluate((l) => window.__gameDebug().sports(l), arg);
   const until = async (fn, ms = 20000, gap = 60) => { const t0 = Date.now(); for (;;) { const s = await sp(); if (fn(s) || Date.now() - t0 > ms) return s; await page.waitForTimeout(gap); } };
   const go = (k, at) => page.evaluate(([i, a]) => { window.__go[i] = a; if (!a) window.__pads[i].axes = [0, 0, 0, 0]; }, [k, at]);
@@ -78,7 +79,7 @@ async function partA() {
   let s = await sp();
   const toCard = async () => {
     await warp(s.sign[0] + 1, s.sign[2]);
-    await page.waitForFunction(() => /Sports Day/.test(String(window.__gameDebug().use)), null, { timeout: 8000 });
+    await page.waitForFunction(() => /Party games/.test(String(window.__gameDebug().use)), null, { timeout: 8000 });
     await page.keyboard.press("KeyE");
     await page.waitForFunction(() => document.getElementById("ov-games").style.display === "flex", null, { timeout: 5000 });
   };
@@ -86,7 +87,7 @@ async function partA() {
   const tiles = await page.$$eval("#games-list .game-tile", (l) => l.map((b) => b.innerText.replace(/\s+/g, " ").trim()));
   await page.waitForTimeout(300);
   await page.screenshot({ path: shot("list") });
-  check(tiles.length === 9 && (await dbg()).state === "paused", "the sign opens the list: nine games, or three surprises", tiles.join(" · "));
+  check(tiles.length === 10 && (await dbg()).state === "paused", "the sign opens the list: ten games, or three surprises", tiles.join(" · "));
   await page.click("[data-action=games-close]");
   s = await sp();
   check((await dbg()).state === "playing" && s.state === "idle", "\"Not now\" goes back to the field");
