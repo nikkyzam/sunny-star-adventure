@@ -66,7 +66,7 @@ export interface Profile {
 
 const KEY = "profile";
 
-function randomName(): [number, number] {
+export function randomName(): [number, number] {
   return [Math.floor(Math.random() * NAME_ADJ.length), Math.floor(Math.random() * NAME_ANIMAL.length)];
 }
 
@@ -131,7 +131,7 @@ export function nameText(n: [number, number]): string {
 
 export function loadProfile(): Profile {
   const raw = storage.get<Partial<Profile> | null>(KEY, null);
-  return {
+  const p: Profile = {
     // (a new kid starts in teal: it stands out against every skin tone, where orange blended in)
     outfit: raw?.outfit === undefined ? 1 : safeOutfit(raw.outfit),
     hat: safeHat(raw?.hat),
@@ -147,6 +147,10 @@ export function loadProfile(): Profile {
     graphics: raw?.graphics === "best" || raw?.graphics === "simple" ? raw.graphics : "auto",
     trail: safeTrail(raw?.trail),
   };
+  // a kid's made-up nickname is theirs from the first moment (before, it was only kept once they
+  // changed something, so it could be a different one on the next visit)
+  if (!raw?.name) storage.set(KEY, p);
+  return p;
 }
 
 export function saveProfile(p: Profile): void {

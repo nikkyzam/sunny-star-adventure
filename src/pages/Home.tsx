@@ -119,6 +119,7 @@ export default function Home() {
               <div className="name-row">
                 <span id="kid-name" className="kid-name" />
                 <button className="mini-btn" data-action="reroll" aria-label="Pick a new name">🎲</button>
+                <button id="btn-kids" className="mini-btn" data-action="kids" aria-label="Who is playing?">👥</button>
               </div>
               <div className="kid-row">
                 <button className="mini-btn wide" data-action="dress">🎨 Dress up &amp; pet</button>
@@ -144,6 +145,7 @@ export default function Home() {
             </div>
             <div className="grownups">
               <button id="btn-teach" className="link-btn" data-action="teach">👩‍🏫 Teachers &amp; parents: pick the verses</button>
+              <button id="btn-progress" className="link-btn" data-action="progress">📊 Grown-ups: how are the kids doing?</button>
               <a className="parents-link" href="parents.html" target="_blank" rel="noopener">👪 For parents · Privacy</a>
             </div>
             <details className="how-to">
@@ -204,6 +206,33 @@ export default function Home() {
               <button className="big-btn primary2" data-action="join">🚪 Join room</button>
             </div>
             <p id="online-status" className="stat-line" />
+            <div className="btn-col">
+              <button className="big-btn" data-action="back">⬅ Back</button>
+            </div>
+          </div>
+        </div>
+
+        {/* who is playing: up to four kids share a device, each with their own nickname and progress */}
+        <div id="ov-kids" className="overlay" style={{ display: 'none' }}>
+          <div className="panel kids-panel">
+            <h2>Who's playing? 👥</h2>
+            <p className="tagline">Each kid has their own name, look, pet and adventures on this device.</p>
+            <div id="kids-list" className="kids-list" />
+            <div className="btn-col">
+              <button id="btn-kid-add" className="big-btn primary2" data-action="kid-add">➕ A new kid</button>
+              <button className="big-btn" data-action="back">⬅ Back</button>
+            </div>
+          </div>
+        </div>
+
+        {/* the grown-ups' page: how each kid on this device is doing (behind the sum) */}
+        <div id="ov-progress" className="overlay" style={{ display: 'none' }}>
+          <div className="panel progress-panel">
+            <h2>How the kids are doing 📊</h2>
+            <p className="tagline">The game uses made-up nicknames, never real names. Ask your child which one is theirs, or look for their pet and hat.</p>
+            <div id="progress-list" className="progress-list" />
+            <div id="backup-box" className="backup-box" />
+            <p id="progress-note" className="teach-note" />
             <div className="btn-col">
               <button className="big-btn" data-action="back">⬅ Back</button>
             </div>

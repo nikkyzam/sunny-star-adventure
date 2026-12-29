@@ -8,9 +8,9 @@ export type HudAction =
   | "online" | "host" | "join" | "back" | "reroll" | "easy" | "gfx" | "drive" | "car" | "honk"
   | "photo" | "christmas" | "dress" | "island" | "city" | "ark" | "jonah" | "david" | "resort" | "talk" | "verse-ready" | "verse-check" | "verse-peek"
   | "teach" | "gate-ok" | "class-start" | "family" | "own-add" | "book" | "book-close" | "class-link" | "travel-close"
-  | "story-ok" | "story-open";
+  | "story-ok" | "story-open" | "kids" | "kid-add" | "progress";
 
-type OverlayName = "title" | "pause" | "gameover" | "clear" | "win" | "online" | "dress" | "verse" | "gate" | "teach" | "book" | "travel" | "story";
+type OverlayName = "title" | "pause" | "gameover" | "clear" | "win" | "online" | "dress" | "verse" | "gate" | "teach" | "book" | "travel" | "story" | "kids" | "progress";
 
 const OVERLAY_IDS: Record<OverlayName, string> = {
   title: "ov-title",
@@ -26,6 +26,8 @@ const OVERLAY_IDS: Record<OverlayName, string> = {
   book: "ov-book",
   travel: "ov-travel",
   story: "ov-story",
+  kids: "ov-kids",
+  progress: "ov-progress",
 };
 
 /** A page of the story (see story.ts). */

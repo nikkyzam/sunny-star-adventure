@@ -40,6 +40,9 @@ import { verseFor, grade, LIBRARY, type Verse } from "./verses";
 import { loadPlan, savePlan, planVerses, safePicks, cleanOwn, loadMemorized, saveMemorized, makeGate, ownHash, encodePlan, planFromLink, MAX_PICKS, MAX_OWN, CLASS_MAX_KIDS, VERSE_PAY } from "./lesson";
 import { showGate, gateAnswer, setGateStatus, drawTeach, ownInput, clearOwnInput, setTeachStatus, setTeachButton, showClassLink, drawBook, drawTravel, type BoardRow } from "./lessonui";
 import { loadHumanKit, gaitInfo, gaitTrace } from "./humans";
+import { kidSlots, kidReport, addKid, switchKid, removeKid, timeText } from "./kids";
+import { MAX_KIDS as DEVICE_KIDS } from "./storage";
+import { cloud, backupText, restoreText, showCode, cleanCode } from "./cloud";
 import { Herds, loadCarKit, RIDE_EMOJI } from "./critters";
 import { PhotoMode } from "./photo";
 import { PaintPad } from "./paint";
@@ -634,6 +637,14 @@ export function startGame(canvas: HTMLCanvasElement): void {
   /** Verses from a class link this page was opened with (?class=…). */
   const linkPlan = planFromLink(location.search);
   let teachOpen = false;
+  let gateFor: "teach" | "progress" = "teach";
+  /** Seconds this kid has played (all time, on this device): for the grown-ups' page. */
+  let playSecs = Math.max(0, Number(storage.get<number>("playSecs", 0)) || 0);
+  let playSaveT = 0;
+  let cloudT = 120;
+  // (and when the game is put away: one last copy)
+  const cloudAway = () => { if (document.visibilityState === "hidden" && cloud.on) { storage.set("playSecs", Math.round(playSecs)); void cloud.push(false, true).catch(() => {}); } };
+  document.addEventListener("visibilitychange", cloudAway);
   let bookOpen = false;
   // travel: places a verse has opened (saved), and the gate's menu
   const HUB = "Adventure Island";
@@ -3816,9 +3827,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
     },
   };
 
-  function openGate(): void {
+  function openGate(why: "teach" | "progress" = "teach"): void {
     if (!sm.is("title") || connecting) return;
     teachOpen = true;
+    gateFor = why;
     gate = makeGate();
     showGate(gate.question, gateOk);
     hud.showOverlay("gate");
@@ -3834,11 +3846,193 @@ export function startGame(canvas: HTMLCanvasElement): void {
       return;
     }
     gate = null;
+    if (gateFor === "progress") {
+      drawKidsProgress();
+      drawBackup();
+      hud.showOverlay("progress");
+      audio.sfx("ui");
+      return;
+    }
     setTeachStatus("");
     drawProgress();
     drawTeach(plan, teachHandlers);
     hud.showOverlay("teach");
     audio.sfx("ui");
+  }
+
+  // ── the kids who share this device (kids.ts) ──
+  /** Who's playing? Tap a kid to play as them (the page starts again as that kid). */
+  function openKids(): void {
+    if (!sm.is("title") || connecting) return;
+    teachOpen = true; // (Back goes to the title screen)
+    const box = document.getElementById("kids-list");
+    if (!box) return;
+    const slots = kidSlots();
+    box.replaceChildren(...slots.map((s) => {
+      const r = kidReport(s);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `kid-chip${r.playing ? " on" : ""}`;
+      b.dataset.kid = String(s);
+      const face = document.createElement("b");
+      face.textContent = `${r.hat}${r.pet}`;
+      const name = document.createElement("span");
+      name.textContent = r.name;
+      const sub = document.createElement("small");
+      sub.textContent = r.playing ? "playing now" : `✨ Shine Level ${r.shine} · 🪔 ${r.lamps} of 9`;
+      b.append(face, name, sub);
+      b.addEventListener("click", (e) => { e.preventDefault(); if (!r.playing) switchKid(s); else { teachOpen = false; hud.showOverlay("title"); } });
+      return b;
+    }));
+    const add = document.getElementById("btn-kid-add");
+    if (add) add.style.display = slots.length >= DEVICE_KIDS ? "none" : "";
+    hud.showOverlay("kids");
+    audio.sfx("ui");
+  }
+
+  function addNewKid(): void {
+    if (!sm.is("title")) return;
+    const s = addKid();
+    if (s > 0) switchKid(s);
+  }
+
+  /** The grown-ups' page: a card for each kid on this device. */
+  function drawKidsProgress(): void {
+    const box = document.getElementById("progress-list");
+    if (!box) return;
+    // (the kid who is playing: save what's in memory first, so their card is up to date)
+    storage.set("playSecs", Math.round(playSecs));
+    const line = (icon: string, text: string, detail = "") => {
+      const li = document.createElement("li");
+      li.textContent = `${icon} ${text}`;
+      if (detail) { const sp = document.createElement("span"); sp.textContent = ` (${detail})`; li.append(sp); }
+      return li;
+    };
+    box.replaceChildren(...kidSlots().map((s) => {
+      const r = kidReport(s);
+      const card = document.createElement("div");
+      card.className = `kid-report${r.playing ? " on" : ""}`;
+      card.dataset.kid = String(s);
+      const h = document.createElement("h3");
+      h.textContent = `${r.hat}${r.pet} ${r.name}`;
+      if (r.playing) { const tag = document.createElement("em"); tag.textContent = "playing now"; h.append(tag); }
+      const ul = document.createElement("ul");
+      ul.append(
+        line("⏱️", `Time played: ${timeText(r.minutes)}`, r.lastPlayed ? `last played ${r.lastPlayed}${r.streak > 1 ? `, ${r.streak} days in a row` : ""}` : ""),
+        line("📖", `Bible verses said from memory: ${r.verses.length}`, r.verses.length ? r.verses.slice(-8).join(", ") + (r.verses.length > 8 ? " …" : "") : ""),
+        line("🪔", `Lighthouse lamps brought home: ${r.lamps} of 9`),
+        line("✨", `Shine Level ${r.shine}`, `${r.coins} play coins saved`),
+        line("🗺️", `Worlds visited: ${r.worlds}`),
+        line("🧰", `Helper jobs done: ${r.jobs}`),
+        line("❤️", `Friends made: ${r.friends}`, r.bestFriends ? `${r.bestFriends} best ${r.bestFriends === 1 ? "friend" : "friends"}` : ""),
+        line("💛", `Kind things: ${r.kindDays} kind ${r.kindDays === 1 ? "day" : "days"}, ${r.cheered} cheered up, ${r.letters} thank-you ${r.letters === 1 ? "letter" : "letters"}`),
+        line("⭐", `Daily Stars: ${r.dailyStars}`),
+      );
+      card.append(h, ul);
+      if (s > 0 && !r.playing) {
+        const rm = document.createElement("button");
+        rm.type = "button";
+        rm.className = "link-btn kid-remove";
+        rm.textContent = "Remove this kid";
+        let sure = false;
+        rm.addEventListener("click", (e) => {
+          e.preventDefault();
+          if (!sure) { sure = true; rm.textContent = `Tap again to remove ${r.name} and all their progress for good`; rm.classList.add("sure"); return; }
+          if (removeKid(s)) drawKidsProgress();
+        });
+        card.append(rm);
+      }
+      return card;
+    }));
+  }
+
+  /** Keeping it safe: a backup file, and the cloud backup when the site is set up for one (cloud.ts). */
+  function drawBackup(status = ""): void {
+    const box = document.getElementById("backup-box");
+    const note = document.getElementById("progress-note");
+    if (!box) return;
+    const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ""): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
+    const btn = (text: string, id: string, fn: () => void, cls = "mini-btn wide") => { const b = mk("button", cls, text); b.type = "button"; b.id = id; b.addEventListener("click", (e) => { e.preventDefault(); fn(); }); return b; };
+    const busy = (p: Promise<string>) => { drawBackup("One moment…"); p.then((msg) => drawBackup(msg), () => drawBackup("That didn't work. Please check the internet and try again.")); };
+    const out: HTMLElement[] = [mk("h3", "backup-h", "🛟 Keep it safe")];
+    out.push(mk("p", "backup-p", "Progress is kept on this device. If the device is lost or its browser data is cleared, it is gone, unless you have a backup."));
+
+    // a file in the grown-up's hands
+    const row1 = mk("div", "backup-row");
+    const pick = document.createElement("input");
+    pick.type = "file"; pick.accept = "application/json,.json"; pick.style.display = "none"; pick.id = "backup-file";
+    pick.addEventListener("change", () => {
+      const f = pick.files?.[0];
+      if (!f) return;
+      void f.text().then((t) => {
+        const n = restoreText(t);
+        if (n) { drawBackup("Restored! Starting again…"); window.setTimeout(() => window.location.reload(), 900); }
+        else drawBackup("That file isn't a Shine Like Stars backup.");
+      });
+    });
+    row1.append(
+      btn("💾 Save a backup file", "backup-save", () => {
+        const a = document.createElement("a");
+        const url = URL.createObjectURL(new Blob([backupText()], { type: "application/json" }));
+        a.href = url; a.download = `shine-like-stars-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.append(a); a.click(); a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+        drawBackup("Saved. Keep the file somewhere safe: it can be loaded on any device.");
+      }),
+      btn("📂 Load a backup file", "backup-load", () => pick.click()),
+      pick,
+    );
+    out.push(row1);
+
+    // the cloud (only when this site was built with a Firebase project: FIREBASE.md)
+    if (cloud.ready) {
+      out.push(mk("h3", "backup-h", "☁️ Cloud backup"));
+      if (cloud.on) {
+        const at = cloud.lastAt ? new Date(cloud.lastAt).toLocaleString() : "not yet";
+        out.push(mk("p", "backup-p", `On. Last backed up: ${at}. It backs up by itself every few minutes of play.`));
+        const code = mk("p", "backup-code", showCode(cloud.code));
+        code.id = "backup-code";
+        out.push(mk("p", "backup-p", "Your family code. Write it down and keep it private: with it you can bring the progress back on a new device."), code);
+        const row = mk("div", "backup-row");
+        row.append(
+          btn("☁️ Back up now", "cloud-now", () => busy(cloud.push(true).then(() => "Backed up."))),
+          btn("Turn off", "cloud-off", () => { cloud.turnOff(); drawBackup("Cloud backup is off on this device. The cloud copy is still there."); }),
+        );
+        let sure = false;
+        const del = btn("Delete the cloud copy", "cloud-delete", () => {
+          if (!sure) { sure = true; del.textContent = "Tap again to delete the cloud copy for good"; del.classList.add("sure"); return; }
+          busy(cloud.erase().then(() => "The cloud copy is deleted. Progress on this device is untouched."));
+        }, "link-btn kid-remove");
+        out.push(row, del);
+      } else {
+        out.push(mk("p", "backup-p", "Off. If you turn it on, a copy of the kids' made-up nicknames, looks and progress is kept online with Google Firebase, under a long random family code. No names, no e-mail, no account. Verses you typed and a kid's painting are never sent. You can delete the copy at any time."));
+        const row = mk("div", "backup-row");
+        row.append(btn("☁️ Turn on cloud backup", "cloud-on", () => busy(cloud.turnOn().then(() => "Cloud backup is on. Write down your family code!"))));
+        out.push(row);
+        const row2 = mk("div", "backup-row");
+        const inp = document.createElement("input");
+        inp.className = "code-input backup-input"; inp.id = "cloud-code"; inp.placeholder = "ABCD-EFGH-JKLM-NPQR"; inp.maxLength = 24; inp.autocomplete = "off"; inp.autocapitalize = "characters"; inp.spellcheck = false;
+        inp.setAttribute("aria-label", "Family code");
+        row2.append(inp, btn("Bring back with a family code", "cloud-restore", () => {
+          const c = cleanCode(inp.value);
+          if (!c) { drawBackup("That doesn't look like a family code (16 letters and numbers)."); return; }
+          busy(cloud.pull(c).then((n) => {
+            if (!n) return "No backup was found for that code.";
+            window.setTimeout(() => window.location.reload(), 900);
+            return "Restored! Starting again…";
+          }));
+        }));
+        out.push(row2);
+      }
+    }
+    const st = mk("p", "backup-status", status);
+    st.id = "backup-status";
+    st.setAttribute("aria-live", "polite");
+    out.push(st);
+    box.replaceChildren(...out);
+    if (note) note.textContent = cloud.on
+      ? "Progress is kept on this device, with a copy in the cloud under your family code. A kid playing on another tablet or phone has their progress there."
+      : "All of this stays on this device. Nothing is sent anywhere. A kid playing on another tablet or phone has their progress there.";
   }
 
   /** The grown-ups' progress summary: what this device remembers about the kid's play. */
@@ -3964,6 +4158,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
       case "book-close": if (bookOpen) resumePlay(); break;
       case "travel-close": if (travelOpen) resumePlay(); break;
       case "teach": openGate(); break;
+      case "progress": openGate("progress"); break;
+      case "kids": openKids(); break;
+      case "kid-add": addNewKid(); break;
       case "gate-ok": gateOk(); break;
       case "own-add": addOwnVerse(); break;
       case "family": toggleFamily(); break;
@@ -7051,6 +7248,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
     updateBalloons();
     updateMail();
     updateSad(dt);
+    // time played (kept every 20 s; a long pause between frames counts as one second at most)
+    playSecs += Math.min(dt, 1);
+    if ((playSaveT += dt) >= 20) { playSaveT = 0; storage.set("playSecs", Math.round(playSecs)); }
+    // the cloud backup, if a grown-up turned it on: every few minutes, when something changed
+    if ((cloudT += dt) >= 180) { cloudT = 0; if (cloud.on) void cloud.push().catch(() => {}); }
     if (traffic.cars.length) {
       // city cars wait for kids and rides in front of them
       const blockers = players.map((p) => (p.riding ? (rideOf(p)?.pos ?? p.pos) : p.pos));
@@ -8754,6 +8956,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       loop.stop();
       window.removeEventListener("resize", onResize);
       window.removeEventListener("blur", onBlur);
+      document.removeEventListener("visibilitychange", cloudAway);
       input.dispose();
       audio.dispose();
       hud.dispose();

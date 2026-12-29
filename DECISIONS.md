@@ -3,6 +3,26 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: Several kids on a device, a grown-ups' progress page, and backups (round 40)
+
+- **Asked for:** "how do I check progress of ava, joy and jojo", then "can we push the progress to firebase so it doesnt get lost from their local".
+- **What was there:** one kid per device, and a small progress list hidden inside the teachers' screen.
+- **Up to four kids per device.** 👥 beside the name opens "Who's playing?". Each kid has their own made-up nickname, look, pet and saved progress. Choosing a kid reloads the page as them.
+  - How: the first kid keeps the old storage keys (`game.<key>`), so nobody loses anything; the others use `game.k1.`, `game.k2.`, `game.k3.`. The grown-up's chosen verses belong to the device, not to a kid.
+  - Still no real names. The grown-ups' page says to ask the child which nickname is theirs, and shows each kid's pet and hat.
+- **"Grown-ups: how are the kids doing?"** on the title screen, behind the sum. A card for each kid: time played (new: counted from now on), verses said from memory, lamps home, Shine Level, worlds, jobs, friends, kind things, Daily Stars. A kid other than the first can be removed (two taps).
+- **Backup file.** One file with everything, saved and loaded from that page. Works today with nothing to set up.
+- **Cloud backup with Firebase.** This changes the earlier rule "nothing is uploaded", because the user asked for it. Kept as safe as it can be:
+  - Off unless the site is built with a Firebase project, and then off until a grown-up turns it on behind the sum.
+  - No account: Firebase's anonymous sign-in, and a 16-character random family code. Typing the code on a new device brings the progress back.
+  - Never sent: verses a grown-up typed, a kid's painting, anything typed by a child.
+  - The grown-up can turn it off or delete the cloud copy from the same page.
+  - Plain web requests, no library, so the game is no bigger.
+  - It backs up at most every three minutes of play, when something changed, and once more when the game is put away.
+- **Not done, needs the owner:** creating the Firebase project and setting two repository variables (`FIREBASE.md` has the steps and the security rules). Until then the live site shows only the backup file.
+- **Found on the way:** a new kid's nickname was only saved once they changed something, so it could be a different one on the next visit. It is saved at once now.
+- **Test:** `shots-kids.mjs` (21 checks), with a stand-in for Firebase inside the test.
+
 ## 2026-12-28: The wardrobe, a share preview and store pictures (round 39)
 
 - **Asked for:** "continue revamping and make it ready for sell."

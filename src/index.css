@@ -1022,3 +1022,36 @@ body.cinema #ui-overlay::after {
   .choice-row > span { width: 50px; font-size: 13px; }
 }
 .dress-panel > .big-btn { position: sticky; bottom: -2px; z-index: 2; flex-shrink: 0; }
+
+/* ── who's playing, and the grown-ups' progress page (kids.ts) ───────────── */
+.kids-panel, .progress-panel { max-width: min(94vw, 620px); padding: 20px 26px; }
+.kids-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 8px 0 6px; }
+.kid-chip { font-family: inherit; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px; border-radius: 20px; border: 3px solid #e2d9fb; background: linear-gradient(180deg, #fff, #f3eeff); cursor: pointer; color: #4a3b6b; }
+.kid-chip b { font-size: 30px; font-weight: 400; line-height: 1.1; }
+.kid-chip span { font-size: 18px; font-weight: 900; color: #6c5ce7; }
+.kid-chip small { font-size: 12.5px; font-weight: 700; color: #8a7fb8; }
+.kid-chip.on { border-color: #ffb347; background: linear-gradient(180deg, #fff8e6, #ffeec2); }
+.kid-chip.on small { color: #b06a00; }
+.kid-chip:active { transform: scale(0.97); }
+.progress-list { display: grid; gap: 10px; margin: 6px 0; text-align: left; }
+.kid-report { border: 3px solid #e6dcf5; border-radius: 18px; padding: 10px 14px 8px; background: #fff; }
+.kid-report.on { border-color: #ffcf7a; background: #fffaf0; }
+.kid-report h3 { margin: 0 0 4px; font-size: 19px; color: #6c5ce7; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.kid-report h3 em { font-style: normal; font-size: 12px; font-weight: 800; color: #b06a00; background: #ffe8b8; border-radius: 999px; padding: 2px 9px; }
+.kid-report ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px 14px; font-size: 14px; font-weight: 700; color: #4a3b6b; line-height: 1.45; }
+.kid-report li span { color: #8a7fb8; font-weight: 600; }
+.kid-remove { font-size: 12.5px !important; color: #b0506a !important; padding-top: 6px !important; }
+.kid-remove.sure { font-weight: 900 !important; color: #c0263f !important; }
+@media (max-width: 640px) {
+  .kids-panel, .progress-panel { padding: 14px 14px; }
+  .kid-report ul { grid-template-columns: 1fr; }
+}
+
+.backup-box { text-align: left; border: 3px dashed #cfe6ff; background: #f4faff; border-radius: 18px; padding: 10px 14px; margin: 8px 0 4px; }
+.backup-h { margin: 6px 0 2px; font-size: 16px; color: #2f6fb0; }
+.backup-h:first-child { margin-top: 0; }
+.backup-p { margin: 2px 0 6px; font-size: 13.5px; font-weight: 600; color: #4a5a7a; line-height: 1.4; }
+.backup-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 4px 0; }
+.backup-code { font-family: ui-monospace, Menlo, monospace; font-size: 20px; font-weight: 800; letter-spacing: 1px; color: #1f4f8a; background: #fff; border: 2px solid #cfe6ff; border-radius: 12px; padding: 6px 12px; margin: 2px 0 6px; display: inline-block; user-select: all; -webkit-user-select: all; }
+.backup-input { font-size: 15px !important; padding: 6px 10px !important; width: 220px; max-width: 100%; letter-spacing: 1px; }
+.backup-status { margin: 6px 0 0; min-height: 18px; font-size: 13.5px; font-weight: 800; color: #2f7f2f; }
