@@ -256,6 +256,8 @@ try {
       await lookAt(page, [s0.at[0] + (dx / dl) * 4.6 + (dz / dl) * 1.0, s0.at[1] + 2.0, s0.at[2] + (dz / dl) * 4.6 - (dx / dl) * 1.0], [s0.at[0], s0.at[1] + 1.9, s0.at[2]], 55);
       await page.waitForTimeout(700);
       await page.screenshot({ path: shot("sad") });
+      const sadFace = (await vg(page)).villagers.find((x) => x.name === s0.name)?.face;
+      check(sadFace === "sad", "their face is sad too", `${s0.name}: ${sadFace}`);
       await freeCam(page);
       await warp(page, spot[0], spot[2], spot[1] + 0.4);
       for (let i = 0; i < 12 && !told; i++) { await page.waitForTimeout(250); told = (await vg(page)).sad?.told ?? false; }
@@ -267,6 +269,8 @@ try {
       const thanks = s1.said.filter((x) => x.startsWith(`${s0.name}:`)).pop() ?? "";
       check(!s1.sad && s1.cheeredUp >= 1 && s1.sadRainbow && /cheered me right up/.test(thanks) && (await hasToast(page, /You cheered .* up!/)),
         "a kind ❤️ cheers them up (the cloud turns into a rainbow)", `${thanks} · cheered up ${s1.cheeredUp}`);
+      const gladFace = s1.villagers.find((x) => x.name === s0.name)?.face;
+      check(gladFace === "happy", "and then it's a big smile", `${s0.name}: ${gladFace}`);
     } else check(false, "someone feels sad, and says why when the kid comes near", "(nobody could be sad here)");
   }
 
@@ -446,7 +450,9 @@ try {
     v = await vg(page);
     const bank1 = (await dbg(page)).bank;
     check(!v.seek && v.hideSeekWon === 1 && (await hasToast(page, /You found everyone!.*Matthew 7:7/)), "found everyone: Matthew 7:7", await lastToast(page));
-    check(bank1 - bank0 === 5, "and +5 play coins", `${bank0} → ${bank1}`);
+    // (a hiding place can be right by something else that pays, such as the way out of the maze: +15)
+    const extra = (await dbg(page)).toasts.some((t) => /\+15 coins/.test(t)) ? 15 : 0;
+    check(bank1 - bank0 === 5 || bank1 - bank0 === 5 + extra, "and +5 play coins", `${bank0} → ${bank1}${extra ? " (with +15 found on the way)" : ""}`);
     check((await dbg(page)).toasts.some((t) => /You found .*more to find/.test(t)), "each one found is cheered", (await dbg(page)).toasts.filter((t) => /found/.test(t)).join(" | "));
     // and the villagers have heard about it (after hello, the next thing they say)
     await page.waitForTimeout(1200);

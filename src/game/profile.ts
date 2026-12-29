@@ -25,7 +25,7 @@ export const HATS = ["🧢", "👑", "🐰", "🧙", "🌸", "🛡️", "👒", 
 export const SKINS = [0xffd9b3, 0xf2c39a, 0xd9a273, 0xb07a50, 0x7d5236, 0x8fe07a];
 
 export const HAIR_COLORS = [0x5a3a22, 0x1b1b22, 0xe3b04b, 0xc4562a, 0x8a5a33, 0xff6b9d, 0x5cb8ff];
-export const HAIR_STYLES = ["Short", "Long", "Buns", "Buzz", "Pixie"];
+export const HAIR_STYLES = ["Short", "Long", "Buns", "Buzz", "Curly", "Pigtails", "Ponytail", "Bob"];
 export const BODIES = ["👧", "👦"];
 export const GLASSES = ["🚫", "👓", "🕶️", "❤️"];
 export const CLOTHES = ["🧥", "👗", "🩳", "👖"];

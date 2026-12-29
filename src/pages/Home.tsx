@@ -108,43 +108,55 @@ export default function Home() {
         <div id="hurt-flash" />
 
         {/* title screen */}
-        <div id="ov-title" className="overlay">
+        <div id="ov-title" className="overlay hero">
           <div className="panel title-panel">
             <h1 className="game-title">Shine Like Stars</h1>
             <p className="title-verse">✨ "Shine like stars in the world" · Philippians 2:15</p>
-            <p className="tagline">🌩️ A storm blew the Lighthouse's nine lamps all over the world! Help the people in every place, find the lamps, and make the Lighthouse shine again. Say a Bible verse at a 🧭 travel gate to open the way to new places.</p>
+            <p className="tagline">🌩️ A storm blew the Lighthouse's nine lamps all over the world! Help the people in every place, find the lamps, and make the Lighthouse shine again.</p>
             <p id="title-story" className="title-story" style={{ display: 'none' }} />
-            <div className="kid-setup">
+            {/* who is playing: the name, and the way to the wardrobe and the Shine book */}
+            <div className="kid-card">
               <div className="name-row">
                 <span id="kid-name" className="kid-name" />
                 <button className="mini-btn" data-action="reroll" aria-label="Pick a new name">🎲</button>
               </div>
-              <button className="mini-btn wide" data-action="dress">🎨 Dress up &amp; pick a pet</button>
-              <button id="title-shine" className="mini-btn wide shine-btn">✨ Shine Level 1</button>
+              <div className="kid-row">
+                <button className="mini-btn wide" data-action="dress">🎨 Dress up &amp; pet</button>
+                <button id="title-shine" className="mini-btn wide shine-btn">✨ Shine Level 1</button>
+              </div>
               <p id="title-garden" className="title-garden" style={{ display: 'none' }} />
-              <button id="btn-easy" className="mini-btn wide" data-action="easy" />
-              <button id="btn-gfx" className="mini-btn wide" data-action="gfx" />
             </div>
             <div className="btn-col">
               <button className="big-btn primary" data-action="play">▶ Play</button>
-              <button className="big-btn christmas" data-action="christmas">⭐ Christmas in Bethlehem</button>
-              <button className="big-btn primary2" data-action="online">🌐 Play with friends</button>
-              <button className="big-btn" data-action="play2">👥 2 Players (same keyboard)</button>
               <button id="btn-continue" className="big-btn" data-action="continue" style={{ display: 'none' }}>▶ Continue</button>
             </div>
+            {/* more ways to play */}
+            <div className="tiles">
+              <button className="tile christmas" data-action="christmas"><b>⭐</b><span>Christmas in Bethlehem</span></button>
+              <button className="tile friends" data-action="online"><b>🌐</b><span>Play with friends</span></button>
+              <button className="tile two" data-action="play2"><b>👥</b><span>2 Players</span></button>
+              <a id="btn-baby" className="tile baby" href="#/baby"><b>👶</b><span>Baby Play</span></a>
+            </div>
             <p id="title-best" className="best" />
+            <div className="settings-row">
+              <button id="btn-easy" className="mini-btn wide" data-action="easy" />
+              <button id="btn-gfx" className="mini-btn wide" data-action="gfx" />
+            </div>
             <div className="grownups">
               <button id="btn-teach" className="link-btn" data-action="teach">👩‍🏫 Teachers &amp; parents: pick the verses</button>
               <a className="parents-link" href="parents.html" target="_blank" rel="noopener">👪 For parents · Privacy</a>
             </div>
-            <div className="controls-help">
-              <span>🕹️ P1: WASD + Space (jump ×2, hold = glide)</span>
-              <span>👥 P2: Arrows + Enter</span>
-              <span>🖱️ Drag — camera · E — ride / use things (Space hop, H honk) · F — talk · C — photo</span>
-              <span>T — teleport to friend</span>
-              <span>📱 Tablet: left thumb moves, tap JUMP, drag right side to look</span>
-              <span>1–6 — stickers · 7 — dance 💃 · Esc — pause · M — mute</span>
-            </div>
+            <details className="how-to">
+              <summary>❓ How to play</summary>
+              <div className="controls-help">
+                <span>📱 Tablet: left thumb moves, tap JUMP, drag the right side to look</span>
+                <span>🕹️ Keyboard: WASD + Space (jump ×2, hold = glide)</span>
+                <span>👥 Player 2: Arrows + Enter</span>
+                <span>🖱️ Drag: camera · E: ride / use things (Space hop, H honk) · F: talk · C: photo</span>
+                <span>🧭 Say a Bible verse at a travel gate to open the way to new places</span>
+                <span>T: teleport to friend · 1–6: stickers · 7: dance 💃 · Esc: pause · M: mute</span>
+              </div>
+            </details>
           </div>
         </div>
 

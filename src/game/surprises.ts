@@ -69,6 +69,10 @@ export function kindnessFor(day: number, can: (id: Kindness["id"]) => boolean): 
 export interface DailyTask {
   icon: string;
   text: string;
+  /** The little story behind it (on the card). */
+  why: string;
+  /** How the story ends (when it's done). */
+  yay: string;
   /** How many times (1 for one-off things). */
   need: number;
   have: number;
@@ -81,22 +85,22 @@ const pickOf = <T,>(r: () => number, xs: readonly T[]) => xs[Math.floor(r() * xs
 
 /** The pool the challenge is mixed from: each makes a task with its own numbers. */
 const MAKERS: { id: string; make: Maker }[] = [
-  { id: "skip", make: (r) => { const n = pickOf(r, [3, 4, 5, 6]); return { icon: "🪨", text: `Skip a stone ${n} times in one throw`, need: 1, counts: (ev) => ev.e === "skip" && ev.n >= n }; } },
-  { id: "golden", make: (r) => { const n = pickOf(r, [1, 2, 3]); return { icon: "🔥", text: n === 1 ? "Eat a golden marshmallow" : `Eat ${n} golden marshmallows`, need: n, counts: (ev) => ev.e === "golden" }; } },
-  { id: "butterfly", make: (r) => { const k = pickOf(r, ["orange", "blue", "yellow"]); return { icon: "🦋", text: `Catch ${k === "orange" ? "an" : "a"} ${k} butterfly`, need: 1, counts: (ev) => ev.e === "butterfly" && ev.kind === k }; } },
-  { id: "pool", make: (r) => { const f = pickOf(r, ["crab", "starfish", "snail"]); const name = f === "snail" ? "sea snail" : f; return { icon: "🦀", text: `Find the ${name} in the rock pool`, need: 1, counts: (ev) => ev.e === "pool" && ev.find === f }; } },
-  { id: "boat", make: () => ({ icon: "⛵", text: "Sail a paper boat to the flag", need: 1, counts: (ev) => ev.e === "boat" }) },
-  { id: "lemonade", make: (r) => { const n = pickOf(r, [1, 2, 3]); return { icon: "🍋", text: n === 1 ? "Pour lemonade for a friend" : `Pour lemonade for ${n} friends`, need: n, counts: (ev) => ev.e === "lemonade" }; } },
-  { id: "fetch", make: (r) => { const n = pickOf(r, [2, 3, 4]); return { icon: "🐶", text: `Play fetch ${n} times`, need: n, counts: (ev) => ev.e === "fetch" }; } },
-  { id: "hopscotch", make: () => ({ icon: "🔢", text: "Hop all the way up the hopscotch", need: 1, counts: (ev) => ev.e === "hopscotch" }) },
-  { id: "crab", make: () => ({ icon: "🦀", text: "Make a crab scuttle sideways", need: 1, counts: (ev) => ev.e === "crab" }) },
-  { id: "pot", make: () => ({ icon: "🏺", text: "Make a pot on the potter's wheel", need: 1, counts: (ev) => ev.e === "pot" }) },
-  { id: "honey", make: () => ({ icon: "🍯", text: "Collect a jar of honey from the beehive", need: 1, counts: (ev) => ev.e === "honey" }) },
-  { id: "eggs", make: () => ({ icon: "🥚", text: "Find 3 eggs in the hen yard", need: 1, counts: (ev) => ev.e === "eggs" }) },
-  { id: "train", make: () => ({ icon: "🚂", text: "Ride the train to the other station", need: 1, counts: (ev) => ev.e === "train" }) },
-  { id: "turtles", make: () => ({ icon: "🐢", text: "Help the baby turtles reach the sea", need: 1, counts: (ev) => ev.e === "turtles" }) },
-  { id: "goat", make: () => ({ icon: "🐐", text: "Feed, brush and play with Poppy the goat", need: 1, counts: (ev) => ev.e === "goat" }) },
-  { id: "goal", make: (r) => { const n = pickOf(r, [1, 2]); return { icon: "⚽", text: n === 1 ? "Score a goal" : `Score ${n} goals`, need: n, counts: (ev) => ev.e === "goal" }; } },
+  { id: "skip", make: (r) => { const n = pickOf(r, [3, 4, 5, 6]); return { icon: "🪨", text: `Skip a stone ${n} times in one throw`, why: `Captain Coral's best is ${n - 1} skips. Can you beat the captain?`, yay: "You beat Captain Coral's record!", need: 1, counts: (ev) => ev.e === "skip" && ev.n >= n }; } },
+  { id: "golden", make: (r) => { const n = pickOf(r, [1, 2, 3]); return { icon: "🔥", text: n === 1 ? "Eat a golden marshmallow" : `Eat ${n} golden marshmallows`, why: "Keeper Kai says a golden marshmallow is the best supper for a storyteller.", yay: "Toasted to gold, just how Keeper Kai likes them!", need: n, counts: (ev) => ev.e === "golden" }; } },
+  { id: "butterfly", make: (r) => { const k = pickOf(r, ["orange", "blue", "yellow"]); return { icon: "🦋", text: `Catch ${k === "orange" ? "an" : "a"} ${k} butterfly`, why: `Grandma Gigi is painting ${k === "orange" ? "an" : "a"} ${k} butterfly and wants to know just how it looks.`, yay: "Now Grandma Gigi knows how to paint it. (It flew off happily.)", need: 1, counts: (ev) => ev.e === "butterfly" && ev.kind === k }; } },
+  { id: "pool", make: (r) => { const f = pickOf(r, ["crab", "starfish", "snail"]); const name = f === "snail" ? "sea snail" : f; return { icon: "🦀", text: `Find the ${name} in the rock pool`, why: `A little ${name} is playing hide and seek in the rock pool. It hopes you find it!`, yay: "Found you! It waved hello.", need: 1, counts: (ev) => ev.e === "pool" && ev.find === f }; } },
+  { id: "boat", make: () => ({ icon: "⛵", text: "Sail a paper boat to the flag", why: "A paper boat is carrying a tiny thank-you note across the pond.", yay: "The note got there safe and dry!", need: 1, counts: (ev) => ev.e === "boat" }) },
+  { id: "lemonade", make: (r) => { const n = pickOf(r, [1, 2, 3]); return { icon: "🍋", text: n === 1 ? "Pour lemonade for a friend" : `Pour lemonade for ${n} friends`, why: "It's a warm day, and a cool drink is a kind thing to share.", yay: "Cool drinks for warm friends. That was kind!", need: n, counts: (ev) => ev.e === "lemonade" }; } },
+  { id: "fetch", make: (r) => { const n = pickOf(r, [2, 3, 4]); return { icon: "🐶", text: `Play fetch ${n} times`, why: "Your pet has waited all morning to play with you.", yay: "That is one happy pet!", need: n, counts: (ev) => ev.e === "fetch" }; } },
+  { id: "hopscotch", make: () => ({ icon: "🔢", text: "Hop all the way up the hopscotch", why: "The island children chalked a hopscotch just for you.", yay: "All the way up, without a wobble!", need: 1, counts: (ev) => ev.e === "hopscotch" }) },
+  { id: "crab", make: () => ({ icon: "🦀", text: "Make a crab scuttle sideways", why: "The rock-pool crab is shy, but a gentle visit makes it do its funny sideways dance.", yay: "What a dance! The crab feels brave now.", need: 1, counts: (ev) => ev.e === "crab" }) },
+  { id: "pot", make: () => ({ icon: "🏺", text: "Make a pot on the potter's wheel", why: "The potter needs one more pot for the market shelf.", yay: "Your pot has pride of place on the shelf!", need: 1, counts: (ev) => ev.e === "pot" }) },
+  { id: "honey", make: () => ({ icon: "🍯", text: "Collect a jar of honey from the beehive", why: "The bees have been busy, and Grandma Gigi would love honey on her toast.", yay: "Sweet! Honey toast for Grandma Gigi.", need: 1, counts: (ev) => ev.e === "honey" }) },
+  { id: "eggs", make: () => ({ icon: "🥚", text: "Find 3 eggs in the hen yard", why: "The hens have hidden their eggs again, and Farmer Fern wants to make pancakes.", yay: "Pancakes for breakfast at Farmer Fern's!", need: 1, counts: (ev) => ev.e === "eggs" }) },
+  { id: "train", make: () => ({ icon: "🚂", text: "Ride the train to the other station", why: "The engine driver has an empty seat, and a whistle that wants blowing.", yay: "Toot toot! What a ride over the sea.", need: 1, counts: (ev) => ev.e === "train" }) },
+  { id: "turtles", make: () => ({ icon: "🐢", text: "Help the baby turtles reach the sea", why: "The baby turtles are hatching, and they need a friend on their way to the sea.", yay: "Every little turtle is swimming in the big blue sea.", need: 1, counts: (ev) => ev.e === "turtles" }) },
+  { id: "goat", make: () => ({ icon: "🐐", text: "Feed, brush and play with Poppy the goat", why: "Poppy the goat feels a bit lonely today.", yay: "Poppy isn't lonely any more.", need: 1, counts: (ev) => ev.e === "goat" }) },
+  { id: "goal", make: (r) => { const n = pickOf(r, [1, 2]); return { icon: "⚽", text: n === 1 ? "Score a goal" : `Score ${n} goals`, why: "The village team needs a goal to win the cup!", yay: "GOAL! The whole village cheered.", need: n, counts: (ev) => ev.e === "goal" }; } },
 ];
 
 export type SurpriseKind = "golden-butterfly" | "bottle";
@@ -217,8 +221,8 @@ export class Daily {
   }
 
   /** The list for the challenge card. */
-  card(): { icon: string; text: string; need: number; have: number }[] {
-    return this.plan.tasks.map((t) => ({ icon: t.icon, text: t.text, need: t.need, have: t.have }));
+  card(): { icon: string; text: string; why: string; yay: string; need: number; have: number }[] {
+    return this.plan.tasks.map((t) => ({ icon: t.icon, text: t.text, why: t.why, yay: t.yay, need: t.need, have: t.have }));
   }
 
   /** The surprise, in a line for the card. */

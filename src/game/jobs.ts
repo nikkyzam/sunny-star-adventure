@@ -59,6 +59,8 @@ interface JobDef {
   reportTo?: string;
   /** The HUD line for that last trip. */
   reportLabel?: string;
+  /** Why the job matters today (said before the instructions), and how the story ends. They take turns. */
+  tales: { why: (stops: Stop[]) => string; end: string }[];
   intro: (stops: Stop[]) => string;
   /** The HUD line while working. */
   label: (left: Stop[], total: number) => string;
@@ -88,6 +90,11 @@ const toVillager = (v: Villager, r = 2.6): Stop => ({ x: v.x, y: v.y, z: v.z, r,
 export const JOBS: Record<JobId, JobDef> = {
   pizza: {
     emoji: "🍕", title: "Pizza delivery", pay: 10, color: 0xffd93d, ordered: true,
+    tales: [
+      { why: (s) => `${s[0].npc} has been helping a neighbour all day and hasn't had a bite to eat.`, end: "A warm supper for a tired helper!" },
+      { why: (s) => `It's story night at ${s[0].npc}'s house, and stories are better with pizza.`, end: "Story night is saved!" },
+      { why: (s) => `${s[0].npc} has a friend who feels poorly, and this pizza is a surprise to cheer them up.`, end: "The surprise worked. You should have seen the smiles!" },
+    ],
     intro: (s) => `Order up! Please take this pizza to ${s[0].npc}. Follow the yellow beam of light. Walk, drive, sail or fly!`,
     label: (left) => `🍕 Pizza for ${left[0]?.npc ?? ""}`,
     got: "Mmm, pizza! Thank you! 🍕",
@@ -96,6 +103,11 @@ export const JOBS: Record<JobId, JobDef> = {
   },
   mail: {
     emoji: "✉️", title: "Mail carrier", pay: 15, color: 0x5cb8ff, ordered: false,
+    tales: [
+      { why: () => "A grandma far across the sea has written to her family, and these letters are full of hugs.", end: "Those hugs crossed a whole ocean, and you carried them the last little way." },
+      { why: () => "These are invitations to the village party, and nobody must be left out!", end: "Everyone is invited. Nobody was left out!" },
+      { why: () => "The storm held up the post for days, and people have been waiting for good news.", end: "Good news travels fast when you carry it!" },
+    ],
     intro: (s) => `You're the mail carrier today! Bring these letters to ${names(s)}. Follow the blue beams.`,
     label: (left) => `✉️ Letters for ${names(left)}`,
     got: "A letter for me? How exciting! Thank you! ✉️",
@@ -104,6 +116,10 @@ export const JOBS: Record<JobId, JobDef> = {
   },
   fire: {
     emoji: "🔥", title: "Firefighter", pay: 15, color: 0xff6b3d, ordered: false,
+    tales: [
+      { why: () => "A lantern tipped over in the wind!", end: "Everyone is safe because you came quickly." },
+      { why: () => "A spark jumped out of a cooking fire!", end: "The families can sleep safe tonight, thanks to you." },
+    ],
     intro: (s) => `Help! ${plural(s.length, "house is", "houses are")} on fire! Run over and stand close to spray water until the flames go out. 🚒`,
     label: (left) => `🔥 Fires left: ${left.length} · stand close to spray`,
     thanks: "You put out every fire! You're a hero!",
@@ -113,6 +129,10 @@ export const JOBS: Record<JobId, JobDef> = {
   },
   farm: {
     emoji: "🥕", title: "Farmer", pay: 10, color: 0xff9f43, ordered: false, report: true,
+    tales: [
+      { why: () => "I'm making carrot soup for everyone who is poorly this week.", end: "Soup for the whole village! You helped feed them all." },
+      { why: () => "The rabbits at the school have nothing for their dinner!", end: "The school rabbits will crunch happily tonight." },
+    ],
     intro: (s) => `My carrots are ready! Pull up all ${s.length} in the garden, then bring them back to me.`,
     label: (left, total) => `🥕 Carrots ${total - left.length}/${total}`,
     thanks: "Crunchy carrots! Thank you, farmer!",
@@ -120,6 +140,10 @@ export const JOBS: Record<JobId, JobDef> = {
   },
   clean: {
     emoji: "🧹", title: "Beach cleanup", pay: 10, color: 0x7ed957, ordered: false, report: true,
+    tales: [
+      { why: () => "Baby turtles hatch here soon, and bottles get in their way to the sea.", end: "Now the baby turtles have a clear path to the sea." },
+      { why: () => "God gave us this lovely beach to look after, and the tide washed these in last night.", end: "We looked after what God made. \"The earth is the LORD's, and the fulness thereof.\" (Psalm 24:1)" },
+    ],
     intro: (s) => `Oh no, litter on my beach! Pick up the ${s.length} bottles, then come back to me.`,
     label: (left, total) => `🧹 Bottles ${total - left.length}/${total}`,
     thanks: "The beach is sparkly clean! Thank you!",
@@ -127,6 +151,10 @@ export const JOBS: Record<JobId, JobDef> = {
   },
   fish: {
     emoji: "🎣", title: "Fishing", pay: 15, color: 0x5cb8ff, ordered: false, report: true,
+    tales: [
+      { why: () => "Tonight is the village fish supper, and my net is empty!", end: "Supper for the whole village! It reminds me of the boy who shared his loaves and fishes." },
+      { why: () => "The lighthouse keeper's cat has waited all week for a fresh fish.", end: "One very happy cat is purring at the lighthouse tonight." },
+    ],
     intro: (s) => `Hop in the boat and sail to the jumping fish. Catch ${s.length}, then bring them back here!`,
     label: (left, total) => `🎣 Fish ${total - left.length}/${total} · sail to the splashes`,
     thanks: "What a catch! 🐟",
@@ -134,6 +162,10 @@ export const JOBS: Record<JobId, JobDef> = {
   },
   bus: {
     emoji: "🚌", title: "Bus driver", pay: 15, color: 0xffd93d, ordered: true, report: true,
+    tales: [
+      { why: () => "It's market day, and people are waiting at every stop with their baskets.", end: "Everyone reached the market in time!" },
+      { why: () => "The school children are off to the seaside today!", end: "The children sang the whole way there." },
+    ],
     intro: (s) => `All aboard! Drive the red car to all ${s.length} bus stops, one after another. Follow the beam!`,
     label: (left, total) => `🚌 Bus stop ${total - left.length + 1} of ${total}`,
     thanks: "Great driving! The passengers loved it!",
@@ -141,6 +173,10 @@ export const JOBS: Record<JobId, JobDef> = {
   },
   cargo: {
     emoji: "📦", title: "Sky cargo", pay: 20, color: 0xb197fc, ordered: true,
+    tales: [
+      { why: () => "The clinic on the far hill needs its medicine, and the road is washed out. Only a helicopter can get there!", end: "The medicine arrived! You flew where no road goes." },
+      { why: () => "These are birthday presents for children who live far, far away.", end: "Far-away children are opening their presents right now!" },
+    ],
     intro: (s) => `Fly my helicopter through the ${s.length} purple drop rings to deliver the parcels. Hold JUMP to climb!`,
     label: (left, total) => `📦 Drop ring ${total - left.length + 1} of ${total} · fly the 🚁`,
     thanks: "Parcels delivered by air!",
@@ -148,6 +184,9 @@ export const JOBS: Record<JobId, JobDef> = {
   },
   care: {
     emoji: "🧺", title: "Helping hands", pay: 15, color: 0xff9ecf, ordered: false,
+    tales: [
+      { why: () => "Some of our neighbours are poorly and can't get out to the shops.", end: "\"Inasmuch as ye have done it unto one of the least of these my brethren, ye have done it unto me.\" (Matthew 25:40)" },
+    ],
     intro: (s) => `"Love thy neighbour as thyself." Would you carry these food baskets to ${names(s)}? Follow the pink beams.`,
     label: (left) => `🧺 Baskets for ${names(left)}`,
     got: "A food basket, for me? God bless you! 🧺",
@@ -156,6 +195,9 @@ export const JOBS: Record<JobId, JobDef> = {
   },
   ark: {
     emoji: "🕊️", title: "Fill the ark", pay: 20, color: 0x7ed957, ordered: false, report: true,
+    tales: [
+      { why: () => "Noah has built this ark for many, many years, just as God told him.", end: "\"I do set my bow in the cloud.\" (Genesis 9:13)" },
+    ],
     intro: (s) => `The rain is coming! Find the ${s.length} pairs of animals and send them to the ark, two by two. Then come back to me.`,
     label: (left, total) => `🕊️ Animal pairs ${total - left.length}/${total}`,
     thanks: "Every animal is safe on the ark! God keeps his promises. Look for the rainbow!",
@@ -163,6 +205,9 @@ export const JOBS: Record<JobId, JobDef> = {
   },
   jonah: {
     emoji: "🐋", title: "God's messenger", pay: 20, color: 0x5cb8ff, ordered: true,
+    tales: [
+      { why: () => "Jonah ran away once, and a great fish brought him back. This time he will go!", end: "\"Salvation is of the LORD.\" (Jonah 2:9)" },
+    ],
     intro: () => "God says: go to Nineveh, that great city! Take the boat and follow the beam: past the big fish, on to Nineveh's dock, then tell the people.",
     label: (left, total) => (left[0]?.npc ? `🐋 Tell ${left[0].npc}` : `🐋 Sail to Nineveh · step ${total - left.length + 1} of ${total}`),
     got: "We will listen, and turn back to God. Thank you for coming!",
@@ -174,6 +219,9 @@ export const JOBS: Record<JobId, JobDef> = {
   },
   david: {
     emoji: "🪨", title: "Five smooth stones", pay: 20, color: 0xb8bec9, ordered: false, report: true,
+    tales: [
+      { why: () => "All the soldiers are afraid. David is only a shepherd boy, but he trusts God.", end: "A shepherd boy with five stones, and a very big God." },
+    ],
     reportTo: "Goliath", reportLabel: "🪨 Now face Goliath! God is with you",
     intro: (s) => `I will face the giant, and God will help me. Pick ${s.length} smooth stones out of the brook for my sling, then go and stand before Goliath!`,
     label: (left, total) => `🪨 Smooth stones ${total - left.length}/${total}`,
@@ -182,6 +230,9 @@ export const JOBS: Record<JobId, JobDef> = {
   },
   moon: {
     emoji: "💎", title: "Crystal hunter", pay: 15, color: 0xb197fc, ordered: false, report: true,
+    tales: [
+      { why: () => "Blorp is making a night-light for the baby moon-bugs, who are afraid of the dark.", end: "The baby moon-bugs have their night-light now!" },
+    ],
     intro: (s) => `Blorp needs shiny moon crystals! Find ${s.length}, then bring them back to Blorp.`,
     label: (left, total) => `💎 Crystals ${total - left.length}/${total}`,
     thanks: "Ooh, sparkly! Blorp loves them!",
@@ -215,7 +266,7 @@ interface Live {
 export type JobEvent =
   | { type: "stop"; stop: Stop }
   | { type: "report"; boss: string }
-  | { type: "done"; pay: number; thanks: string; boss: string }
+  | { type: "done"; pay: number; thanks: string; boss: string; end: string }
   | { type: "needRide"; ride: RideKind };
 
 export interface Kid { pos: THREE.Vector3; ride: RideKind | null }
@@ -228,6 +279,9 @@ export class Jobs {
   boss: Villager | null = null;
   /** Where the last trip of a "report back" job ends (the boss, unless the job says otherwise). */
   private reportAt: Villager | null = null;
+  /** The story behind this shift. */
+  tale: { why: (stops: Stop[]) => string; end: string } | null = null;
+  private taleTurn = new Map<JobId, number>();
   private live: Live[] = [];
   private total = 0;
   /** Every stop is done: now walk back to the boss. */
@@ -290,7 +344,11 @@ export class Jobs {
     this.beamMat = new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, fog: false });
     this.arrowMat.color.setHex(def.color);
     for (const s of stops) this.addStop(s);
-    return def.intro(stops);
+    // today's story: the next one in turn for this job
+    const turn = (this.taleTurn.get(id) ?? Math.floor(Math.random() * def.tales.length)) % def.tales.length;
+    this.taleTurn.set(id, turn + 1);
+    this.tale = def.tales[turn];
+    return `${this.tale.why(stops)} ${def.intro(stops)}`;
   }
 
   clear(): void {
@@ -344,7 +402,7 @@ export class Jobs {
       this.removeVisual(l);
       this.live.splice(this.live.indexOf(l), 1);
       if (this.reporting) {
-        ev.push({ type: "done", pay: def.pay, thanks: def.thanks, boss: this.boss?.name ?? "" });
+        ev.push({ type: "done", pay: def.pay, thanks: def.thanks, boss: this.boss?.name ?? "", end: this.tale?.end ?? "" });
         this.clear();
         return ev;
       }
@@ -357,7 +415,7 @@ export class Jobs {
         this.addStop({ ...toVillager(this.reportAt, def.reportTo ? 5 : 3.4), npc: undefined });
         ev.push({ type: "report", boss: this.reportAt.name });
       } else {
-        ev.push({ type: "done", pay: def.pay, thanks: def.thanks, boss: this.boss?.name ?? "" });
+        ev.push({ type: "done", pay: def.pay, thanks: def.thanks, boss: this.boss?.name ?? "", end: this.tale?.end ?? "" });
         this.clear();
         return ev;
       }

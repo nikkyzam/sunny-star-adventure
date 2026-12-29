@@ -82,7 +82,7 @@ export class Hud {
   private mailPill = el("hud-mail");
   private mailTotal = 0;
   private onMailCb: (() => void) | null = null;
-  private daily: { list: { icon: string; text: string; need: number; have: number }[]; surprise: string; stars: number; kind?: { icon: string; text: string; done: boolean } | null } | null = null;
+  private daily: { list: { icon: string; text: string; why?: string; yay?: string; need: number; have: number }[]; surprise: string; stars: number; kind?: { icon: string; text: string; done: boolean } | null } | null = null;
   private stickerPop = el("sticker-pop");
   private stickerTimer: number | null = null;
   private stickerList: { icon: string; name: string; got: boolean }[] = [];
@@ -552,6 +552,11 @@ export class Hud {
     if (text) this.room.textContent = text;
   }
 
+  /** Is this overlay the one on screen? */
+  overlayShown(name: OverlayName): boolean {
+    return document.getElementById(OVERLAY_IDS[name])?.style.display !== "none";
+  }
+
   showOverlay(name: OverlayName | null): void {
     for (const [key, id] of Object.entries(OVERLAY_IDS)) {
       document.getElementById(id)!.style.display = key === name ? "flex" : "none";
@@ -610,7 +615,7 @@ export class Hud {
   get toastShowing(): boolean { return this.toast.classList.contains("show"); }
 
   /** Today's challenge in the top bar (null hides it). */
-  setDaily(d: { list: { icon: string; text: string; need: number; have: number }[]; surprise: string; stars: number; kind?: { icon: string; text: string; done: boolean } | null } | null): void {
+  setDaily(d: { list: { icon: string; text: string; why?: string; yay?: string; need: number; have: number }[]; surprise: string; stars: number; kind?: { icon: string; text: string; done: boolean } | null } | null): void {
     this.daily = d;
     this.dailyPill.style.display = d ? "" : "none";
     if (!d) return;
@@ -678,7 +683,7 @@ export class Hud {
     if (!d) return;
     el("sticker-title").textContent = "📅 Today's Challenge";
     const done = d.list.filter((t) => t.have >= t.need).length;
-    el("sticker-count").textContent = done === d.list.length ? "All done today! Come back tomorrow for a new one! ⭐" : "Three things to do on Adventure Island today. A new one every day!";
+    el("sticker-count").textContent = done === d.list.length ? "All done today! Come back tomorrow for a new one! ⭐" : "Three little adventures on Adventure Island today. A new story every day!";
     const ul = document.createElement("ul");
     ul.className = "daily-list";
     for (const t of d.list) {
@@ -689,7 +694,11 @@ export class Hud {
       big.className = "big";
       big.textContent = ok ? "✅" : t.icon;
       const txt = document.createElement("span");
+      txt.className = "what";
       txt.textContent = t.text;
+      // the little story behind it (and how it ended)
+      const story = ok ? t.yay : t.why;
+      if (story) { const w = document.createElement("small"); w.textContent = story; txt.append(w); }
       li.append(big, txt);
       if (t.need > 1) {
         const c = document.createElement("span");

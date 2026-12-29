@@ -3,6 +3,72 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: A new title screen: Play first, the kid beside the menu (round 38)
+
+- **Asked for:** "keep on revamping the whole app and make it ready for sell."
+- **What was wrong:** the front door was one tall white card of text and buttons. Play sat below the settings, and the card scrolled.
+- **Now:**
+  - On wide screens the menu sits on the left and the kid stands beside it in the world, looks at you and waves now and then. (Phones keep the island fly-round behind the menu.)
+  - Play is the big button, straight under the kid's name.
+  - The other ways to play are four tiles: Christmas in Bethlehem, Play with friends, 2 Players, Baby Play.
+  - Easy mode and Graphics are small chips at the bottom; the key list is folded into "How to play".
+  - It fits without scrolling on a laptop and a tablet.
+- Every button kept its id, so the game code and the tests are unchanged.
+- No glasses on Bible-times people (Goliath had round glasses). The moustache turns up at the ends, so it never reads as a frown.
+- **Tests:** the whole suite, 73 tests, passed on the release build first time.
+
+## 2026-12-28: Our own characters: round heads with drawn faces, for every kid and grown-up (round 37)
+
+- **Asked for:** "I am very interested in good looking characters… if we have to create our own, it is fine."
+- **What was wrong:** the free base bodies came with realistic grown-up faces. On children they looked stiff, stern and adult; the villagers had flat faces with black dots for eyes.
+- **Decision:** keep the bodies and their animations, and give every person our own head (`starhead.ts`).
+  - A smooth round head with a soft jaw, little ears and a small nose.
+  - A face we draw ourselves: big friendly eyes with a shine, fine brows, a smile with dimples, rosy cheeks. Girls and women have lashes; some men have a moustache.
+  - Eye colour suits the skin and hair (five colours).
+  - Our own hair, built from soft shapes: Short, Long, Buns, Buzz, Curly, Pigtails, Ponytail, Bob for kids (three more than before on the dress-up screen), and a neat side cut, a bun and a bald top for grown-ups. Grandmas and grandpas have silver hair.
+  - The old head, eyes, brows and hair are taken off the body (the triangles the head bone moves). The pack's hair files are no longer downloaded.
+- **Faces that feel:** the mouth moves when someone talks. A sad villager has a sad face (brows up in the middle, a small frown) until cheered up, then a big open smile. The kid smiles wide when sending a sticker or dancing. Everyone still blinks.
+- **Children's shape:** shorter legs and arms and narrower shoulders than before, so with the bigger head a kid reads as a child, not a small grown-up.
+- **Hats and glasses** were made for the old cartoon head's size, which the new head matches, so they fit as they are. Glasses lenses are now clear, so the eyes show. The crown sits a little lower. Bible-times head cloths and veils are fitted to the new head.
+- **Not changed:** bodies, clothes, animations. If the model files can't load, the old code-built cartoon kids still appear.
+- **Test:** `shots-heads.mjs` films eight kids (each hair style, skin and outfit) and ten grown-ups; `shots-village.mjs` checks the sad and happy faces.
+
+## 2026-12-28: A story behind every job and every daily task (round 36)
+
+- **Asked for:** "make everything premium with good stories, adventure etc behind any task so kids will love it."
+- **Already had stories:** the Lighthouse Lamps story through every world, and the six "find what was lost" quests.
+- **Had none:** jobs ("take this pizza to…") and the daily challenge ("skip a stone 4 times").
+- **Jobs:** each of the 13 jobs now has one to three little stories that take turns. The boss says why it matters today before the instructions, and how it ended with the pay.
+  - Pizza: "Grandma Gigi has been helping a neighbour all day and hasn't had a bite to eat." → "A warm supper for a tired helper!"
+  - Sky cargo: "The clinic on the far hill needs its medicine, and the road is washed out." → "You flew where no road goes."
+  - Beach cleanup: "Baby turtles hatch here soon, and bottles get in their way." → "Now the baby turtles have a clear path to the sea."
+  - The Bible jobs end on a King James verse (Genesis 9:13, Jonah 2:9, Matthew 25:40, Psalm 24:1).
+- **Daily challenge:** each of the 16 kinds of task has a story on the card and an ending when done. "Captain Coral's best is 3 skips. Can you beat the captain?" → "You beat Captain Coral's record!"
+- The stories don't change which tasks a day gets (the same day still gives every child the same three).
+- **Test:** `playtest-jobs.mjs` checks the story and its ending; `shots-daily.mjs` checks the three stories on the card.
+
+## 2026-12-28: Baby Play, a gentle toy for the littlest ones (round 35)
+
+- **Asked for:** "create one for a baby to keep them occupied while parents are working or doing something else."
+- **Decision:** its own page (`#/baby`), linked from the title screen, not a mode inside the 3D game. A baby can't steer a character, and the page opens fast without loading the big game's worlds.
+- **What it is:** any touch, or any key, makes something nice happen. Nothing to get wrong, nothing to read, nothing to win. Five scenes take turns, about a minute each, with a slow fade between:
+  - Bubbles to pop.
+  - Animal friends who peek out of bushes and say their name ("Cow! Moo!"). Tap the grass and a flower grows.
+  - A rainbow to play like a xylophone (each bar has a little face).
+  - Fish that swim to a finger.
+  - A night sky: a tap makes a star, a drag makes a trail.
+  - Left alone for a few seconds, the scene plays softly by itself.
+- **Our own characters:** eight animals and the fish are drawn by code (`src/baby/animals.ts`). No emoji, so they look the same on every device.
+- **Kind to babies:**
+  - Nothing flashes: every glow fades in and out slowly.
+  - All notes are from one soft scale, so mashing still sounds sweet; at most 12 sounds a second; low volume; sound can be off.
+  - Words are said by the device's own voice ("God made the stars. Twinkle, twinkle!").
+- **A timer the grown-up sets** (5, 10, 15, 20 minutes or no limit; 10 to start with). When it ends: night sky, "Twinkle, twinkle, little star" as a lullaby (a 1761 tune, public domain), "Night night", and touches go quiet. Screen time for babies should be short, so the toy winds down by itself.
+- **Can't leave by accident:** the only way out is to hold the 🔒 for 3 seconds, then answer a sum (the same grown-up gate idea as the rest of the game). A wrong answer goes back to playing. The card tells parents about Guided Access and App pinning, since a web page can't block the home button.
+- **Safe:** only the chosen time and sound setting are kept, on the device; nothing sent; no ads; no links inside the toy.
+- **After a review** (five findings, all fixed): the toy goes silent when the tab is hidden or the device is locked; the lock and the sum work from a keyboard (Tab, hold Enter), and the toy ignores keys while the sum is up; the set-up card fits a 320 px phone; the wording about what is saved is exact; the test also fails on console errors and failed downloads.
+- **Test:** `shots-baby.mjs` (20 checks: every scene, keys, the lock, the sleepy ending, a phone held upright).
+
 ## 2026-12-28: Write back to a letter (round 34)
 
 - **Why:** a letter you can answer turns into a conversation. Kind act → letter → reply → thank you: each step gives a reason to go and see that villager again.

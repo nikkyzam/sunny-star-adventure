@@ -46,16 +46,16 @@ function makeHat(i: number): THREE.Group | null {
     const gold = new THREE.MeshStandardMaterial({ color: 0xffc93c, emissive: 0x6a4a00, metalness: 0.5, roughness: 0.35, flatShading: true });
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.14, 10, 1, true), gold);
     band.material.side = THREE.DoubleSide;
-    band.position.y = 1.87;
+    band.position.y = 1.84;
     g.add(band);
     for (let k = 0; k < 5; k++) {
       const a = (k / 5) * Math.PI * 2;
       const spike = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.13, 6), gold);
-      spike.position.set(Math.cos(a) * 0.2, 2.0, Math.sin(a) * 0.2);
+      spike.position.set(Math.cos(a) * 0.2, 1.97, Math.sin(a) * 0.2);
       g.add(spike);
     }
     const gem = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), mat(0xff4d6d));
-    gem.position.set(0, 1.88, 0.21);
+    gem.position.set(0, 1.85, 0.21);
     g.add(gem);
   } else if (i === 2) {
     // bunny ears
@@ -228,7 +228,7 @@ function makeGlasses(kind: number): THREE.Group | null {
   const frame = new THREE.MeshStandardMaterial({ color: kind === 2 ? 0x1b1b22 : kind === 3 ? 0xff4d6d : 0x33323e, roughness: 0.4 });
   const lens = kind === 2
     ? new THREE.MeshStandardMaterial({ color: 0x1b1b22, roughness: 0.2 })
-    : new THREE.MeshStandardMaterial({ color: 0xcfefff, roughness: 0.1, transparent: true, opacity: 0.35 });
+    : new THREE.MeshStandardMaterial({ color: 0xe9f8ff, roughness: 0.1, transparent: true, opacity: 0.18, depthWrite: false });
   const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => {
     const mesh = new THREE.Mesh(geo, m);
     mesh.position.set(x, y, z);
@@ -237,7 +237,7 @@ function makeGlasses(kind: number): THREE.Group | null {
   };
   for (const sx of [-1, 1]) {
     add(new THREE.TorusGeometry(0.068, 0.012, 6, 18), frame, 0.1 * sx, 1.53, 0.265);
-    add(new THREE.CircleGeometry(0.066, 16), lens, 0.1 * sx, 1.53, 0.266);
+    add(new THREE.CircleGeometry(0.066, 16), lens, 0.1 * sx, 1.53, 0.266).renderOrder = 3;
     add(new THREE.BoxGeometry(0.012, 0.012, 0.26), frame, 0.172 * sx, 1.535, 0.14);
   }
   add(new THREE.BoxGeometry(0.07, 0.012, 0.012), frame, 0, 1.535, 0.268);
@@ -285,6 +285,9 @@ export interface KidPalette {
   adult?: AdultKind | null;
   /** Bible-times clothes for a grown-up villager. */
   robe?: RobeLook;
+  /** A grown-up's hair: a number to pick the style by, and silver hair for grandmas and grandpas. */
+  hairPick?: number;
+  elder?: boolean;
 }
 
 export class Player {
@@ -367,7 +370,7 @@ export class Player {
   private wasAirborne = false;
 
   constructor(palette: KidPalette = { jacket: 0xff8c42, cap: 0xff4757, pants: 0x4a69bd }) {
-    const adult = palette.adult ? makeAdult({ kind: palette.adult, skin: palette.skin ?? 0xd9a273, top: palette.jacket, bottom: palette.pants, accent: palette.cap, robe: palette.robe }) : null;
+    const adult = palette.adult ? makeAdult({ kind: palette.adult, skin: palette.skin ?? 0xd9a273, top: palette.jacket, bottom: palette.pants, accent: palette.cap, robe: palette.robe, hair: palette.hair, hairStyle: palette.hairPick ?? palette.hairStyle, elder: palette.elder }) : null;
     this.grownUp = adult !== null;
     this.noCap = this.grownUp || !!palette.robe;
     this.human = adult ?? makeHuman({
@@ -891,6 +894,12 @@ export class Player {
     this.vel.set(0, 0, 0);
     this.animate(dt);
   }
+
+  /** Show a feeling on the face: for a few seconds, or (secs 0) until told otherwise. */
+  feel(mood: "calm" | "happy" | "sad" | "talk", secs = 0): void {
+    this.human?.feel(mood, secs);
+  }
+  get feeling(): string { return this.human?.feeling ?? "calm"; }
 
   /** How closed the eyes are right now (0 open, 1 shut: blinking; for tests). */
   debugEyesShut(): number {

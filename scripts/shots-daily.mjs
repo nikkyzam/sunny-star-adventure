@@ -65,6 +65,8 @@ try {
   await g.page.waitForTimeout(400);
   await g.page.screenshot({ path: shot("card") });
   const cardText = await g.page.evaluate(() => document.getElementById("sticker-book").innerText);
+  const whys = await g.page.evaluate(() => [...document.querySelectorAll(".daily-list li .what small")].map((x) => x.textContent));
+  check(whys.length === 3 && whys.every((w) => w.length > 20) && d.play.daily.tasks.every((t) => whys.includes(t.why)), "each of the three has a little story behind it", whys[0]);
   check(/Today's Challenge/.test(cardText) && d.play.daily.tasks.every((t) => cardText.includes(t.text)) && /message in a bottle/.test(cardText), "tapping it shows the challenge card with all three and the surprise");
   await g.page.click("#sticker-close");
 

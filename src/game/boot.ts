@@ -1057,6 +1057,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     tell(5);
   }
   /** Can this kindness be done here today? (A pet for tricks; someone whose favourite thing is still a secret.) */
+  let heroWaveT = 1.5;
   function kindnessCan(id: Kindness["id"]): boolean {
     if (id === "trick") return profile.pet > 0;
     if (id === "fav") { const known = favKnown(); return npcs.items.some((n) => !known.includes(n.def.name)); }
@@ -1084,7 +1085,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       } else {
         audio.sfx("checkpoint");
         if (p) particles.burst(p.pos.x, p.pos.y + 1.6, p.pos.z, 0x7ccf6a, 16, 2.5, 0.8, 4);
-        hud.showToast(`📅 ✅ Challenge: ${t.text}! +5 coins (${daily!.done} of 3 today)`);
+        hud.showToast(`📅 ✅ Challenge: ${t.text}! ${t.yay} +5 coins (${daily!.done} of 3 today)`);
       }
     }, 2600);
   }
@@ -4211,6 +4212,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     // (someone just visiting doesn't get the hello meant for the one who lives there, such as a boss with a job)
     if (npc.away?.mode === "visit" || npc.away?.mode === "chat") npc = npcs.items.find((n) => !n.away && !n.fallen && n.p.pos.distanceTo(players[0].pos) < 2.6) ?? npc;
     const said = npcs.talk(npc);
+    npc.p.feel("talk", 2.8);
     let text = said.text;
     const sells = npc.def.sells;
     const storyLine = flowersHeld ? null : story.talk(npc.def.name);
@@ -4380,7 +4382,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         if (pet.active) pet.cheer();
         const at = players[0].pos;
         particles.burst(at.x, at.y + 1.6, at.z, 0xffd93d, 30, 5, 1, 4);
-        hud.showDialog(handedTo ?? e.boss, `${handedTo && def.got ? def.got : e.thanks} Here's your pay: ${e.pay} coins! 💰`);
+        hud.showDialog(handedTo ?? e.boss, `${handedTo && def.got ? def.got : e.thanks}${e.end ? " " + e.end : ""} Here's your pay: ${e.pay} coins! 💰`);
         hud.showToast(`💼 Job done! +${e.pay} coins · jobs done: ${jobsDone}`);
         story.note({ e: "job", id: jid });
       } else if (elapsed - rideHintAt > 4) {
@@ -4678,6 +4680,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     }
     e.b.y = n.p.underUmbrella ? 3.75 : n === birthday ? 3.35 : 2.85;
     e.b.say(text);
+    // (their mouth moves while they say it)
+    n.p.feel("talk", THREE.MathUtils.clamp(text.length * 0.05, 1.2, 3.5));
     saidLog.push(`${n.def.name}: ${text}`);
     if (saidLog.length > 30) saidLog.shift();
   }
@@ -5212,6 +5216,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     const cloud = makeTextSprite("🌧️", { bg: "rgba(0,0,0,0)", fg: "#ffffff", size: 64, height: 0.85 });
     scene.add(cloud);
     pick.sad = true;
+    pick.p.feel("sad");
     sad = { n: pick, why: SAD_WHY[Math.floor(Math.random() * SAD_WHY.length)], told: false, until: elapsed + 240, cloud };
     if (!near) hud.showToast("🌧️ Someone on the island looks a little sad. Can you find the little rain cloud, and cheer them up?");
     return true;
@@ -5223,6 +5228,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     const s = sad;
     sad = null;
     s.n.sad = false;
+    s.n.p.feel("calm");
+    if (happy) s.n.p.feel("happy", 6);
     sadAt = elapsed + 420 + Math.random() * 240;
     if (happy) {
       if (sadRainbow) disposeSprite(sadRainbow.s);
@@ -5238,6 +5245,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   function clearSad(): void {
     if (sad) {
       sad.n.sad = false;
+      sad.n.p.feel("calm");
       disposeSprite(sad.cloud);
       sad = null;
     }
@@ -6595,6 +6603,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   function danceNow(): void {
     if (!sm.is("playing") || players[0].riding) return;
     players[0].dance();
+    players[0].feel("happy", 3.5);
     pet.cheer();
     audio.sfx("buddy");
     if (pet.active) audio.sfx("pet");
@@ -6608,6 +6617,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if (!sm.is("playing") || !STICKERS[i]) return;
     bubbles[0]?.show(i);
     const em = STICKERS[i].emoji;
+    players[0].feel(em === "🆘" ? "sad" : "happy", 2.5);
     if (em === "👋" && !players[0].riding) players[0].reach(null, "wave");
     // (playing Copy me!: a wave, a star or a cheer is a move)
     const cm: CopyMove | null = em === "👋" ? "wave" : em === "⭐" ? "star" : em === "🎉" ? "yay" : null;
@@ -7429,6 +7439,21 @@ export function startGame(canvas: HTMLCanvasElement): void {
       // wide screens: the wardrobe is on the right, so the kid is centered; phones: it is along
       // the bottom, so aim low to lift the kid into the top half
       camTarget.set(k.pos.x, k.pos.y + (window.innerWidth > 640 ? 0.95 : -0.3), k.pos.z);
+      camera.lookAt(camTarget);
+      return;
+    }
+    if (sm.is("title") && window.innerWidth >= 900 && hud.overlayShown("title")) {
+      // the title screen: the kid stands beside the menu, looks at you and waves now and then
+      const k = players[0];
+      k.applyRemote(dt, k.pos.x, k.pos.y, k.pos.z, 0, 0, 0, true, false, false, k.facing, false);
+      if ((heroWaveT -= dt) <= 0) { heroWaveT = 5 + Math.random() * 4; k.reach(null, "wave"); k.feel("happy", 2.5); }
+      const a = Math.PI + Math.sin(elapsed * 0.35) * 0.22; // the kid faces -Z: look from that side
+      const dist = 3.7;
+      camDesired.set(k.pos.x + Math.sin(a) * dist, k.pos.y + 1.35, k.pos.z + Math.cos(a) * dist);
+      camera.position.lerp(camDesired, Math.min(1, dt * 3));
+      // aim to the kid's side, so they stand in the open space to the right of the menu
+      const side = Math.min(1.5, 0.55 + (window.innerWidth / Math.max(1, window.innerHeight) - 1.2) * 0.9);
+      camTarget.set(k.pos.x - Math.cos(a) * side, k.pos.y + 0.95, k.pos.z + Math.sin(a) * side);
       camera.lookAt(camTarget);
       return;
     }
@@ -8429,7 +8454,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         petVisit: petVisit ? { who: petVisit.n.def.name, patted: petVisit.patT >= 0 } : null, petHello: [...petHello], petPatted: [...petPatted],
         friendPlays: storage.get("friendPlays", {}), bestFriends: storage.get("bestFriends", []),
         visits: [...visiting].map(([a, b]) => ({ who: a.def.name, to: b.def.name, mode: parade.walkOf(a)?.mode ?? null, at: a.p.pos.toArray(), pal: b.p.pos.toArray(), home: [a.def.x, a.def.y, a.def.z] })),
-        villagers: npcs.items.map((n) => ({ name: n.def.name, tag: n.tag.userData.text, at: n.p.pos.toArray(), home: [n.def.x, n.def.y, n.def.z], d: n.p.pos.distanceTo(k), can: staysPut(n) === null, away: !!n.away, gesture: n.p.debugGesture(), bouquet: n.p.holdingBouquet })),
+        villagers: npcs.items.map((n) => ({ name: n.def.name, face: n.p.feeling, tag: n.tag.userData.text, at: n.p.pos.toArray(), home: [n.def.x, n.def.y, n.def.z], d: n.p.pos.distanceTo(k), can: staysPut(n) === null, away: !!n.away, gesture: n.p.debugGesture(), bouquet: n.p.holdingBouquet })),
       };
     },
     weather: (cmd: string | null) => {

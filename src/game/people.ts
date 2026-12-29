@@ -17,7 +17,8 @@ import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { BoneGuard, solveLeg, type Move } from "./humans";
-import { AdultEyes } from "./faces";
+import { StarHead, headless, eyeFor, HEAD_Y, HEAD_R, HAIR_NAMES, type Mood } from "./starhead";
+import { hairMaterial } from "./realism";
 
 export const ADULT_FILES = [
   "male_casual", "male_longsleeve", "male_shirt", "male_suit",
@@ -78,7 +79,20 @@ export interface AdultLook {
   accent: number;
   /** Bible-times clothes over the outfit (robeFor). */
   robe?: RobeLook;
+  /** Hair colour and a number to pick the style by (each body has its own few styles). */
+  hair?: number;
+  hairStyle?: number;
+  /** Grandmas and grandpas: silver hair, a bun or a bald top. */
+  elder?: boolean;
 }
+
+/** A grown-up's head (in root units: they stand about 1.9 tall). */
+const ADULT_HEAD_R = 0.185;
+const hairId = (n: (typeof HAIR_NAMES)[number]) => HAIR_NAMES.indexOf(n);
+const MEN_HAIR = ["short", "side", "buzz", "side", "curly", "short"] as const;
+const WOMEN_HAIR = ["long", "bob", "ponytail", "bun", "curly", "bob"] as const;
+/** Play colours (pink, blue) are for kids: a grown-up gets a natural one instead. */
+const naturalHair = (c: number) => (c === 0xff6b9d ? 0x8a5a33 : c === 0x5cb8ff ? 0x1b1b22 : c);
 
 const V1 = new THREE.Vector3(), V2 = new THREE.Vector3();
 const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), Q4 = new THREE.Quaternion(), Q5 = new THREE.Quaternion();
@@ -102,7 +116,8 @@ export class Adult {
   private lookPitch = 0;
   private legs: (THREE.Object3D | null)[][] = [];
   private arm: (THREE.Object3D | null)[] = [];
-  private eyes: AdultEyes;
+  private eyes: StarHead | null = null;
+  private starAt: { x: number; y: number; z: number; r: number } | null = null;
 
   constructor(private readonly kit: PersonKit, look: AdultLook) {
     this.root = new THREE.Group();
@@ -124,7 +139,8 @@ export class Adult {
       if (n !== null) c.color.setHex(n);
       if (robe && /^(Shirt|Dress|Jacket|Pants|Shirt2|LightJacket)$/.test(m.name)) c.color.setHex(robe.robe);
       if (robe && m.name === "Socks") c.color.setHex(0x6b4a2e); // sandal brown
-      if (robe && robe.head !== "crown" && robe.head !== "bare" && m.name === "Hair") c.visible = false; // under the head cloth
+      // the head is our own (starhead.ts): the model's hair and eyes go
+      if (/^(Hair|HairBase|Eyes)$/.test(m.name)) c.visible = false;
       c.roughness = 0.8;
       c.metalness = 0;
       c.opacity = 1;
@@ -145,6 +161,7 @@ export class Adult {
       if (!mesh.isMesh) return;
       mesh.castShadow = true;
       mesh.frustumCulled = false; // skinned: bind-pose bounds don't follow the animation
+      if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) mesh.geometry = headless(mesh as THREE.SkinnedMesh);
       mesh.material = Array.isArray(mesh.material)
         ? mesh.material.map((m) => tint(m as THREE.MeshStandardMaterial))
         : tint(mesh.material as THREE.MeshStandardMaterial);
@@ -161,18 +178,36 @@ export class Adult {
       this.root.updateMatrixWorld(true);
       const k = kit.scale * Math.max(0.01, new THREE.Box3().setFromObject(kit.scene).max.y - new THREE.Box3().setFromObject(kit.scene).min.y) / 1.95;
       const eye = this.root.worldToLocal(this.head.getWorldPosition(new THREE.Vector3())).add(new THREE.Vector3(0, 0.09 * k, 0.09 * k));
-      const s = 0.5;
+      void eye;
       const holder = new THREE.Group();
       holder.matrixAutoUpdate = false;
       holder.matrix.copy(this.head.matrixWorld).invert().multiply(this.root.matrixWorld);
       this.head.add(holder);
-      this.headAcc.scale.setScalar(s);
-      this.headAcc.position.set(eye.x, eye.y - 1.53 * s + 0.04, eye.z - 0.243 * s);
-      holder.add(this.headAcc);
+      // our own head: round, a drawn face that blinks, our own hair. Hats made for the old cartoon
+      // head fit it as they are.
+      const at = this.root.worldToLocal(this.head.getWorldPosition(new THREE.Vector3()));
+      const female = look.kind.startsWith("female");
+      const R = ADULT_HEAD_R * (female ? 0.97 : 1), s = R / HEAD_R;
+      const skinC = new THREE.Color(look.skin);
+      const plain = softSkin(new THREE.MeshStandardMaterial({ color: skinC, roughness: 0.7 }));
+      const pick = look.hairStyle ?? 0;
+      const hairC = look.elder ? 0xdcdce2 : naturalHair(look.hair ?? 0x5a3a22);
+      const style = look.elder ? hairId(female ? "bun" : "balding") : hairId((female ? WOMEN_HAIR : MEN_HAIR)[pick % 6]);
+      const hairM = hairMaterial(new THREE.MeshStandardMaterial({ roughness: 0.6 }), new THREE.Color(hairC));
+      this.owned.push(plain, hairM);
+      const covered = !!robe && (robe.head === "cloth" || robe.head === "veil");
+      this.eyes = new StarHead({ skin: look.skin, hair: style, hairColor: hairC, eye: eyeFor(look.skin, hairC, pick), girl: female, grown: true,
+        moustache: !female && (look.elder || (pick + (look.top & 7)) % 4 === 0), bare: covered }, plain, hairM, this.owned);
+      const c = { x: at.x, y: at.y + R * 0.8, z: at.z + R * 0.1, r: R };
+      this.starAt = c;
+      for (const g of [this.eyes.group, this.headAcc]) {
+        g.scale.setScalar(s);
+        g.position.set(c.x, c.y - HEAD_Y * s, c.z);
+        holder.add(g);
+      }
     }
 
     if (robe) this.dress(body, robe, look.kind);
-    this.eyes = new AdultEyes(body);
 
     this.mixer = new THREE.AnimationMixer(body);
     this.play("idle");
@@ -243,9 +278,11 @@ export class Adult {
     // the head cloth (men) or veil (women), open at the face, fitted to the real head
     if (robe.head === "cloth" || robe.head === "veil") {
       const hb = anchor("Head");
-      const fit = headFit(kind, body, this.root, head.y);
+      // (fitted to our own round head when there is one)
+      const st = this.starAt;
+      const fit = st ? { top: st.y + 0.085 * k + st.r * 0.12, x: st.x, z: st.z + 0.012 * k - st.r * 0.06, r: (st.r * 1.1 - 0.01 * k) / 1.22 } : headFit(kind, body, this.root, head.y);
       const c = new THREE.Vector3(fit.x, fit.top - 0.085 * k, fit.z - 0.012 * k);
-      const g2 = headGeos(kind, fit.r, k);
+      const g2 = headGeos(kind + (st ? ":star" : ""), fit.r, k);
       const clothM = mat(robe.headColor);
       add(hb, g2.cap, clothM).position.copy(c);
       add(hb, robe.head === "veil" ? g2.veil : g2.drape, clothM).position.copy(c);
@@ -272,7 +309,7 @@ export class Adult {
   update(dt: number, near = true): void {
     this.fresh = false;
     if (near) {
-      this.eyes.update(dt);
+      this.eyes?.update(dt);
       this.mixer.update(dt + this.sleepT);
       this.sleepT = 0;
       this.fresh = true;
@@ -333,12 +370,18 @@ export class Adult {
 
   /** How closed the eyes are right now (0 open, 1 shut: blinking). */
   get eyesShut(): number {
-    return this.eyes.shut;
+    return this.eyes?.shut ?? 0;
   }
+
+  /** Show a feeling on the face for a while (seconds; 0 = until told otherwise). */
+  feel(mood: Mood, secs = 0): void {
+    this.eyes?.feel(mood, secs);
+  }
+  get feeling(): Mood { return this.eyes?.feeling ?? "calm"; }
 
   /** Blinks so far (for tests). */
   get blinks(): number {
-    return this.eyes.blinks;
+    return this.eyes?.blinks ?? 0;
   }
 
   /** Where the head is (world space): eating brings the hand up to it. */
@@ -545,7 +588,7 @@ function headFit(kind: AdultKind, body: THREE.Object3D, root: THREE.Object3D, bo
 }
 
 const headGeoCache = new Map<string, Record<"cap" | "drape" | "veil" | "band", THREE.BufferGeometry>>();
-function headGeos(kind: AdultKind, headR: number, k: number) {
+function headGeos(kind: string, headR: number, k: number) {
   const hit = headGeoCache.get(kind);
   if (hit) return hit;
   const female = kind.startsWith("female");

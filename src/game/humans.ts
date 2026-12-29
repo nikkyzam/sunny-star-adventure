@@ -15,7 +15,8 @@
 import * as THREE from "three";
 import { fabric, greySkin, hairMaterial, softSkin } from "./realism";
 import { skinSkirt, skirtMesh, type SkirtBones } from "./skirt";
-import { childFace, KidEyes, relaxHands } from "./faces";
+import { childFace, relaxHands } from "./faces";
+import { StarHead, headless, eyeFor, HEAD_Y, HEAD_R, type Mood } from "./starhead";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -167,9 +168,10 @@ export function loadHumanKit(): Promise<boolean> {
   const gl = (name: string) => loader.loadAsync(`${base}${name}.glb`);
   loading = Promise.all([
     Promise.all(BODY_FILES.map(gl)),
-    Promise.all(HAIR_FILES.map(gl)),
     gl("anims"),
-  ]).then(([bodies, hairs, anims]) => {
+  ]).then(([bodies, anims]) => {
+    // (hair is our own now, built in starhead.ts: the pack's hair files are no longer downloaded)
+    const hairs: GLTF[] = [];
     // the clips key every bone's scale at 1; dropping those keys lets a child's proportions stay put
     // (and the bones a child's proportions resize never take a scale from a clip, even a near-1 one)
     const resized = new Set(CHILD.map(([n]) => `${n}.scale`));
@@ -787,14 +789,16 @@ type BoneName = (typeof BONES)[number];
 export interface Saddle { speed: number; phase: number; bar?: boolean }
 
 /** Bone scales that turn the grown-up base body into a child (each multiplies down its chain). */
-const CHILD_LEG = 0.9;
+const CHILD_LEG = 0.82;
 const CHILD: [string, number][] = [
-  ["spine_03", 0.91],                         // narrower shoulders, a shorter chest (arms and head follow)
-  ["Head", 1.36],                             // so the head ends up about 24% bigger
-  ["upperarm_l", 0.98], ["upperarm_r", 0.98], // arms about 9% shorter
+  ["spine_03", 0.88],                         // narrower shoulders, a shorter chest (arms and head follow)
+  ["Head", 1.36],                             // (our own head sits on this bone: starhead.ts)
+  ["upperarm_l", 0.93], ["upperarm_r", 0.93], // shorter, slimmer arms
   ["thigh_l", CHILD_LEG], ["thigh_r", CHILD_LEG],
 ];
 const VC = new THREE.Vector3();
+/** The radius of a kid's head (in the body's own units: the body stands about 1.6 tall). */
+const KID_HEAD_R = 0.2;
 
 export class Human {
   readonly root: THREE.Group;
@@ -804,7 +808,7 @@ export class Human {
   private actions = new Map<Move, THREE.AnimationAction>();
   private owned: THREE.Material[] = [];
   private sleepT = 0;
-  private eyes: KidEyes | null = null;
+  private eyes: StarHead | null = null;
 
   constructor(look: HumanLook) {
     const k = kit!;
@@ -815,6 +819,9 @@ export class Human {
     const body = findBodyMesh(this.root);
     const bones = new Map<string, THREE.Bone>();
     this.root.traverse((o) => { if (o instanceof THREE.Bone) bones.set(o.name, o); });
+    // the head is our own (starhead.ts): the base body's head, eyes and brows go
+    body.geometry = headless(body);
+    this.root.traverse((o) => { if ((o as THREE.Mesh).isMesh && o !== body) o.visible = false; });
 
     // skin: scale the texture's tone to the chosen color (works in linear space, may go above 1)
     const want = new THREE.Color(look.skinColor);
@@ -838,20 +845,7 @@ export class Human {
     if (skinMat.normalMap) skinMat.normalScale.multiplyScalar(0.32);
     body.material = skinMat;
     this.owned.push(skinMat);
-    // eyes that blink
-    this.eyes = new KidEyes(this.root, want, this.owned);
-
-    // brows take the hair color, softened toward the skin (a child's brows are fine and light)
     const hairColor = new THREE.Color(look.hairColor);
-    this.root.traverse((o) => {
-      if (!(o instanceof THREE.SkinnedMesh) || o === body) return;
-      const m = o.material as THREE.MeshStandardMaterial;
-      if (/Hair/i.test(m.name)) {
-        const c = hairMaterial(m, hairColor.clone().lerp(want, 0.35).multiplyScalar(0.85));
-        o.material = c;
-        this.owned.push(c);
-      }
-    });
 
     // clothes
     const cloth = (color: number, rough = 0.85) => {
@@ -873,22 +867,7 @@ export class Human {
       body.parent!.add(m);
     }
 
-    // hair: the pack's hairstyle, bound to this character's skeleton
-    const hg = k.hairs[look.hair % k.hairs.length];
-    hg.scene.traverse((o) => {
-      if (!(o instanceof THREE.SkinnedMesh)) return;
-      const mat = hairMaterial(o.material as THREE.MeshStandardMaterial, hairColor);
-      this.owned.push(mat);
-      const m = new THREE.SkinnedMesh(o.geometry, mat);
-      m.castShadow = true;
-      m.frustumCulled = false;
-      const skel = new THREE.Skeleton(o.skeleton.bones.map((b) => bones.get(b.name)!), o.skeleton.boneInverses);
-      m.position.copy(o.position);
-      m.quaternion.copy(o.quaternion);
-      m.scale.copy(o.scale);
-      m.bind(skel, o.bindMatrix);
-      body.parent!.add(m);
-    });
+    // (hair: our own, with the head, further down)
 
     // dress: a flared skirt that turns with the hips
     const pelvis = bones.get("pelvis");
@@ -942,25 +921,6 @@ export class Human {
       knot.rotation.z = 0.25;
     }
 
-    // accessories: map the old cartoon head's coordinates onto this head
-    const head = bones.get("Head");
-    if (head) {
-      const eyes = new THREE.Box3();
-      this.root.updateMatrixWorld(true);
-      this.root.traverse((o) => {
-        if (o instanceof THREE.Mesh && /Eye/i.test((o.material as THREE.Material).name)) {
-          o.geometry.computeBoundingBox();
-          eyes.union(o.geometry.boundingBox!.clone().applyMatrix4(o.matrixWorld));
-        }
-      });
-      const eye = eyes.isEmpty() ? new THREE.Vector3(0, 1.67, 0.07) : eyes.getCenter(new THREE.Vector3());
-      const s = 0.45;
-      this.headAcc.scale.setScalar(s);
-      // old eye center (0, 1.53, 0.243) lands on this character's eye center
-      this.headAcc.position.set(eye.x, eye.y - 1.53 * s, eye.z - 0.243 * s);
-      anchorAt(head, this.root).add(this.headAcc);
-    }
-
     // a child's proportions: the base bodies are grown-ups, so give them a bigger head, shorter
     // legs and arms, and narrower shoulders. (Clothes, hair and the cap all follow the bones.)
     {
@@ -974,6 +934,27 @@ export class Human {
       this.root.updateMatrixWorld(true);
       // shorter legs leave the feet in the air: the whole body comes down to meet the ground
       this.legLift = footY() - before;
+    }
+
+    // our own head (starhead.ts): round, with a drawn face that blinks, and our own hair. It sits on
+    // the head bone, low on the neck; hats and glasses made for the old cartoon head fit it as is.
+    const head = bones.get("Head");
+    if (head) {
+      this.root.updateMatrixWorld(true);
+      const at = this.root.worldToLocal(head.getWorldPosition(new THREE.Vector3()));
+      const R = KID_HEAD_R, s = R / HEAD_R;
+      const plain = softSkin(new THREE.MeshStandardMaterial({ color: want, roughness: 0.7 }));
+      plain.emissive.setRGB(want.r * 0.16, want.g * 0.11, want.b * 0.09);
+      const hairM = hairMaterial(new THREE.MeshStandardMaterial({ roughness: 0.6 }), hairColor);
+      this.owned.push(plain, hairM);
+      const seed = (look.skinColor ^ look.hairColor ^ (look.top >> 3)) >>> 0;
+      this.eyes = new StarHead({ skin: look.skinColor, hair: look.hair, hairColor: look.hairColor, eye: eyeFor(look.skinColor, look.hairColor, seed % 7), girl: look.body % 2 === 0 }, plain, hairM, this.owned);
+      const holder = anchorAt(head, this.root);
+      for (const g of [this.eyes.group, this.headAcc]) {
+        g.scale.setScalar(s);
+        g.position.set(at.x, at.y + R * 0.74 - HEAD_Y * s, at.z + R * 0.08);
+        holder.add(g);
+      }
     }
 
     for (const n of BONES) {
@@ -1303,6 +1284,12 @@ export class Human {
       bone.updateWorldMatrix(false, true);
     }
   }
+
+  /** Show a feeling on the face for a while (seconds; 0 = until told otherwise). */
+  feel(mood: Mood, secs = 0): void {
+    this.eyes?.feel(mood, secs);
+  }
+  get feeling(): Mood { return this.eyes?.feeling ?? "calm"; }
 
   /** How closed the eyes are right now (0 open, 1 shut: blinking). */
   get eyesShut(): number {

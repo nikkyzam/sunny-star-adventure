@@ -56,8 +56,10 @@ function makeVillager(def: NpcDef, friend = false, best = false): { p: Player; t
   const p = new Player({ ...lookOf(safeLook({
     body: (def.outfit + def.skin + def.hat) % 2,
     outfit: def.outfit, skin: def.skin, hair: def.outfit + def.hat, hairColor: def.skin * 2 + def.outfit,
-    glasses: (def.outfit + def.skin) % 3 === 0 ? 1 : 0, clothes: def.hat + def.skin,
-  })), adult: peopleReady() ? adultKindFor(def.name) : null, robe: robeFor(def.name) });
+    // (nobody in Bible times wore glasses)
+    glasses: (def.outfit + def.skin) % 3 === 0 && !robeFor(def.name) ? 1 : 0, clothes: def.hat + def.skin,
+  })), adult: peopleReady() ? adultKindFor(def.name) : null, robe: robeFor(def.name),
+    hairPick: [...def.name].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % 6, elder: /^(Grandma|Grandpa|Granny|Gran|Old|Noah|Jesse)\b/.test(def.name) });
   // in Bible-times clothes: kings and the Wise Men wear crowns, everyone else their head cloth
   const robe = robeFor(def.name);
   p.setHat(robe && peopleReady() ? (robe.head === "crown" ? 1 : 0) : safeHat(def.hat));

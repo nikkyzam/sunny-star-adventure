@@ -84,6 +84,8 @@ try {
   let d = await dbg();
   check("J1 Postie Pat gives the mail job with three letters", d.job?.id === "mail" && d.job.left.length === 3 && d.job.left.every((s) => s.npc), JSON.stringify(d.job));
   check("J1b the job shows on the HUD", (await pill()).startsWith("✉️"), await pill());
+  const tale = await said();
+  check("J1c the job comes with a story (why it matters today)", /(grandma far across the sea|village party|storm held up the post)/.test(tale) && /mail carrier today/.test(tale), tale.slice(0, 110));
   await page.screenshot({ path: join(ROOT, "verification-shots/40-job-mail.png") });
   const bank0 = d.bank;
   for (const s of d.job.left) {
@@ -92,6 +94,8 @@ try {
     await until((x) => leftCount(x) < before);
   }
   d = await until((x) => x.job === null);
+  const ending = await said();
+  check("J2b and the story has an ending", /(carried them the last little way|Nobody was left out|Good news travels fast)/.test(ending) && /Here's your pay/.test(ending), ending.slice(0, 140));
   check("J2 delivering every letter pays 15 coins", d.job === null && d.bank === bank0 + 15 && d.jobsDone === 1,
     `bank ${bank0} → ${d.bank}, jobsDone ${d.jobsDone}`);
 
