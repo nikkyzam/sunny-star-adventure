@@ -7434,11 +7434,15 @@ export function startGame(canvas: HTMLCanvasElement): void {
       const k = players[0];
       k.applyRemote(dt, k.pos.x, k.pos.y, k.pos.z, 0, 0, 0, true, false, false, k.facing, false);
       const a = Math.PI + Math.sin(elapsed * 0.6) * 0.45; // the kid faces -Z: look from that side
-      camDesired.set(k.pos.x + Math.sin(a) * 3.7, k.pos.y + 1.45, k.pos.z + Math.cos(a) * 3.7);
+      const wide = window.innerWidth > 640;
+      const dd = wide ? 3.1 : 3.7;
+      camDesired.set(k.pos.x + Math.sin(a) * dd, k.pos.y + 1.4, k.pos.z + Math.cos(a) * dd);
       camera.position.lerp(camDesired, Math.min(1, dt * 4));
-      // wide screens: the wardrobe is on the right, so the kid is centered; phones: it is along
-      // the bottom, so aim low to lift the kid into the top half
-      camTarget.set(k.pos.x, k.pos.y + (window.innerWidth > 640 ? 0.95 : -0.3), k.pos.z);
+      // wide screens: the wardrobe is on the right, so aim to the kid's side and they stand in the
+      // open space on the left, close up; phones: it is along the bottom, so aim low to lift the
+      // kid into the top half
+      const off = wide ? Math.min(1.1, 0.45 + (window.innerWidth / Math.max(1, window.innerHeight) - 1.2) * 0.6) : 0;
+      camTarget.set(k.pos.x + Math.cos(a) * off, k.pos.y + (wide ? 0.95 : -0.3), k.pos.z - Math.sin(a) * off);
       camera.lookAt(camTarget);
       return;
     }

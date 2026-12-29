@@ -1003,3 +1003,22 @@ body.cinema #ui-overlay::after {
 .title-panel .best { min-height: 0; margin: 2px 0; font-size: 13px; }
 .title-panel .best:empty { display: none; }
 .title-panel .grownups { margin: 0; }
+
+/* ── the wardrobe (dress-up) ─────────────────────────────────────── */
+.dress-panel { gap: 8px; padding: 14px 22px 14px; max-height: 94vh; overflow-y: auto; background: rgba(255, 255, 255, 0.93); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.dress-title { margin: 0 0 2px !important; font-size: 24px !important; color: #6c5ce7 !important; }
+.dress-panel .choice-row { width: 100%; padding: 4px 0; border-top: 2px dashed #ece6fb; }
+.dress-panel .choice-row:first-of-type { border-top: none; }
+.dress-panel .swatch { width: 34px; height: 34px; }
+.dress-panel .outfits { max-width: 320px; }
+.dress-panel .big-btn { margin-top: 4px; }
+@media (max-height: 480px) and (min-width: 641px) {
+  /* a phone on its side: the wardrobe is a strip down the right, the kid stands on the left */
+  .overlay.clear { padding-right: 8px; }
+  .dress-panel { max-width: 52vw; max-height: 96vh; padding: 8px 12px; gap: 3px; }
+  .dress-title { font-size: 18px !important; }
+  .dress-panel .swatch { width: 28px; height: 28px; }
+  .dress-panel .choice-row { gap: 8px; padding: 2px 0; }
+  .choice-row > span { width: 50px; font-size: 13px; }
+}
+.dress-panel > .big-btn { position: sticky; bottom: -2px; z-index: 2; flex-shrink: 0; }

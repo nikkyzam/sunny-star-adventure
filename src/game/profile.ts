@@ -132,7 +132,8 @@ export function nameText(n: [number, number]): string {
 export function loadProfile(): Profile {
   const raw = storage.get<Partial<Profile> | null>(KEY, null);
   return {
-    outfit: safeOutfit(raw?.outfit),
+    // (a new kid starts in teal: it stands out against every skin tone, where orange blended in)
+    outfit: raw?.outfit === undefined ? 1 : safeOutfit(raw.outfit),
     hat: safeHat(raw?.hat),
     skin: safeSkin(raw?.skin),
     body: pick(raw?.body, BODIES),

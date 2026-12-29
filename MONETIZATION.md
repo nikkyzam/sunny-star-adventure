@@ -51,6 +51,13 @@ Then upload the `dist` folder through their developer dashboard. Use their test 
    (add `VITE_ADS_TEST` = `on` to try test ads first). The deploy workflow already passes these to
    the build, so the next push turns ads on. Delete the variables to turn ads off again.
 
+## Pictures for a store page or a portal
+
+- `public/og-cover.jpg` (1200 × 630): the cover. It is also what a shared link shows.
+- `public/shots/1-title.jpg` … `6-baby-play.jpg` (1280 × 720): six screenshots, filmed in the real game.
+- To remake them after the look changes: build, then `DIST=dist node scripts/make-store-shots.mjs`, then build again so they ship.
+- Selling points to lead with: a safe 3D world with no accounts, chat or ads; Bible stories and King James verses; our own friendly characters; Baby Play for the littlest ones, with a timer and a lock.
+
 ## Before you charge money or turn ads on: checklist
 
 - [ ] **Get legal advice on the privacy policy.** `privacy.html` describes what the game really does, but

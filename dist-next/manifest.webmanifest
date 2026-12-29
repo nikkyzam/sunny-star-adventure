@@ -10,6 +10,17 @@
   "background_color": "#2a7fe0",
   "theme_color": "#2a7fe0",
   "categories": ["games", "kids", "education"],
+  "shortcuts": [
+    { "name": "Baby Play", "short_name": "Baby Play", "description": "A gentle toy for the littlest ones", "url": "./#/baby" }
+  ],
+  "screenshots": [
+    { "src": "shots/1-title.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "Shine Like Stars" },
+    { "src": "shots/3-adventure-island.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "Adventure Island" },
+    { "src": "shots/4-friends.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "Make friends with the villagers" },
+    { "src": "shots/2-dress-up.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "Dress up and pick a pet" },
+    { "src": "shots/5-bethlehem.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "Christmas in Bethlehem" },
+    { "src": "shots/6-baby-play.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "Baby Play" }
+  ],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },

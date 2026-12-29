@@ -176,6 +176,7 @@ export default function Home() {
         {/* dress-up: the kid stands above this panel while you choose */}
         <div id="ov-dress" className="overlay clear" style={{ display: 'none' }}>
           <div className="panel dress-panel">
+            <h2 className="dress-title">🎨 My look</h2>
             <div className="choice-row"><span>Body</span><div id="bodies" className="outfits" /></div>
             <div className="choice-row"><span>Clothes</span><div id="clothes" className="outfits" /></div>
             <div className="choice-row"><span>Color</span><div id="outfits" className="outfits" /></div>

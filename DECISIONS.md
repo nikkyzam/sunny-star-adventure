@@ -3,6 +3,16 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: The wardrobe, a share preview and store pictures (round 39)
+
+- **Asked for:** "continue revamping and make it ready for sell."
+- **The wardrobe (dress-up):**
+  - The kid now stands close up beside it. Before, they were small and far away, and on a phone held sideways the panel covered them completely and ran off the screen.
+  - It has a heading ("My look"), larger swatches, and the Done button stays in view while the list scrolls.
+- **A new kid starts in teal**, not orange. Orange was close to most skin tones, so the default kid looked washed out on the title screen. Kids who already chose keep their choice.
+- **A share preview:** a link to the game now shows a picture, a title and a line of text in chats, on church pages and in newsletters (Open Graph and Twitter tags; `public/og-cover.jpg`). Before, a shared link showed nothing.
+- **Store pictures:** `scripts/make-store-shots.mjs` films the cover and six 1280 × 720 screenshots in the real game (title, wardrobe, Adventure Island, a villager talking, Bethlehem, Baby Play) into `public/shots/`. Run it again after any change to the look. The install card (manifest) shows them, and has a shortcut to Baby Play.
+
 ## 2026-12-28: A new title screen: Play first, the kid beside the menu (round 38)
 
 - **Asked for:** "keep on revamping the whole app and make it ready for sell."
