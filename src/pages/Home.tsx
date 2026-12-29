@@ -260,7 +260,7 @@ export default function Home() {
             <details className="teach-progress" id="teach-progress-box">
               <summary>📈 Progress on this device</summary>
               <ul id="teach-progress" className="teach-progress-list" />
-              <p className="teach-note">All of this stays on this device. Nothing is sent anywhere.</p>
+              <p className="teach-note">This is the kid who is playing now. For every kid on this device, and for backups, see "Grown-ups: how are the kids doing?" on the title screen.</p>
             </details>
             <h2>Verses to memorize 📖</h2>
             <p className="tagline">Pick up to 8 verses. Kids learn them in the verse book and type them from memory to earn coins.</p>
