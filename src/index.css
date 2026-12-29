@@ -1072,3 +1072,10 @@ body.cinema #ui-overlay::after {
   .photo-btn { top: 58px; }
   .read-btn { top: 108px; }
 }
+@media (max-width: 640px) {
+  /* phones held upright: the wardrobe keeps to the lower half, so the kid shows above it */
+  .dress-panel { max-height: 54vh; padding: 8px 12px 10px; gap: 4px; }
+  .dress-title { font-size: 18px !important; }
+  .dress-panel .swatch { width: 28px; height: 28px; }
+  .dress-panel .choice-row { padding: 2px 0; gap: 8px; }
+}

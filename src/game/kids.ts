@@ -55,7 +55,7 @@ export function kidReport(slot: number): KidReport {
     playing: slot === storage.slot,
     name: n ? `${NAME_ADJ[n[0]]} ${NAME_ANIMAL[n[1]]}` : "A new kid",
     pet: pet === "🚫" ? "" : pet,
-    hat: Number.isInteger(p?.hat) ? HATS[Math.abs(p!.hat as number) % HATS.length] : HATS[0],
+    hat: (Number.isInteger(p?.hat) ? HATS[Math.abs(p!.hat as number) % HATS.length] : HATS[0]).replace("🚫", ""),
     shine: levelOf(num(storage.peek<number | null>(slot, "shine", null) ?? bank)),
     lamps: arr(story?.lamps).length,
     verses: arr(storage.peek(slot, "memorized", [])).filter((x): x is string => typeof x === "string"),

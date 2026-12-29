@@ -67,13 +67,13 @@ async function game(ctx, profile, level = 9) {
 }
 
 const KIDS = [
-  { name: "girl-long", p: { skin: 0, body: 0, clothes: 1, hair: 1, hairColor: 0, outfit: 3, hat: -1 } },
-  { name: "boy-short", p: { skin: 2, body: 1, clothes: 2, hair: 0, hairColor: 1, outfit: 1, hat: -1 } },
-  { name: "girl-buns", p: { skin: 3, body: 0, clothes: 0, hair: 2, hairColor: 1, outfit: 4, hat: -1 } },
-  { name: "boy-curly", p: { skin: 4, body: 1, clothes: 3, hair: 4, hairColor: 1, outfit: 2, hat: -1 } },
-  { name: "girl-pigtails", p: { skin: 1, body: 0, clothes: 3, hair: 5, hairColor: 3, outfit: 5, hat: -1 } },
-  { name: "boy-buzz", p: { skin: 1, body: 1, clothes: 0, hair: 3, hairColor: 2, outfit: 0, hat: -1 } },
-  { name: "girl-ponytail", p: { skin: 2, body: 0, clothes: 2, hair: 6, hairColor: 4, outfit: 6, hat: -1 } },
+  { name: "girl-long", p: { skin: 0, body: 0, clothes: 1, hair: 1, hairColor: 0, outfit: 3, hat: 13 } },
+  { name: "boy-short", p: { skin: 2, body: 1, clothes: 2, hair: 0, hairColor: 1, outfit: 1, hat: 1 } },
+  { name: "girl-buns", p: { skin: 3, body: 0, clothes: 0, hair: 2, hairColor: 1, outfit: 4, hat: 13 } },
+  { name: "boy-curly", p: { skin: 4, body: 1, clothes: 3, hair: 4, hairColor: 1, outfit: 2, hat: 13 } },
+  { name: "girl-pigtails", p: { skin: 1, body: 0, clothes: 3, hair: 5, hairColor: 3, outfit: 5, hat: 13 } },
+  { name: "boy-buzz", p: { skin: 1, body: 1, clothes: 0, hair: 3, hairColor: 2, outfit: 0, hat: 13 } },
+  { name: "girl-ponytail", p: { skin: 2, body: 0, clothes: 2, hair: 6, hairColor: 4, outfit: 6, hat: 13 } },
   { name: "girl-bob-cap", p: { skin: 0, body: 0, clothes: 0, hair: 7, hairColor: 2, outfit: 1, hat: 0 } },
 ];
 const made = [];
@@ -81,6 +81,32 @@ try {
   const ctx = await browser.newContext({ viewport: { width: W, height: H } });
   const kids = process.env.HEADS === "quick" ? KIDS.slice(0, 2) : KIDS;
   let page = null;
+  // the wardrobe: "no hat" is the first hat choice, free for everyone, and it sticks
+  {
+    const wp = await ctx.newPage();
+    wp.on("pageerror", (e) => errors.push(String(e.stack || e)));
+    await wp.goto(`http://127.0.0.1:${port}/?time=day&season=none`, { waitUntil: "load" });
+    await wp.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 120000 });
+    await wp.evaluate(() => document.querySelector("[data-action=dress]").click());
+    await wp.waitForTimeout(800);
+    const hat = await wp.evaluate(() => {
+      const btns = [...document.querySelectorAll("#hats .swatch")];
+      const none = btns.find((b) => b.getAttribute("aria-label") === "No hat");
+      // (first in its row: nothing in the hat row is further left on the top line)
+      const mid = (b) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+      const [nx, ny] = none ? mid(none) : [0, 0];
+      const first = !!none && btns.every((b) => { const [x, y] = mid(b); return b === none || y > ny + 10 || x > nx; });
+      none?.click();
+      return { found: !!none, first, locked: /🔒|◉/.test(none?.textContent ?? ""), on: none?.classList.contains("on"), saved: JSON.parse(localStorage.getItem("game.profile") ?? "{}").hat };
+    });
+    check(hat.found && hat.first && !hat.locked && hat.on && hat.saved === 13, "the wardrobe's first hat choice is no hat at all (free, and it is kept)", JSON.stringify(hat));
+    await wp.waitForTimeout(1200);
+    // (on a phone held upright the wardrobe keeps to the lower part, so the kid shows above it)
+    const top = await wp.evaluate(() => document.querySelector(".dress-panel").getBoundingClientRect().top / innerHeight);
+    check(top > 0.4, "on a phone the wardrobe leaves the kid in view above it", `starts ${(top * 100).toFixed(0)}% of the way down`);
+    await wp.screenshot({ path: shot("wardrobe-no-hat") });
+    await wp.close();
+  }
   for (const k of kids) {
     page = await game(ctx, k.p);
     await film(page, "kid", 1.25);

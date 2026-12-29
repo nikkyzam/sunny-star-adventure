@@ -19,7 +19,9 @@ export const OUTFITS: KidPalette[] = [
 
 /** Hat choices shown on the title screen; index matches makeHat() in player.ts. */
 // (from 6 on they're Shine Level gifts and Treasure Shop treats: shine.ts)
-export const HATS = ["🧢", "👑", "🐰", "🧙", "🌸", "🛡️", "👒", "🎀", "🌟", "🤠", "🌻", "⚓", "🎩"];
+// (the last one is "no hat at all", so a kid's hair shows: free for everyone, and first in the wardrobe)
+export const HATS = ["🧢", "👑", "🐰", "🧙", "🌸", "🛡️", "👒", "🎀", "🌟", "🤠", "🌻", "⚓", "🎩", "🚫"];
+export const NO_HAT = 13;
 
 // the last one is alien green (the Moon's villagers wear it; kids can too)
 export const SKINS = [0xffd9b3, 0xf2c39a, 0xd9a273, 0xb07a50, 0x7d5236, 0x8fe07a];

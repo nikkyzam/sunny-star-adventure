@@ -444,7 +444,9 @@ export class Hud {
     this.buildChoices("hats", labels.length, selected, cb, (b, i) => {
       b.textContent = labels[i];
       b.classList.add("hat");
-      b.setAttribute("aria-label", `Hat ${i + 1}`);
+      b.setAttribute("aria-label", labels[i] === "🚫" ? "No hat" : `Hat ${i + 1}`);
+      // ("no hat" comes first in the row, though it is the newest in the list)
+      if (labels[i] === "🚫") b.style.order = "-1";
     });
   }
 

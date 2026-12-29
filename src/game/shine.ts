@@ -8,7 +8,7 @@
  */
 
 import { storage } from "./storage";
-import { HATS, PETS } from "./profile";
+import { HATS, PETS, NO_HAT } from "./profile";
 
 export type GiftKind = "hat" | "pet" | "trail";
 
@@ -152,7 +152,7 @@ export class Shine {
 
   /** Can this kid wear (or bring along) this one? */
   has(kind: GiftKind, index: number): boolean {
-    if (index < BASE[kind]) return true;
+    if (index < BASE[kind] || (kind === "hat" && index === NO_HAT)) return true;
     const g = this.gift(kind, index);
     if (!g) return false;
     if (g.level) return this.level >= g.level;

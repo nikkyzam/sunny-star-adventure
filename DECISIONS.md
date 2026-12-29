@@ -3,6 +3,14 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-29: No hat, so the hair shows (round 45)
+
+- **Why:** every kid always wore a hat (a cap if nothing else), which hid most of the eight hair styles.
+- **Now:** the wardrobe's hat row starts with 🚫 "no hat". It is free for everyone.
+  - How: it is a new last entry in the hat list (number 13), shown first in the row, so saved choices and online play keep their numbers. An older copy of the game in the same room shows a cap for it.
+- **Fixed on the way:** on a phone held upright the wardrobe had grown to cover the whole kid (from the wardrobe change in round 39). It keeps to the lower half again.
+- **Test:** `shots-heads.mjs` checks both.
+
 ## 2026-12-29: A look over the characters in the world (round 44)
 
 - Looked at the new heads in cars, on bikes, in photos and in Bible-times clothes, not only in portraits.
