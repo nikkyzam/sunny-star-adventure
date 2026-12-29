@@ -1216,10 +1216,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
     const p = players[0];
     const busy = !sm.is("playing") || partyOn() || p.riding || storm.active || beacon.active || !!seek || !!tag || !!copy || !!selfie;
     if (busy) { if (creation.watching) hud.showSeek(null); creation.rest(); return; }
-    const was = creation.watching;
+    const was = creation.watching?.c.id;
     const found = creation.look(step, creaturesNear(p.pos), Math.hypot(p.vel.x, p.vel.z) > 0.5 || !p.onGround);
     // a hush while they watch
-    if (creation.watching && !was) hud.showSeek("🤫", `Watching the ${creation.watching.c.name}…`, true, true);
+    if (creation.watching && creation.watching.c.id !== was) hud.showSeek("🤫", `Watching the ${creation.watching.c.name}…`, true, true);
     else if (was && !creation.watching) hud.showSeek(null);
     creationNews(found);
     if (!found && quests.lambHome()) friendOf("lamb");
@@ -1953,7 +1953,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (sports && !sports.active && p) {
         return { kid: p, icon: "🎉", label: "Party games", go: () => {
           if (net) { hud.showToast("🎉 Party games can't be played online yet. Two of you can play it on one device!"); return; }
-          if (players.some((k) => k.riding)) { hud.showToast("🏅 Hop off first, both of you, and then the party games can start!"); return; }
+          if (players.some((k, i) => k.riding && !(i === 1 && starOut()))) { hud.showToast("🏅 Hop off first, both of you, and then the party games can start!"); return; }
           openGames();
         } };
       }
@@ -4363,8 +4363,12 @@ export function startGame(canvas: HTMLCanvasElement): void {
       p.group.rotation.y = -Math.PI / 2;
     });
     camYaw = Math.PI / 2; // (looking through the gate, down the field)
+    // They chose the party games: a brand-new story (the storm, its first page) keeps until they press Play.
+    // (It isn't marked as seen, so it begins properly then.)
+    stormPending = false;
+    storyQueue.length = 0;
     // (a moment to see where they are, then the list of games)
-    window.setTimeout(() => { if (sm.is("playing") && sports && !sports.active && !starTrail?.active && Math.hypot(players[0].pos.x - d.sign[0], players[0].pos.z - d.sign[2]) < 8) openGames(); }, 900);
+    window.setTimeout(() => { if (sm.is("playing") && sports && !sports.active && !partyOn() && Math.hypot(players[0].pos.x - d.sign[0], players[0].pos.z - d.sign[2]) < 8) openGames(); }, 900);
   }
 
   function addNewKid(): void {
@@ -8941,6 +8945,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     let portalDistSq = Infinity;
     let allNear = true;
     for (const p of players) {
+      if (helper && p === players[1]) continue; // (the Helper Star goes wherever player 1 goes)
       const ddx = pd.x - p.pos.x;
       const ddy = pd.y - p.pos.y;
       const ddz = pd.z - p.pos.z;
@@ -9076,18 +9081,23 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
     // the sun follows the action, so there are shadows everywhere in the big worlds
     // (snapped to whole units: sliding it smoothly makes shadow edges shimmer)
-    const sx = Math.round(camTarget.x / 4) * 4, sz = Math.round(camTarget.z / 4) * 4, sy = Math.round(camTarget.y / 4) * 4;
-    sun.target.position.set(sx, sy, sz);
-    sun.position.set(sx + 18, sy + 30, sz + 28);
+    aimSun(camTarget.x, camTarget.y, camTarget.z);
 
     // a full class sends half as often, so the teacher's device isn't flooded
     if (net && ++sendTick % (remotes.size > 5 ? NET_SEND_EVERY * 2 : NET_SEND_EVERY) === 0) sendState();
   }
 
   const filmSave = { pos: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 60 };
+  /** Bring the sunlight (and its shadows) to here, in whole steps so the edges don't shimmer. */
+  function aimSun(x: number, y: number, z: number): void {
+    const sx = Math.round(x / 4) * 4, sz = Math.round(z / 4) * 4, sy = Math.round(y / 4) * 4;
+    sun.target.position.set(sx, sy, sz);
+    sun.position.set(sx + 18, sy + 30, sz + 28);
+  }
+
   /** The derby with two children: the screen in two halves, a cart each (player 1 on the left, like their stick). */
   const camTwo = new THREE.PerspectiveCamera(68, 1, 0.1, 800);
-  const twoFrom = new THREE.Vector3(), twoAt = new THREE.Vector3(), twoSize = new THREE.Vector2();
+  const twoFrom = new THREE.Vector3(), twoAt = new THREE.Vector3(), twoMid = new THREE.Vector3(), twoSize = new THREE.Vector2();
   function drawTwo(): void {
     renderer.getSize(twoSize);
     const w = twoSize.x, h = twoSize.y, half = Math.floor(w / 2);
@@ -9095,14 +9105,21 @@ export function startGame(canvas: HTMLCanvasElement): void {
     camTwo.fov = camTwo.aspect < 0.8 ? 74 : 64; // (a tall, narrow half needs a wider eye)
     camTwo.updateProjectionMatrix();
     renderer.setScissorTest(true);
+    // One set of shadows does for both halves while the carts are near each other (it is centred between
+    // them); when they are far apart each half gets its own.
+    derby!.view(0, twoFrom, twoAt);
+    twoMid.copy(twoAt);
+    derby!.view(1, twoFrom, twoAt);
+    const far = twoMid.distanceTo(twoAt) > 34;
+    if (!far) { twoMid.add(twoAt).multiplyScalar(0.5); aimSun(twoMid.x, twoMid.y, twoMid.z); }
     for (const k of [0, 1]) {
       derby!.view(k, twoFrom, twoAt);
+      if (far) aimSun(twoAt.x, twoAt.y, twoAt.z);
       camTwo.position.copy(twoFrom);
       camTwo.lookAt(twoAt);
       renderer.setViewport(k * half, 0, half, h);
       renderer.setScissor(k * half, 0, half, h);
-      // (the shadows are the same in both halves: worked out once)
-      renderer.shadowMap.autoUpdate = k === 0;
+      renderer.shadowMap.autoUpdate = far || k === 0;
       renderer.render(scene, camTwo);
     }
     renderer.shadowMap.autoUpdate = true;

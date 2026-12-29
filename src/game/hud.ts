@@ -643,7 +643,7 @@ export class Hud {
     if (on || !this.held) return;
     const text = this.held;
     this.held = null;
-    window.setTimeout(() => { if (!this.quiet && !this.toastShowing) this.showToast(text); }, 7000);
+    window.setTimeout(() => { if (!this.quiet && !this.toastShowing && document.body.classList.contains("playing")) this.showToast(text); }, 7000);
   }
 
   showToast(text: string, party = false): void {

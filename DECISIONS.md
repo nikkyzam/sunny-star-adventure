@@ -3,6 +3,17 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-29: What a fresh pair of eyes found (round 57)
+
+- **Why:** six rounds of new code in one day, all tested by whoever wrote it. A separate reviewer read all of it without being told what to expect. It found five real bugs, two of them in a child's first few minutes. Each was first reproduced on the live version by a new test, then fixed.
+- **With a Helper Star, the party games could not be started from the sign** ("Hop off first, both of you"). The star is kept out of harm's way by counting as "riding", and the sign took that at its word. My own test had started the game by a back door.
+- **With a Helper Star, a level could not be finished** unless the little one flew to the portal as well. The star now simply goes where player 1 goes.
+- **A fourth cloud could take away the one player 1 was standing on.** The oldest cloud still goes, but never the one underfoot.
+- **The second controller made the ring on cards run away** to the far end at one push: both controllers shared one memory of which way the stick was held.
+- **A brand-new child who chose Party games got the storm film over their first race** and could not move. The party games now come first, and the story keeps, storm and all, until they press Play.
+- Smaller: the hush names the right animal when a different one comes over; in the two-player derby both halves have shadows when the carts are far apart; a message held back during a game is not shown on the title screen.
+- **Lesson:** a test should start a thing the way a child does. `shots-together.mjs` does, for all five.
+
 ## 2026-12-29: The Helper Star, for a much younger brother or sister (round 56)
 
 - **Why:** the last idea from the round 54 look: a helper's part. "2 Players" needed two children who could both run, jump and keep up. A three-year-old falls in the sea, loses the hearts, and spoils it for both.

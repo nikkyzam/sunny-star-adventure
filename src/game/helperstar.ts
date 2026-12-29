@@ -111,8 +111,7 @@ export class HelperStar {
     // the clouds: grow, wait, and melt away (but not from under anybody)
     for (const c of this.clouds) {
       c.t += dt;
-      const on = Math.hypot(lead.pos.x - c.plat.x, lead.pos.z - c.plat.z) < c.plat.r + 0.2 && lead.pos.y > c.plat.topY - 0.3 && lead.pos.y < c.plat.topY + 1.4;
-      if (on && c.t > LIFE - MELT) c.t = LIFE - MELT;
+      if (this.under(c, lead) && c.t > LIFE - MELT) c.t = LIFE - MELT;
       const left = LIFE - c.t;
       c.size += ((left < MELT ? Math.max(0, left / MELT) : 1) - c.size) * Math.min(1, dt * 9);
       c.mesh.scale.setScalar(Math.max(0.01, c.size));
@@ -122,12 +121,18 @@ export class HelperStar {
     return cloud ? this.make(lead, g) : false;
   }
 
+  /** Is player 1 on this cloud (or just above it, in a hop)? */
+  private under(c: Cloud, lead: Player): boolean {
+    return Math.hypot(lead.pos.x - c.plat.x, lead.pos.z - c.plat.z) < CLOUD_R + 0.2 && lead.pos.y > c.plat.topY - 0.3 && lead.pos.y < c.plat.topY + 2.2;
+  }
+
   private make(lead: Player, ground: number | undefined): boolean {
     const x = this.pos.x, z = this.pos.z, feet = lead.pos.y;
     // ground here at about player 1's height: a step up from it; nothing here (a gap, the sea): a bridge
     const solid = ground !== undefined && ground > feet - 0.6;
     const topY = solid ? Math.max(ground, feet) + STEP : feet - 0.04;
-    while (this.clouds.length >= CLOUDS) this.drop(this.clouds[0]);
+    // (one too many: the oldest goes, but never the one player 1 is standing on or hopping over)
+    while (this.clouds.length >= CLOUDS) this.drop(this.clouds.find((c) => !this.under(c, lead)) ?? this.clouds[0]);
     const mesh = new THREE.Mesh(this.cloudGeo, this.cloudMat);
     mesh.position.set(x, topY, z);
     mesh.scale.setScalar(0.01);

@@ -28,7 +28,7 @@ bright worlds, helps the people there, learns Bible verses and brings the lamps 
 
 **What is in the box**
 - About 51,000 lines of TypeScript (Three.js, React, Vite). No game engine licence to pay.
-- 87 automated tests that play the real game in a browser (`scripts/shots-*.mjs`,
+- 88 automated tests that play the real game in a browser (`scripts/shots-*.mjs`,
   `scripts/playtest-*.mjs`). Each prints PASS or FAIL lines and saves pictures to
   `verification-shots/`.
 - A page for parents that works as a product page, a privacy page, a share-preview picture and

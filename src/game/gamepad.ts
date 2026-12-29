@@ -59,8 +59,8 @@ export class Pads {
   private hintT = 0;
   /** The button on a card that the ring is round. */
   private at: HTMLElement | null = null;
-  private dir = "";
-  private dirT = 0;
+  /** Which way each controller's stick is being held on a card, and until it moves the ring again. */
+  private dirs = new Map<number, { d: string; t: number }>();
 
   constructor(private readonly ctx: PadsCtx) {
     this.hint = document.createElement("div");
@@ -79,6 +79,7 @@ export class Pads {
     for (const i of [...this.seen]) if (!pads.some((p) => p.index === i)) {
       this.seen.delete(i);
       this.buttons.forget(i);
+      this.dirs.delete(i);
       this.say("🎮 The controller has gone to sleep. Press any button on it to wake it up.");
       if (this.ctx.playing()) this.ctx.lost();
     }
@@ -96,7 +97,7 @@ export class Pads {
       let x = axis(p.axes[0]) + (down(B.dRight) ? 1 : 0) - (down(B.dLeft) ? 1 : 0);
       let z = -axis(p.axes[1]) + (down(B.dUp) ? 1 : 0) - (down(B.dDown) ? 1 : 0);
       x = Math.max(-1, Math.min(1, x)); z = Math.max(-1, Math.min(1, z));
-      if (root) { this.onCard(root, dt, n === 0 || x || z ? [x, z] : null, press, axis(p.axes[3])); return; }
+      if (root) { this.onCard(root, dt, p.index, [x, z], press, axis(p.axes[3])); return; }
       const who = n > 0 && this.ctx.two() ? 1 : 0;
       if (Math.hypot(x, z) > Math.hypot(move[who][0], move[who][1])) move[who] = [x, z];
       held[who] ||= down(B.down);
@@ -142,17 +143,16 @@ export class Pads {
     e?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 
-  private onCard(root: HTMLElement, dt: number, stick: [number, number] | null, press: Set<number>, scroll: number): void {
+  private onCard(root: HTMLElement, dt: number, who: number, [x, z]: [number, number], press: Set<number>, scroll: number): void {
     const all = this.choices(root);
     if (!all.length) return;
     if (!this.at || !all.includes(this.at)) this.focus(all.find((e) => e.matches(".primary")) ?? all[0]);
     if (scroll) (root.querySelector<HTMLElement>(".panel, .sticker-card") ?? root).scrollTop += scroll * 700 * dt;
-    if (stick) {
-      const [x, z] = stick;
-      const d = Math.hypot(x, z) < 0.5 ? "" : Math.abs(x) > Math.abs(z) ? (x > 0 ? "right" : "left") : z > 0 ? "up" : "down";
-      if (d !== this.dir) { this.dir = d; this.dirT = FIRST_REPEAT; if (d) this.step(all, d); }
-      else if (d && (this.dirT -= dt) <= 0) { this.dirT = NEXT_REPEAT; this.step(all, d); }
-    }
+    const d = Math.hypot(x, z) < 0.5 ? "" : Math.abs(x) > Math.abs(z) ? (x > 0 ? "right" : "left") : z > 0 ? "up" : "down";
+    const held = this.dirs.get(who) ?? { d: "", t: 0 };
+    this.dirs.set(who, held);
+    if (d !== held.d) { held.d = d; held.t = FIRST_REPEAT; if (d) this.step(all, d); }
+    else if (d && (held.t -= dt) <= 0) { held.t = NEXT_REPEAT; this.step(all, d); }
     if (press.has(B.down)) this.at?.click();
     else if (press.has(B.right)) (root.querySelector<HTMLElement>("[data-action=back], [data-action=games-close], [data-action=travel-close], .sticker-close, [data-paint=done]") ?? null)?.click();
     else if (press.has(B.start) && this.ctx.paused()) this.ctx.input.press("Escape");
