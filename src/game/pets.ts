@@ -31,7 +31,7 @@ function part(parent: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Materi
 }
 
 /** Build a pet mesh facing +Z. `kind` is an index into PETS (profile.ts); 0 = none. */
-function makePet(kind: number): THREE.Group | null {
+export function makePet(kind: number): THREE.Group | null {
   const g = new THREE.Group();
   const dark = new THREE.MeshStandardMaterial({ color: 0x33323e, roughness: 0.4 });
   const eyes = (y: number, z: number, dx: number) => {

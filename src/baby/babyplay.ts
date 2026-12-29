@@ -11,6 +11,7 @@
  * are all from one soft scale so mashing still sounds sweet, and the volume is low.
  * Nothing is saved, sent or downloaded. Words are said by the device's own voice.
  */
+import { livePads, PadButtons } from "../game/gamepad";
 import { ANIMALS, drawAnimal, drawFish, starPath, heartPath, FISH_COLOURS } from "./animals";
 
 export interface BabyOptions {
@@ -182,6 +183,7 @@ export function startBaby(canvas: HTMLCanvasElement, opts: BabyOptions): { stop:
   const clouds: Cloud[] = [];
   const glow = RAINBOW.map(() => 0);
   const trail = new Map<number, { x: number; y: number }>();
+  const padButtons = new PadButtons();
   const sky: { x: number; y: number; r: number; ph: number }[] = [];
   let moonWob = 0, sunWob = 0, tune = 0;
 
@@ -654,6 +656,8 @@ export function startBaby(canvas: HTMLCanvasElement, opts: BabyOptions): { stop:
     if (!running) return;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
+    // a game controller in a small hand: every button does something
+    if (!paused && document.visibilityState === "visible") for (const p of livePads()) for (const b of padButtons.pressed(p)) poke(`pad${p.index}-${b}`);
     update(dt);
     draw();
     raf = requestAnimationFrame(frame);
@@ -673,10 +677,14 @@ export function startBaby(canvas: HTMLCanvasElement, opts: BabyOptions): { stop:
     if ((e.key === "Enter" || e.key === " ") && on instanceof HTMLElement && on.matches("button, a, [tabindex]")) return;
     e.preventDefault();
     if (e.repeat) return;
+    poke(e.code);
+  };
+  /** A key, or a button on a game controller: something happens, at a place of its own. */
+  const poke = (code: string) => {
     idle = 0; touches++;
     if (nextScene >= 0) return;
     // each key has its own place, so the same key does the same thing
-    const k = e.code.split("").reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 9973, 7);
+    const k = code.split("").reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 9973, 7);
     const b = scene() === "animals" ? bushes[k % bushes.length] : null;
     if (b && k % 2) touch(b.x, b.y - b.r * 0.5, -2); else touch(((k % 89) / 89 * 0.84 + 0.08) * W, ((k % 53) / 53 * 0.7 + 0.12) * H, -2);
   };

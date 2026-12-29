@@ -36,6 +36,7 @@ const COYOTE = 0.12;
 const JUMP_BUFFER = 0.12;
 const FLOAT_RISE = 3.2;   // upward speed while holding a balloon
 const DANCE_TIME = 2;
+const SACK_HOP = 6, SACK_PACE = 5; // a hop in a sack (Sports Day): up, and along
 
 /** Hat choices (index 0 = just the cap). Order must match HATS in profile.ts. */
 function makeHat(i: number): THREE.Group | null {
@@ -309,6 +310,10 @@ export class Player {
   floatT = 0;
   /** Seconds of dance left. */
   danceT = 0;
+  /** Sports Day: how fast they may run (1 = as fast as ever; an egg on a spoon needs care). */
+  pace = 1;
+  /** Sports Day: in a sack they only move by hopping, this way along x (-1 or 1; 0 = no sack). */
+  sack = 0;
   /** Snack effects (seconds left): ice cream = fast, cupcake = big jumps, pizza = giant. */
   speedT = 0;
   jumpT = 0;
@@ -621,6 +626,54 @@ export class Player {
     else this.holdAt = null;
   }
 
+  private spoon: { group: THREE.Group; egg: THREE.Mesh; shell: THREE.MeshStandardMaterial; t: number } | null = null;
+  /** Hold a spoon out to the side with an egg on it (Sports Day's Egg and Spoon), or put it away. */
+  setSpoon(on: boolean): void {
+    if (!on) {
+      if (!this.spoon) return;
+      this.spoon.group.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
+      this.spoon.group.removeFromParent();
+      this.spoon = null;
+      if (!this.umbrella?.visible && !this.bouquet?.visible) this.holdAt = null;
+      return;
+    }
+    if (this.spoon) return;
+    const wood = new THREE.MeshStandardMaterial({ color: 0xb98555, roughness: 0.8 });
+    const shell = new THREE.MeshStandardMaterial({ color: 0xfff4e2, roughness: 0.45 });
+    const group = new THREE.Group();
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.42, 8).rotateX(Math.PI / 2), wood);
+    stick.position.z = 0.16;
+    const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.105, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1, 0.5, 1.2), new THREE.MeshStandardMaterial({ color: 0xb98555, roughness: 0.8, side: THREE.DoubleSide }));
+    bowl.position.set(0, 0.04, 0.45);
+    // (bigger than a real egg, so it can be seen from behind)
+    const egg = new THREE.Mesh(new THREE.SphereGeometry(0.12, 18, 14).scale(1, 1.32, 1), shell);
+    egg.position.set(0, 0.16, 0.45);
+    egg.castShadow = true;
+    group.add(stick, bowl, egg);
+    this.group.add(group);
+    this.spoon = { group, egg, shell, t: 0 };
+    this.holdSpoon();
+  }
+  /** How the egg is doing: 0 is steady, near 1 it is red and rocking, 2 is on the ground. */
+  eggWobble(k: number): void {
+    const s = this.spoon;
+    if (!s) return;
+    s.t += 0.27;
+    if (k > 1) { s.egg.position.set(0.12, 0.13 - s.group.position.y, 0.75); s.egg.rotation.set(0, 0, 1.4); return; }
+    const a = k * k * 0.62;
+    s.egg.rotation.set(Math.sin(s.t * 0.83) * a * 0.7, 0, Math.sin(s.t) * a);
+    s.egg.position.set(-Math.sin(s.t) * a * 0.12, 0.16, 0.45);
+    s.shell.color.setRGB(1, 0.92 - 0.62 * Math.max(0, k - 0.35) / 0.65, 0.78 - 0.62 * Math.max(0, k - 0.35) / 0.65);
+  }
+  /** The hand out to the right at tummy height, the spoon pointing ahead: from behind, the egg shows beside them. */
+  private holdSpoon(): void {
+    const g = this.spoon!.group, s = this.group.scale.y, sf = Math.sin(this.facing), cf = Math.cos(this.facing);
+    UMB_V.set(this.pos.x - cf * 0.42 * s + sf * 0.2 * s, this.pos.y + 0.92 * s, this.pos.z + sf * 0.42 * s + cf * 0.2 * s);
+    this.holdAt = (this.holdAt ?? new THREE.Vector3()).copy(UMB_V);
+    this.group.updateMatrixWorld();
+    g.position.copy(this.group.worldToLocal(UMB_V));
+  }
+
   get holdingBouquet(): boolean {
     return this.bouquet?.visible === true;
   }
@@ -720,6 +773,8 @@ export class Player {
     this.glideActive = false;
     this.floatT = 0;
     this.danceT = 0;
+    this.pace = 1;
+    this.sack = 0;
     this.speedT = 0;
     this.jumpT = 0;
     this.bigT = 0;
@@ -746,7 +801,8 @@ export class Player {
     if (this.speedT > 0) this.speedT -= dt;
     if (this.jumpT > 0) this.jumpT -= dt;
     if (this.bigT > 0) this.bigT -= dt;
-    const speed = SPEED * (this.speedT > 0 ? 1.6 : 1);
+    if (this.sack) { wishX = this.onGround ? 0 : (this.sack * SACK_PACE) / SPEED; wishZ = 0; glideHeld = false; }
+    const speed = SPEED * this.pace * (this.speedT > 0 && !this.sack ? 1.6 : 1);
     this.vel.x += (wishX * speed - this.vel.x) * Math.min(1, accel * dt / SPEED);
     this.vel.z += (wishZ * speed - this.vel.z) * Math.min(1, accel * dt / SPEED);
 
@@ -818,8 +874,9 @@ export class Player {
     else this.jumpBuffer -= dt;
     if (this.jumpBuffer > 0) {
       if (this.onGround || this.coyote > 0) {
-        this.vel.y = JUMP_VEL * (this.jumpT > 0 ? 1.4 : 1);
-        this.jumpsLeft = 1;
+        this.vel.y = this.sack ? SACK_HOP : JUMP_VEL * (this.jumpT > 0 ? 1.4 : 1);
+        if (this.sack) this.vel.x = this.sack * SACK_PACE;
+        this.jumpsLeft = this.sack ? 0 : 1;
         this.onGround = false;
         this.coyote = 0;
         this.jumpBuffer = 0;
@@ -1061,6 +1118,7 @@ export class Player {
 
     if (this.umbrella?.visible) this.holdUmbrella();
     else if (this.bouquet?.visible) this.holdBouquet();
+    else if (this.spoon) this.holdSpoon();
     if (this.human) {
       this.animateHuman(dt, hSpeed);
       return;

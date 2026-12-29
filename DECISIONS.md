@@ -3,6 +3,25 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-29: Party games for two, on a tablet, a keyboard or controllers (round 51)
+
+- **Asked for:** "more fun games", after "can we add games like mario party sports". All our own; nothing is copied from any game.
+- **Two children on one tablet.** "2 Players" only worked on a keyboard: on a touch screen the second child could not be moved at all.
+  - Each child now has half the screen: a stick in the outer corner and a jump button beside it, blue on the left, orange on the right, with name tags to match. Everything they share is in the middle.
+  - Nobody has a hand free to look round, so the camera turns gently the way they both walk. A finger near the top still turns it.
+  - If other kids are saved on the device, it asks who is playing, so a brother or sister plays as their own character. Player 1 keeps the coins: it is their game.
+- **Sports Day for two.** Two children against two athletes; the third athlete cheers. In the Long Jump they take turns and the camera follows whoever is jumping. A tie between the children is a tie: they share the place and the mat.
+- **Game controllers** (`gamepad.ts`): sticks and buttons in play, and a bright ring that moves from button to button on every card. Buttons are named by where they are ("the bottom button"), because every maker labels them differently. A controller only presses what a child could press: it can't type, so it can't pass the grown-ups' question. In Baby Play any button does something. Tested with made-up controllers only; no real one has been tried.
+- **Four new games** (`partygames.ts`), nine in all:
+  - **Sack Race:** every press of JUMP is one hop. One button, so the youngest can play.
+  - **Egg and Spoon:** run too long and the egg turns red and wobbles off; slow down to steady it.
+  - **Colour Mats:** run to the colour Coach calls, then to the picture. Every mat has both, for children who see colours differently.
+  - **The Lost Sheep:** touch a lamb and it follows; lead it home to your own fold. Luke 15:6.
+- **A list at the sign:** three surprise games, or one favourite, each with the best medal so far. The big prize (10 to 20 coins) is for a whole Sports Day; one game pays 3.
+- **Small things put right:** the 📖 button lay on top of the hearts on an iPad-sized screen; the sticker row lay on 🗣️ on phones; a new Shine Level popped up over the winners.
+- **For a buyer:** a `LICENSE` (all rights reserved), and `licenses.txt`, which every build writes from the packages that are really in it.
+- **Tests:** `shots-two.mjs` (real keys, real fingers, three small screens), `shots-pad.mjs`, `shots-party.mjs` (each new game played through the controls).
+
 ## 2026-12-29: Children who are shaped like children; neat hems; real dungarees (round 50)
 
 - **Why:** in the sharper picture the girl still had a grown woman's outline (the base model is an adult; its bust was squashed, not gone), and her shirt had a ragged hem. Not right for a children's game.

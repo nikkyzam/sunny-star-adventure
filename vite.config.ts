@@ -1,5 +1,6 @@
 import path from "path"
 import { createHash } from "node:crypto"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import react from "@vitejs/plugin-react"
 import { defineConfig, type Plugin } from "vite"
 import gameBuildOutput from "./scripts/build-output"
@@ -12,6 +13,42 @@ function adsTxt(): Plugin {
       const id = process.env.VITE_ADSENSE_CLIENT;
       if (process.env.VITE_ADS !== "adsense" || !id) return;
       this.emitFile({ type: "asset", fileName: "ads.txt", source: `google.com, ${id.replace(/^ca-/, "")}, DIRECT, f08c47fec0942fa0\n` });
+    },
+  };
+}
+
+/**
+ * licenses.txt: the notices of everybody whose work is in the game. The code part is made from what is
+ * really in this build (so it can't go out of date), with each package's own license text, as the
+ * MIT and similar licenses ask; the models and music are listed after it.
+ */
+function licenses(): Plugin {
+  return {
+    name: "licenses",
+    apply: "build",
+    generateBundle(_opts, bundle) {
+      const dirs = new Map<string, string>();
+      for (const c of Object.values(bundle)) {
+        if (c.type !== "chunk") continue;
+        for (const id of Object.keys(c.modules)) {
+          const m = /^\0?(.*\/node_modules\/((?:@[^/]+\/)?[^/]+))\//.exec(id.replace(/\\/g, "/"));
+          if (m) dirs.set(m[2], m[1]);
+        }
+      }
+      // (some packages arrive with others already baked in, which the list above can't see: peerjs has two, and three.js the meshopt decoder)
+      const modules = path.join(__dirname, "node_modules");
+      for (const dir of [...dirs.values()]) {
+        const deps = (JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")) as { dependencies?: Record<string, string> }).dependencies ?? {};
+        for (const d of Object.keys(deps)) if (!dirs.has(d) && existsSync(path.join(modules, d, "package.json"))) dirs.set(d, path.join(modules, d));
+      }
+      if (dirs.has("three") && existsSync(path.join(modules, "meshoptimizer"))) dirs.set("meshoptimizer", path.join(modules, "meshoptimizer"));
+      const parts = [...dirs].sort(([a], [b]) => a.localeCompare(b)).map(([name, dir]) => {
+        const pkg = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")) as { version: string; license?: string; homepage?: string };
+        const file = readdirSync(dir).find((f) => /^licen[cs]e(\.|-|$)/i.test(f));
+        return `${"=".repeat(78)}\n${name} ${pkg.version} (${pkg.license ?? "see below"})\n${"=".repeat(78)}\n${file ? readFileSync(path.join(dir, file), "utf8").trim() : `License: ${pkg.license}. ${pkg.homepage ?? ""}`}\n`;
+      });
+      const head = `Shine Like Stars: the work of others in this game\n\nShine Like Stars itself is not free software: see the LICENSE file that came with it.\n\n3D MODELS\nPeople, animals, cars, buildings, trees and boats: Quaternius (quaternius.com), CC0 (public domain).\nThe helicopter: see models/vehicles/LICENSE.txt.\nTheir notices are in models/LICENSE-*.txt.\n\nMUSIC\nAbstraction / Tallbeard Studios, CC0 (public domain): music/LICENSE-Abstraction.txt.\n\nBIBLE VERSES\nKing James Version.\n\nCODE\n${parts.length} packages, each under its own license:\n\n`;
+      this.emitFile({ type: "asset", fileName: "licenses.txt", source: head + parts.join("\n") });
     },
   };
 }
@@ -65,7 +102,7 @@ self.addEventListener("fetch", (e) => {
 // https://vite.dev/config/
 export default defineConfig({
   base: './',
-  plugins: [react(), gameBuildOutput(), adsTxt(), offline()],
+  plugins: [react(), gameBuildOutput(), adsTxt(), offline(), licenses()],
   server: {
     port: 3000,
   },

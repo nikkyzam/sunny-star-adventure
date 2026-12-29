@@ -75,7 +75,9 @@ Then upload the `dist` folder through their developer dashboard. Use their test 
   - Music: Abstraction/Tallbeard, CC0 (`public/music/LICENSE-Abstraction.txt`). The author asks that
     the music not be resold unmodified or used for NFTs or AI training, and a tip on Patreon is a
     kind thank-you once the game earns money.
-  - Code libraries: three.js, PeerJS and React, all MIT.
+  - Code libraries: three.js, PeerJS and React, MIT. Every build writes `licenses.txt` with the notice of
+    each package in it, as those licenses ask; it is linked from the parents' page. Keep that link.
+  - The game itself: `LICENSE` says all rights reserved. Put your own or your company's name in it.
   - Bible verses: King James Version. It's public domain in most countries. In the UK it's under
     Crown patent, which in practice permits quoting it in a game.
 - [ ] **Try it on real devices with real children.** The tests play it in Chromium and in Safari's engine

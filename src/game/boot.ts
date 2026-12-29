@@ -11,7 +11,8 @@
  * window.__GAME_READY__ flips true on the first rendered frame; Space starts a 1-player game
  * from the title; W moves forward (-Z) and D right (+X) at the default camera yaw.
  *
- * Modes: 1-player (WASD/arrows + Space), same-keyboard co-op (P1 WASD+Space, P2 arrows+Enter),
+ * Modes: 1-player (WASD/arrows + Space), two on one device (keys: P1 WASD+Space, P2 arrows+Enter;
+ * on a touch screen each half has its own stick and jump button),
  * or online with friends via a room code (net.ts): each kid runs their own world; positions,
  * stickers, star pickups and level changes are shared. Online and easy mode never show game over.
  */
@@ -19,6 +20,7 @@
 import * as THREE from "three";
 import { GameLoop } from "./engine";
 import { Input } from "./input";
+import { Pads } from "./gamepad";
 import { AudioSystem, type SongId } from "./audio";
 import { GameStateMachine } from "./state";
 import { World, LEVELS } from "./world";
@@ -43,7 +45,7 @@ import { loadHumanKit, gaitInfo, gaitTrace } from "./humans";
 import { kidSlots, kidReport, addKid, switchKid, removeKid, timeText } from "./kids";
 import { MAX_KIDS as DEVICE_KIDS } from "./storage";
 import { cloud, backupText, restoreText, showCode, cleanCode } from "./cloud";
-import { SportsDay, GAMES, type Game } from "./sportsday";
+import { SportsDay, GAMES, GAME_NAME, GAME_ICON, type Game } from "./sportsday";
 import { Herds, loadCarKit, RIDE_EMOJI } from "./critters";
 import { PhotoMode } from "./photo";
 import { PaintPad } from "./paint";
@@ -70,7 +72,7 @@ import { royalCertificate } from "./certificate";
 import { isDusk } from "./seasons";
 import {
   OUTFITS, HATS, SKINS, PETS, HAIR_COLORS, HAIR_STYLES, GLASSES, CLOTHES, BODIES, loadProfile, saveProfile, rerollName, nameText,
-  lookOf, safeLook, safeName, safeHat, safePet, safeTrail,
+  lookOf, safeLook, safeName, safeHat, safePet, safeTrail, type Look,
 } from "./profile";
 import { Pet, type PetTrick } from "./pets";
 import { Shine, TRAILS, GIFTS, LIGHT_VERSES, type Gift, type GiftKind, type LevelUp } from "./shine";
@@ -118,6 +120,8 @@ declare global {
       idle: { t: number; turning: boolean; count: number };
       gfx: { pref: string; tier: string; simple: boolean; ratio: number; shadow: number };
       p2x: number; p2y: number; p2z: number;
+      /** Which way the camera looks (radians). */
+      camYaw: number;
       players: number;
       canJump: boolean;
       stars: { x: number; y: number; z: number }[];
@@ -684,6 +688,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   const HUB = "Adventure Island";
   const places = new Set<string>([HUB, ...storage.get<string[]>("places", [])]);
   let travelOpen = false;
+  let gamesOpen = false; // (Sports Day's list of games)
   let stationArmed = false;
   let gate: { question: string; answer: number } | null = null;
   /** Teacher's scoreboard: who is in the class and which class verses they've typed from memory. */
@@ -947,10 +952,12 @@ export function startGame(canvas: HTMLCanvasElement): void {
     return true;
   }
 
+  let shineLater: LevelUp[] | null = null;
   /** A new Shine Level: fireworks, the gift, and a verse about light. */
   function shineUp(ups: LevelUp[]): void {
     const up = ups[ups.length - 1];
     markLocks();
+    if (sports?.active) { shineLater = ups; return; } // (not over the winners' mats: when Sports Day is done)
     shineUi.celebrate(up);
     hud.readAloud(`Shine Level ${up.level}! ${up.gift ? `You got the ${up.gift.name}! Tap to wear it.` : ""} ${up.verse}`);
     audio.sfx("fireworks");
@@ -1149,30 +1156,45 @@ export function startGame(canvas: HTMLCanvasElement): void {
     sports = new SportsDay({
       scene,
       ground: (x, z) => world.groundAt(x, z, 3)?.y ?? 0.3,
-      kid: () => players[0],
+      kids: () => players,
+      nameOf: (k) => playerName(k),
       makeRival: (i) => { const p = new Player(lookOf(safeLook(looks[i]))); p.setHat(13); return p; },
       say: (text) => hud.showToast(text),
       view: (face, front) => { camYaw = face + (front ? 0 : Math.PI); camPitch = front ? 0.25 : 0.42; },
-      big: (text, small) => hud.showSeek(text, small ?? "", true),
+      big: (text, small, little) => hud.showSeek(text, small ?? "", true, little),
       sfx: (id) => audio.sfx(id),
       burst: (x, y, z, color, n = 16) => particles.burst(x, y, z, color, n, 4, 0.9, 5),
-      done: (place, places) => {
-        // everyone gets a ribbon; the first Sports Day of the day pays best
+      done: (results, games) => {
+        // everyone gets a ribbon; the first Sports Day of the day pays best (two children share the
+        // coins, so they get the prize of whichever of them did better). One game on its own pays a little.
         const day = new Date().toDateString();
-        const first = storage.get<string>("sportsDay", "") !== day;
-        storage.set("sportsDay", day);
+        const whole = games.length > 1;
+        const first = whole && storage.get<string>("sportsDay", "") !== day;
+        if (whole) storage.set("sportsDay", day);
+        // the best medal so far in each game, for the list
+        const best = storage.get<Partial<Record<Game, number>>>("sportsBest", {});
+        games.forEach((g, i) => { const p = results[0].places[i]; if (p) best[g] = Math.min(best[g] ?? 4, p); });
+        storage.set("sportsBest", best);
+        const place = Math.min(...results.map((r) => r.place));
         const coins = first ? [20, 15, 12, 10][place - 1] : 3;
         earn(coins);
         hud.setCoins(bank);
-        storage.set("sportsDays", storage.get<number>("sportsDays", 0) + 1);
-        const gold = places.filter((p) => p === 1).length + (place === 1 ? 1 : 0);
+        if (whole) storage.set("sportsDays", storage.get<number>("sportsDays", 0) + 1);
+        // (the Shine book is player 1's: it counts their own gold medals)
+        const gold = results[0].places.filter((p) => p === 1).length + (whole && results[0].place === 1 ? 1 : 0);
         if (gold) storage.set("sportsGold", storage.get<number>("sportsGold", 0) + gold);
         if (pet.active) pet.cheer();
-        players[0].feel("happy", 6);
+        for (const p of players) p.feel("happy", 6);
         const medal = ["🥇", "🥈", "🥉", "🎗️"][place - 1];
+        const nth = ["first", "second", "third", "fourth"];
+        const two = results.length > 1;
+        const said = !two
+          ? (place === 1 ? "you are the champion!" : place === 4 ? "you did your best, and that is what counts!" : `${nth[place - 1]} place. Well played!`)
+          : results[0].place === results[1].place ? `${playerName(0)} and ${playerName(1)} came ${nth[place - 1]} together! Well played!`
+          : `${playerName(0)} came ${nth[results[0].place - 1]} and ${playerName(1)} came ${nth[results[1].place - 1]}. Well played, both of you!`;
         window.setTimeout(() => {
           if (sm.state !== "playing") return;
-          hud.showToast(`${medal} Sports Day: ${place === 1 ? "you are the champion!" : place === 4 ? "you did your best, and that is what counts!" : `${["", "second", "third"][place - 1]} place. Well played!`} +${coins} coins${first ? "" : " (the big prize is once a day)"} "So run, that ye may obtain." (1 Corinthians 9:24)`);
+          hud.showToast(`${medal} ${whole ? "Sports Day" : GAME_NAME[games[0]]}: ${said} +${coins} coins${first || !whole ? "" : " (the big prize is once a day)"} "So run, that ye may obtain." (1 Corinthians 9:24)`);
         }, 3200);
       },
     }, at[0], at[1]);
@@ -1734,12 +1756,13 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (q) return { kid: p, icon: q.icon, label: q.label, go: () => questEvents(q.act()) };
     }
     {
-      // the Sports Field's sign: start Sports Day (one child at a time)
-      const p = players[0];
-      if (sports && !sports.active && !p.riding && sports.atSign(p.pos)) {
+      // the Sports Field's sign: start Sports Day (one child, or two sharing a device)
+      const p = players.find((k) => !k.riding && sports?.atSign(k.pos));
+      if (sports && !sports.active && p) {
         return { kid: p, icon: "🏅", label: "Start Sports Day", go: () => {
-          if (players.length > 1 || net) { hud.showToast("🏅 Sports Day is for one player at a time for now."); return; }
-          sports?.start();
+          if (net) { hud.showToast("🏅 Sports Day can't be played online yet. Two of you can play it on one device!"); return; }
+          if (players.some((k) => k.riding)) { hud.showToast("🏅 Hop off first, both of you, and then Sports Day can start!"); return; }
+          openGames();
         } };
       }
     }
@@ -3228,17 +3251,26 @@ export function startGame(canvas: HTMLCanvasElement): void {
     return Math.min(Math.max(0, Math.floor(raw)), LEVELS.length - 1);
   }
 
+  /** Player 2, when two share this device: another kid saved here, or a made-up friend (null). */
+  let friend: { look: Look; hat: number; name: string } | null = null;
+  /** What to call them in Sports Day: their nicknames if both are kids of this device, or Player 1 and 2. */
+  const playerName = (k: number): string => (friend ? (k === 0 ? nameText(profile.name) : friend.name) : `Player ${k + 1}`);
+  /** Two children: a coloured name tag each, the same colour as their stick on a touch screen. */
+  const twoTags: THREE.Sprite[] = [];
+
   function makePlayers(coop: boolean): void {
     for (const p of players) {
       scene.remove(p.group);
     }
+    for (const t of twoTags) disposeSprite(t);
+    twoTags.length = 0;
     for (const b of blobs) scene.remove(b);
     for (const b of bubbles) b.clear();
     players.length = 0;
     blobs.length = 0;
     bubbles.length = 0;
     const palettes = coop
-      ? [lookOf(safeLook(profile)), lookOf(safeLook({
+      ? [lookOf(safeLook(profile)), lookOf(friend?.look ?? safeLook({
         body: profile.body + 1, outfit: profile.outfit + 1, skin: profile.skin + 2, hair: profile.hair + 1, hairColor: profile.hairColor + 2,
         glasses: profile.glasses + 1, clothes: profile.clothes + 1,
       }))]
@@ -3246,6 +3278,14 @@ export function startGame(canvas: HTMLCanvasElement): void {
     for (const pal of palettes) {
       const p = new Player(pal);
       if (players.length === 0) p.setHat(profile.hat);
+      else if (friend) p.setHat(friend.hat);
+      if (coop) {
+        const k = players.length;
+        const tag = makeTextSprite(playerName(k), { bg: k ? "rgba(249,115,22,0.94)" : "rgba(47,125,246,0.94)", fg: "#ffffff", size: 44, height: 0.36 });
+        tag.position.y = 2.3;
+        p.group.add(tag);
+        twoTags.push(tag);
+      }
       players.push(p);
       bubbles.push(new Bubble(p.group, 2.75));
       scene.add(p.group);
@@ -3254,6 +3294,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
       blobs.push(blob);
       scene.add(blob);
     }
+    input.setTwo(coop);
+    hud.setTwo(coop);
   }
 
   function loadLevel(i: number): void {
@@ -3515,7 +3557,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     hud.setPlayingUi(true);
     audio.startMusic();
     audio.sfx("ui");
-    if (onTouch()) hud.showToast("👈 Left thumb moves · JUMP is on the right 👉");
+    if (onTouch()) hud.showToast(coop ? `👈 ${playerName(0)}: the blue side · ${playerName(1)}: the orange side 👉` : "👈 Left thumb moves · JUMP is on the right 👉");
     dailyGift();
     // the garden grew while they were away: say so once they've settled in
     { const gn = gardenNews(); if (gn && (gn.blooming || gn.grewSince)) gardenNewsAt = elapsed + 7; }
@@ -3681,6 +3723,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
   function backToPlay(): void {
     bookOpen = false;
+    gamesOpen = false;
     travelOpen = false;
     storyOpen = false;
     if (verseNow?.practice) verseNow = null;
@@ -3888,6 +3931,39 @@ export function startGame(canvas: HTMLCanvasElement): void {
     hud.showOverlay("verse");
   }
 
+  /** At the Sports Field's sign: three games as they come, or a favourite. */
+  function openGames(): void {
+    if (!sm.is("playing") || !sports || sports.active) return;
+    const box = document.getElementById("games-list");
+    if (!box) { sports.start(); return; }
+    sm.transition("paused");
+    ads.gameplayStop();
+    hud.setPlayingUi(false);
+    audio.sfx("ui");
+    gamesOpen = true;
+    const best = storage.get<Partial<Record<Game, number>>>("sportsBest", {});
+    box.replaceChildren(...GAMES.map((g) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "game-tile";
+      b.dataset.game = g;
+      const icon = document.createElement("b"), name = document.createElement("span"), medal = document.createElement("i");
+      icon.textContent = GAME_ICON[g];
+      name.textContent = GAME_NAME[g];
+      medal.textContent = ["", "🥇", "🥈", "🥉", "🎗️"][best[g] ?? 0] ?? "";
+      b.append(icon, name, medal);
+      b.setAttribute("aria-label", `${GAME_NAME[g]}${best[g] ? `: your best is ${["first", "second", "third", "fourth"][best[g]! - 1]}` : ""}`);
+      b.addEventListener("click", (e) => { e.preventDefault(); startGames([g]); });
+      return b;
+    }));
+    hud.showOverlay("games");
+  }
+  function startGames(plan?: Game[]): void {
+    if (!gamesOpen || !sm.is("paused")) return;
+    resumePlay();
+    sports?.start(plan);
+  }
+
   function openTravel(): void {
     if (!sm.is("playing")) return;
     sm.transition("paused");
@@ -4010,6 +4086,66 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if (add) add.style.display = slots.length >= DEVICE_KIDS ? "none" : "";
     hud.showOverlay("kids");
     audio.sfx("ui");
+  }
+
+  /**
+   * Who is playing with you? Sports Day asks whether it is one or two; "2 Players" asks only when
+   * other kids are saved on this device (so a brother or sister can play as themselves).
+   */
+  function openTwo(why: "sports" | "play"): void {
+    if (!sm.is("title") || connecting) return;
+    const box = document.getElementById("two-list");
+    const others = kidSlots().filter((s) => s !== storage.slot);
+    const begin = (two: boolean, slot: number | null): void => {
+      teachOpen = false;
+      friend = null;
+      if (two && slot !== null) {
+        const f = storage.peek<Partial<Record<keyof Look | "hat" | "name", unknown>>>(slot, "profile", {});
+        friend = { look: safeLook(f), hat: safeHat(f.hat), name: nameText(safeName(f.name)) };
+      }
+      if (why === "sports") startSports(two); else startRun(startLevel(), true);
+    };
+    if (!box || (why === "play" && !others.length)) { begin(true, null); return; }
+    teachOpen = true; // (Back goes to the title screen)
+    const chip = (id: string, face: string, name: string, sub: string, go: () => void) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "kid-chip";
+      b.dataset.two = id;
+      const f = document.createElement("b"), n = document.createElement("span"), s = document.createElement("small");
+      f.textContent = face; n.textContent = name; s.textContent = sub;
+      b.append(f, n, s);
+      b.addEventListener("click", (e) => { e.preventDefault(); go(); });
+      return b;
+    };
+    const list: HTMLElement[] = [];
+    if (why === "sports") list.push(chip("one", "🏃", "Just me", "against three young athletes", () => begin(false, null)));
+    for (const s of others) { const r = kidReport(s); list.push(chip(`kid${s}`, r.hat || r.pet || "🙂", `Me and ${r.name}`, "two of us, on this device", () => begin(true, s))); }
+    list.push(chip("friend", "👫", "Me and a friend", "two of us, on this device", () => begin(true, null)));
+    box.replaceChildren(...list);
+    const title = document.getElementById("two-title"), sub = document.getElementById("two-sub");
+    if (title) title.textContent = why === "sports" ? "🏅 Who's playing?" : "Who's playing with you? 👥";
+    const np = pads.count;
+    if (sub) sub.textContent = np > 1 ? "Two players? One controller each: player 1 has the first one, player 2 the second."
+      : np === 1 ? "Two players? Player 1 has the controller. Player 2 uses the arrow keys and Enter."
+      : onTouch() ? "Two players? Sit side by side: player 1 has the left side of the screen, player 2 the right." : "Two players? Player 1 uses W A S D and Space. Player 2 uses the arrow keys and Enter.";
+    hud.showOverlay("two");
+    audio.sfx("ui");
+  }
+
+  /** Straight to the Sports Field, alone or with a second child. */
+  function startSports(two: boolean): void {
+    startRun(islandLevel(), two);
+    if (!sports) return;
+    const d = sports.debug() as { sign: number[] };
+    players.forEach((p, k) => {
+      const x = d.sign[0] + 3.7, z = d.sign[2] + (two ? (k ? 0.8 : -0.8) : 0);
+      p.respawn(x, world.groundAt(x, z, 3)?.y ?? 0, z);
+      p.facing = -Math.PI / 2;
+      p.group.rotation.y = -Math.PI / 2;
+    });
+    camYaw = Math.PI / 2; // (looking through the gate, down the field)
+    hud.showToast(`🏅 The Sports Field! ${two && onTouch() ? `${playerName(0)} has the blue side, ${playerName(1)} the orange side. ` : ""}Walk up to the sign and press E (or tap the button) to start Sports Day.`);
   }
 
   function addNewKid(): void {
@@ -4254,20 +4390,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
   const route = (a: HudAction): void => {
     switch (a) {
       case "play": startRun(startLevel(), false); break;
-      case "play2": startRun(startLevel(), true); break;
+      case "play2": openTwo("play"); break;
       case "continue": if (sm.is("title")) startRun(unlockedLevel(), false); break;
       case "sports":
-        // straight to the Sports Field
-        if (!sm.is("title")) break;
-        startRun(islandLevel(), false);
-        if (sports) {
-          const d = sports.debug() as { sign: number[] };
-          players[0].respawn(d.sign[0] + 3.7, world.groundAt(d.sign[0] + 3.7, d.sign[2], 3)?.y ?? 0, d.sign[2]);
-          camYaw = Math.PI / 2; // (looking through the gate, down the field)
-          players[0].facing = -Math.PI / 2;
-          players[0].group.rotation.y = -Math.PI / 2;
-          hud.showToast("🏅 The Sports Field! Walk up to the sign and press E (or tap the button) to start Sports Day.");
-        }
+        openTwo("sports");
         break;
       case "island":
         if (!sm.is("title")) break;
@@ -4282,6 +4408,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         audio.sfx("ui");
         break;
       case "talk": talk(); break;
+      case "jump2": if (sm.is("playing")) pendingJump2 = true; break;
       case "story-ok": closeStory(true); break;
       case "story-open":
         if (beacon.active) hud.showToast("🔦 Turn the light with ◀ ▶ (or drag), and hold it on each ❓ until that boat sees the way home.");
@@ -4292,6 +4419,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
       case "book": openBook(); break;
       case "book-close": if (bookOpen) resumePlay(); break;
       case "travel-close": if (travelOpen) resumePlay(); break;
+      case "games-mix": startGames(); break;
+      case "games-close": if (gamesOpen) resumePlay(); break;
       case "teach": openGate(); break;
       case "progress": openGate("progress"); break;
       case "kids": openKids(); break;
@@ -4397,7 +4526,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (!beacon.active && !storm.active && seek?.phase !== "count") pendingJump = true;
     } else if (sm.is("paused")) {
       if (storyOpen) closeStory();
-      else if (!bookOpen && !travelOpen && !photo.open && !paint.open) resumePlay(); // (the verse book and travel gate close with their own buttons)
+      else if (!bookOpen && !travelOpen && !gamesOpen && !photo.open && !paint.open) resumePlay(); // (the verse book and travel gate close with their own buttons)
     } else if (sm.is("gameover")) {
       retryLevel();
     } else if (sm.is("levelclear")) {
@@ -7312,6 +7441,19 @@ export function startGame(canvas: HTMLCanvasElement): void {
   hud.setPlayingUi(false);
   hud.showContinue(false, ""); // (Play itself carries on from the last place)
 
+  /** Is this player's jump held down (to glide): a key, the button on the screen, or a controller? */
+  const jumpHeld = (k: 0 | 1): boolean => input.padJump(k) || (k ? input.isHeld(P2_JUMP) || hud.jump2Held : input.isHeld("Space") || hud.jumpHeld);
+
+  const pads = new Pads({
+    input,
+    two: () => players.length > 1,
+    playing: () => sm.is("playing"),
+    paused: () => sm.is("paused"),
+    jump2: P2_JUMP,
+    dance: DANCE_KEY,
+    lost: () => { if (sm.is("playing")) togglePause(); },
+  });
+
   function activeP2(): Player | null {
     return players.length > 1 ? players[1] : null;
   }
@@ -7325,6 +7467,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
   // ── Fixed-step update ────────────────────────────────────────────────────
   function step(dt: number): void {
+    pads.poll(dt);
     // camera look is always drained so menu drags can't snap the camera when play starts
     const look = input.consumeLook();
 
@@ -7385,6 +7528,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     updateMail();
     updateSad(dt);
     sports?.update(dt);
+    if (shineLater && !sports?.active && sm.is("playing")) { const u = shineLater; shineLater = null; shineUp(u); }
     // time played (kept every 20 s; a long pause between frames counts as one second at most)
     playSecs += Math.min(dt, 1);
     if ((playSaveT += dt) >= 20) { playSaveT = 0; storage.set("playSecs", Math.round(playSecs)); }
@@ -7819,6 +7963,13 @@ export function startGame(canvas: HTMLCanvasElement): void {
       camPitch = THREE.MathUtils.clamp(camPitch + look.pitch, -0.1, 1.05);
     }
 
+    // two on one touch screen have no hand free to look round: the camera turns gently the way they are both walking
+    if (players.length > 1 && !sports?.active && document.body.classList.contains("touch")) {
+      const vx = (players[0].vel.x + players[1].vel.x) / 2, vz = (players[0].vel.z + players[1].vel.z) / 2;
+      const side = vx * Math.cos(camYaw) - vz * Math.sin(camYaw); // (how fast the pair moves to the right of the picture)
+      camYaw -= THREE.MathUtils.clamp(side, -6, 6) * 0.14 * dt;
+    }
+
     // while driving or sailing the camera swings in behind the ride, so "up" is always "go"
     const myRide = players.length === 1 ? rideOf(players[0]) : null;
     if (myRide && myRide.driver === players[0]) {
@@ -7865,7 +8016,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         continue;
       }
       const driverIdx = Math.max(0, players.indexOf(v.driver));
-      v.lift = driverIdx === 1 ? input.isHeld(P2_JUMP) : input.isHeld("Space") || hud.jumpHeld;
+      v.lift = driverIdx === 1 ? jumpHeld(1) : jumpHeld(0);
       // the driver's jump key makes the car hop
       const pressed = driverIdx === 1 ? jump2Now : jumpNow;
       if (pressed && v.jump(7.5)) audio.sfx("jump");
@@ -7899,7 +8050,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       }
       const a = axesOf(i);
       const wantJump = i === 0 ? jumpNow : jump2Now;
-      const glideHeld = i === 0 ? input.isHeld("Space") || hud.jumpHeld : input.isHeld(P2_JUMP);
+      const glideHeld = jumpHeld(i === 0 ? 0 : 1);
       // wading through the sea is slow (the boat is the fast way across)
       const wading = world.def.sea !== undefined && p.onGround && p.pos.y < world.def.sea - 0.2;
       const pace = wading ? 0.55 : 1;
@@ -8568,7 +8719,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
     }
 
     // co-op: stay together — long separation teleports the straggler
-    if (players.length > 1) {
+    // (not during Sports Day: a race is allowed to spread out)
+    if (players.length > 1 && !sports?.active) {
       const p1 = players[0], q = players[1];
       const sep = Math.hypot(p1.pos.x - q.pos.x, p1.pos.z - q.pos.z);
       if (input.consumeAction("KeyT")) {
@@ -8612,13 +8764,16 @@ export function startGame(canvas: HTMLCanvasElement): void {
     // third-person camera (midpoint + separation zoom in co-op; follows the car)
     const focus = scratch.set(0, 0, 0);
     let sep = 0;
+    // (taking turns at the long jump, it watches the one who is jumping)
+    const only = sports?.star ?? null;
     for (const p of players) {
       focus.x += p.pos.x;
       focus.y += p.pos.y;
       focus.z += p.pos.z;
     }
     focus.multiplyScalar(1 / players.length);
-    if (players.length > 1) {
+    if (only !== null) focus.copy(players[only].pos);
+    else if (players.length > 1) {
       sep = Math.hypot(players[0].pos.x - players[1].pos.x, players[0].pos.z - players[1].pos.z);
     }
     camTarget.set(focus.x, focus.y + 1.3, focus.z);
@@ -8846,6 +9001,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     idle: { t: +idleT.toFixed(2), turning: idleTurn !== null, count: idleCount },
     gfx: { pref: gfxPref, tier: gfxTier, simple: gfxTier === "simple", ratio: renderer.getPixelRatio(), shadow: sun.shadow.mapSize.x },
     p2x: players[1]?.pos.x ?? 0, p2y: players[1]?.pos.y ?? 0, p2z: players[1]?.pos.z ?? 0,
+    camYaw,
     players: players.length,
     canJump: players[0].canJump,
     stars: stars.items.filter((s) => !s.taken).map((s) => ({ x: s.base.x, y: s.base.y, z: s.base.z })),
@@ -9102,6 +9258,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", cloudAway);
       input.dispose();
+      pads.dispose();
       audio.dispose();
       hud.dispose();
       shineUi.dispose();

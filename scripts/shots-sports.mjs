@@ -51,6 +51,7 @@ async function atField() {
   await g.page.goto(url, { waitUntil: "load" });
   await g.page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 120000 });
   await g.page.click("[data-action=sports]");
+  await g.page.click("[data-two=one]");
   await g.page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 30000 });
   await g.page.waitForTimeout(1500);
   return g;
@@ -63,6 +64,8 @@ async function partA() {
   await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 120000 });
   check(await page.isVisible("[data-action=sports]"), "the title screen has a Sports Day tile");
   await page.click("[data-action=sports]");
+  check(await page.isVisible("#ov-two") && await page.isVisible("[data-two=one]") && await page.isVisible("[data-two=friend]"), "it asks who is playing: just me, or me and a friend");
+  await page.click("[data-two=one]");
   await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 30000 });
   await page.waitForTimeout(2500);
   let s = await sp();
@@ -79,6 +82,7 @@ async function partA() {
   await page.waitForTimeout(700);
   const prompt = await page.evaluate(() => window.__gameDebug().use);
   await page.keyboard.press("KeyE");
+  await page.click("[data-action=games-mix]"); // (the list of games: three surprises)
   s = await until((x) => x.state !== "idle", 5000);
   d = await dbg();
   const races = ["dash", "hurdles", "statues"];
@@ -169,8 +173,13 @@ async function partA() {
   check(d.toasts.some((t) => /Sports Day: .*1 Corinthians 9:24/.test(t)) && d.coins - coins0 === prize, "a ribbon and coins for everyone, with a verse", `+${d.coins - coins0} coins for ${["1st", "2nd", "3rd", "4th"][myPlace]}`);
   const saved = await page.evaluate(() => ({ days: localStorage.getItem("game.sportsDays"), gold: localStorage.getItem("game.sportsGold") }));
   check(saved.days === "1" && Number(saved.gold) >= 1, "the Shine book keeps count of sports days and gold medals", JSON.stringify(saved));
+  // (a new Shine Level waits its turn: no card over the winners)
+  const card = () => page.evaluate(() => document.getElementById("shine-pop")?.classList.contains("show") ?? false);
+  const early = await card();
   // back to waiting; it can be played again (the big prize is once a day)
   s = await until((x) => x.state === "idle", 15000);
+  await page.waitForTimeout(600);
+  check(!early && await card(), "the new Shine Level is celebrated after the winners' mats, not on top of them");
   check(s.state === "idle", "afterwards it can be played again straight away");
 
 }
@@ -274,6 +283,7 @@ async function partC() {
   await warp(s.sign[0] + 1, s.sign[2]);
   await page.waitForTimeout(600);
   await page.keyboard.press("KeyE");
+  await page.click("[data-action=games-mix]"); // (the list of games: three surprises)
   await until((x) => x.state === "ready", 5000);
   await warp(0, 12);
   s = await until((x) => x.state === "idle", 5000);

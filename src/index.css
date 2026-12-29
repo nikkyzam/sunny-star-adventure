@@ -142,6 +142,34 @@ body.touch.playing .stick-base { display: flex; }
 }
 .jump-btn:active { transform: scale(0.92); }
 
+/* ── two children on one touch screen ───────────────────────────────
+   Player 1 has the left half (blue), player 2 the right half (orange): a stick in the outer corner
+   and a jump button beside it, nearer the middle. The same colours are on their name tags. */
+.stick-base.p2, .jump-btn.p2, body.touch.playing .stick-base.p2 { display: none; }
+body.two.touch.playing .stick-base.p2 { display: flex; left: calc(100% - 96px); }
+body.two.touch.playing .jump-btn.p2 { display: block; right: 182px; }
+body.two.touch .jump-btn:not(.p2) { right: auto; left: 182px; }
+body.two.touch .stick-base:not(.p2) { border-color: #5aa2ff; background: rgba(47, 125, 246, 0.28); }
+body.two.touch .stick-base.p2 { border-color: #ffa45c; background: rgba(249, 115, 22, 0.28); }
+body.two.touch .jump-btn:not(.p2) { background: linear-gradient(180deg, #8ec5ff, #3f8cff); color: #fff; }
+body.two.touch .jump-btn.p2 { background: linear-gradient(180deg, #ffbd85, #f97316); color: #fff; }
+/* everything the two share sits in the middle, out of both children's way */
+body.two.touch .car-btn { right: auto; left: 50%; transform: translateX(-50%); bottom: 84px; }
+body.two.touch .car-btn:active { transform: translateX(-50%) scale(0.92); }
+body.two.touch .car-btn.honk, body.two.touch .car-btn.talk { bottom: 152px; }
+body.two.touch .dialog { bottom: 216px; max-width: min(60vw, 560px); }
+
+/* ── game controllers (src/game/gamepad.ts) ─────────────────────────
+   The ring round the button that the controller's bottom button will press, and a line of help. */
+.pad-focus { outline: 5px solid #ff9f1c !important; outline-offset: 3px; box-shadow: 0 0 0 3px #fff, 0 0 22px 8px rgba(255, 159, 28, 0.55) !important; }
+.pad-hint {
+  position: absolute; left: 50%; bottom: 16px; transform: translate(-50%, 20px); z-index: 40;
+  max-width: min(92vw, 640px); box-sizing: border-box; padding: 9px 20px; border-radius: 22px;
+  background: rgba(43, 36, 80, 0.93); color: #fff; font-size: 16px; font-weight: 800; line-height: 1.35; text-align: center;
+  opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s;
+}
+.pad-hint.show { opacity: 1; transform: translate(-50%, 0); }
+
 /* ── toast ──────────────────────────────────────────────────────── */
 #toast {
   position: absolute;
@@ -327,6 +355,7 @@ body.touch.playing .stick-base { display: flex; }
   font-family: inherit;
   font-size: 19px;
   font-weight: 800;
+  white-space: nowrap;
   color: #fff;
   cursor: pointer;
 }
@@ -539,6 +568,29 @@ body.touch.playing .stick-base { display: flex; }
   .hud-pill { font-size: 14px; padding: 3px 10px; }
   .jump-btn { width: 92px; height: 92px; font-size: 16px; }
   .panel { padding: 22px 26px; }
+}
+/* two on a small tablet: the stickers go up under the status bar, clear of both sticks */
+@media (max-width: 1000px) {
+  body.two.touch .sticker-bar { bottom: auto; top: calc(var(--hud-bottom, 90px) + 6px); }
+  /* …and the shared buttons above the jump buttons */
+  body.two.touch .car-btn { bottom: 150px; }
+  body.two.touch .car-btn.honk, body.two.touch .car-btn.talk { bottom: 218px; }
+  body.two.touch .dialog { bottom: 286px; }
+}
+/* two on a phone held upright: the jump buttons sit above the sticks, the shared ones above those */
+@media (max-width: 640px) {
+  body.two.touch .jump-btn:not(.p2) { left: 50px; bottom: 182px; }
+  body.two.touch.playing .jump-btn.p2 { right: 50px; bottom: 182px; }
+  body.two.touch .car-btn { bottom: 292px; }
+  body.two.touch .car-btn.honk, body.two.touch .car-btn.talk { bottom: 356px; }
+  body.two.touch .dialog { bottom: 420px; max-width: 86vw; }
+}
+/* a phone on its side: everything keeps to the bottom */
+@media (max-height: 480px) {
+  body.two.touch .sticker-bar { display: none !important; } /* (no room, and they can say hi to each other) */
+  body.two.touch .car-btn { bottom: 14px; }
+  body.two.touch .car-btn.honk, body.two.touch .car-btn.talk { bottom: 80px; }
+  body.two.touch .dialog { bottom: 146px; }
 }
 
 .grownups { display: flex; flex-wrap: wrap; gap: 2px 16px; justify-content: center; align-items: center; margin: 2px 0 4px; }
@@ -891,7 +943,7 @@ body:not(.playing) .story-arrow { display: none !important; }
    black bars, no buttons (the sound button stays, for grown-ups), just the words. A tap skips it. */
 body.cinema #hud-top, body.cinema #hud-story, body.cinema #story-arrow, body.cinema #sticker-bar,
 body.cinema #btn-photo, body.cinema #btn-read, body.cinema #stick-base, body.cinema #stick-knob,
-body.cinema #btn-jump, body.cinema #btn-car, body.cinema #btn-honk, body.cinema #btn-talk,
+body.cinema #stick2-base, body.cinema #btn-jump2, body.cinema #btn-jump, body.cinema #btn-car, body.cinema #btn-honk, body.cinema #btn-talk,
 body.cinema #btn-book, body.cinema #shine-pop { visibility: hidden !important; }
 body.cinema #ui-overlay::before, body.cinema #ui-overlay::after {
   content: "";
@@ -1033,6 +1085,20 @@ body.cinema #ui-overlay::after {
 .kid-chip.on { border-color: #ffb347; background: linear-gradient(180deg, #fff8e6, #ffeec2); }
 .kid-chip.on small { color: #b06a00; }
 .kid-chip:active { transform: scale(0.97); }
+/* Sports Day's list of games */
+.games-panel { max-width: min(94vw, 600px); padding: 16px 24px 18px; }
+.games-panel h2 { margin: 0 0 8px; }
+.games-panel .tagline { margin: 8px 0 6px; }
+.games-panel .big-btn { padding: 9px 22px; }
+.games-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin: 0 0 12px; }
+.game-tile { position: relative; font-family: inherit; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 4px 9px; border-radius: 18px; border: 3px solid #ffd9a0; background: linear-gradient(180deg, #fffdf6, #ffefd0); color: #7a4600; cursor: pointer; }
+.game-tile b { font-size: 32px; font-weight: 400; line-height: 1.15; }
+.game-tile span { font-size: 15.5px; font-weight: 900; line-height: 1.15; }
+.game-tile i { position: absolute; top: 4px; right: 7px; font-style: normal; font-size: 21px; }
+.game-tile:active { transform: scale(0.96); }
+@media (max-width: 640px) { .games-panel { padding: 12px 12px 14px; } .games-list { gap: 7px; } .game-tile span { font-size: 13.5px; } }
+@media (max-width: 640px) and (max-height: 640px) { .games-panel h2 { font-size: 21px; margin: 0 0 4px; } .games-panel .tagline { margin: 3px 0; } .games-panel .big-btn { padding: 6px 12px; font-size: 16px; } .games-list { gap: 5px; margin-bottom: 7px; } .game-tile { padding: 4px 2px 5px; } .game-tile b { font-size: 25px; } .game-tile span { font-size: 12px; } }
+@media (max-height: 480px) { .games-panel { padding: 8px 18px 10px; } .games-panel .tagline { display: none; } .games-list { grid-template-columns: repeat(5, 1fr); margin: 8px 0; } .game-tile { padding: 4px 2px 5px; } .game-tile b { font-size: 24px; } .game-tile span { font-size: 12.5px; } }
 .progress-list { display: grid; gap: 10px; margin: 6px 0; text-align: left; }
 .kid-report { border: 3px solid #e6dcf5; border-radius: 18px; padding: 10px 14px 8px; background: #fff; }
 .kid-report.on { border-color: #ffcf7a; background: #fffaf0; }
@@ -1071,7 +1137,15 @@ body.cinema #ui-overlay::after {
   .round-btn { width: 44px; height: 44px; right: 8px; top: 8px; font-size: 20px; }
   .photo-btn { top: 58px; }
   .read-btn { top: 108px; }
+  /* the sticker row stops short of the round buttons on the right */
+  .sticker-bar, body.two.touch .sticker-bar { left: 10px; right: 62px; transform: none; justify-content: space-between; gap: 0; }
+  .sticker-btn { flex: 0 1 42px; min-width: 0; }
 }
+/* tablets and small windows: the status pills keep clear of the verse book beside them */
+@media (min-width: 641px) and (max-width: 1400px) {
+  #ui-overlay:has(#btn-book:not([style*="display: none"])) #hud-top { left: 116px; right: 70px; transform: none; width: auto; max-width: none; }
+}
+@media (max-width: 360px) { .sticker-btn { height: 34px; font-size: 17px; } }
 @media (max-width: 640px) {
   /* phones held upright: the wardrobe keeps to the lower half, so the kid shows above it */
   .dress-panel { max-height: 54vh; padding: 8px 12px 10px; gap: 4px; }
@@ -1100,6 +1174,9 @@ body.cinema #ui-overlay::after {
 .seek-count.clear .seek-big { color: #fff; font-size: clamp(56px, 13vw, 120px); text-shadow: 0 5px 0 #c0461b, 0 0 22px rgba(60, 20, 0, 0.55); -webkit-text-stroke: 2px #c0461b; }
 .seek-count.clear .seek-small { color: #fff; background: rgba(192, 70, 27, 0.9); border-radius: 999px; padding: 4px 18px; }
 .seek-count.clear .seek-small:empty { display: none; }
+.seek-count.clear.little { padding-top: 24vh; }
+.seek-count.clear.little .seek-big { font-size: clamp(34px, 6vw, 58px); line-height: 1.15; }
+.seek-count.clear.little .seek-small { margin-top: 2px; }
 
 /* phones: "the height of the screen" means what is left between the browser's own bars */
 @supports (height: 1dvh) {

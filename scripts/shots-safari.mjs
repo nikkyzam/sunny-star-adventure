@@ -55,6 +55,7 @@ async function on(name, options, touch) {
   const fits = await page.evaluate(() => { const b = document.querySelector("[data-action=play]").getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth; });
   check(fits, `${name}: starts, and Play is on the screen`, `${((Date.now() - t0) / 1000).toFixed(1)} s`);
   await press("[data-action=sports]");
+  await press("[data-two=one]");
   await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 45000 });
   await page.waitForTimeout(3000);
   const pos = () => page.evaluate(() => { const d = window.__gameDebug(); return { x: d.px, y: d.py, z: d.pz, gfx: d.gfx, sports: d.sports()?.state }; });

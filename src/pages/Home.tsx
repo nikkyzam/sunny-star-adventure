@@ -91,6 +91,9 @@ export default function Home() {
         {/* touch thumb-stick: drawn where the left thumb lands (src/game/input.ts moves it) */}
         <div id="stick-base" className="stick-base"><div id="stick-knob" className="stick-knob" /></div>
         <button id="btn-jump" className="jump-btn" aria-label="Jump">⬆ JUMP</button>
+        {/* two children on one touch screen: player 2's stick and jump button, on the right */}
+        <div id="stick2-base" className="stick-base p2"><div id="stick2-knob" className="stick-knob" /></div>
+        <button id="btn-jump2" className="jump-btn p2" aria-label="Player 2: jump">⬆ JUMP</button>
         {/* car controls: shown next to the car / while riding (touch-friendly E and H) */}
         <button id="btn-car" className="car-btn" style={{ display: 'none' }} />
         <button id="btn-honk" className="car-btn honk" aria-label="Honk" style={{ display: 'none' }}>📣</button>
@@ -158,8 +161,10 @@ export default function Home() {
               <summary>❓ How to play</summary>
               <div className="controls-help">
                 <span>📱 Tablet: left thumb moves, tap JUMP, drag the right side to look</span>
+                <span>👥 Two on one tablet: player 1 has the left side, player 2 the right; drag near the top to look</span>
                 <span>🕹️ Keyboard: WASD + Space (jump ×2, hold = glide)</span>
-                <span>👥 Player 2: Arrows + Enter</span>
+                <span>🎮 Game controller: stick moves · bottom button jumps · left button uses things · top button talks · a second controller is player 2</span>
+                <span>👥 Player 2 on a keyboard: Arrows + Enter</span>
                 <span>🖱️ Drag: camera · E: ride / use things (Space hop, H honk) · F: talk · C: photo</span>
                 <span>🧭 Say a Bible verse at a travel gate to open the way to new places</span>
                 <span>T: teleport to friend · 1–6: stickers · 7: dance 💃 · Esc: pause · M: mute</span>
@@ -228,6 +233,29 @@ export default function Home() {
               <button id="btn-kid-add" className="big-btn primary2" data-action="kid-add">➕ A new kid</button>
               <button className="big-btn" data-action="back">⬅ Back</button>
             </div>
+          </div>
+        </div>
+
+        {/* two children on one device: who is playing with you? (for Sports Day, or for the whole game) */}
+        <div id="ov-two" className="overlay" style={{ display: 'none' }}>
+          <div className="panel kids-panel">
+            <h2 id="two-title">Who's playing? 👥</h2>
+            <p id="two-sub" className="tagline" />
+            <div id="two-list" className="kids-list" />
+            <div className="btn-col">
+              <button className="big-btn" data-action="back">⬅ Back</button>
+            </div>
+          </div>
+        </div>
+
+        {/* Sports Day's games (src/game/sportsday.ts): three as they come, or a favourite */}
+        <div id="ov-games" className="overlay" style={{ display: 'none' }}>
+          <div className="panel games-panel">
+            <h2>🏅 Sports Day</h2>
+            <button className="big-btn primary" data-action="games-mix">🎲 Three surprise games</button>
+            <p className="tagline">…or pick just one:</p>
+            <div id="games-list" className="games-list" />
+            <button className="big-btn" data-action="games-close">⬅ Not now</button>
           </div>
         </div>
 

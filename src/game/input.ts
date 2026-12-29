@@ -16,12 +16,21 @@
  * touch laptops, each finger is captured so it keeps steering when it slides off the canvas, and
  * a thumb-stick is drawn where the left thumb lands so kids can see what they are doing.
  *
+ * Two children on one tablet (setTwo): the left half of the screen steers player 1 and the right half
+ * player 2, each with a stick under their thumb; a finger that starts near the top looks round.
+ *
  * When changing these conventions you must also update the direction assertions in scripts/verify-game.mjs.
  */
 
 import { INPUT_CONFIG } from "./config";
 
 const STICK_RADIUS = 56; // px of thumb travel for full speed
+
+/** With two children on one screen, a finger that lands in this top part of it turns the camera. */
+const LOOK_TOP = 0.32;
+
+/** One thumb-stick: the finger that holds it, where that finger landed, and the picture of it. */
+interface Stick { id: number | null; x: number; y: number; base: HTMLElement | null; knob: HTMLElement | null }
 
 const KEYMAP_WASD: Record<string, [axis: "moveX" | "moveZ", dir: 1 | -1]> = {
   KeyW: ["moveZ", 1], KeyS: ["moveZ", -1], KeyA: ["moveX", -1], KeyD: ["moveX", 1],
@@ -43,12 +52,13 @@ export class Input {
   /** Instantaneous actions (true on the frame the key is pressed; auto-cleared once consumed). */
   readonly actions = new Set<string>();
   private held = new Set<string>();
-  private touchMoveId: number | null = null;
+  /** The thumb-sticks: player 1's, and player 2's when two children share the screen. */
+  private sticks: Stick[] = [];
   private touchAimId: number | null = null;
-  private touchMoveOrigin = { x: 0, y: 0 };
   private touchAimOrigin = { x: 0, y: 0 };
-  private stickBase: HTMLElement | null = null;
-  private stickKnob: HTMLElement | null = null;
+  private two = false;
+  /** What each player's game controller is doing (gamepad.ts sets it every step). */
+  private pad = [{ x: 0, z: 0, jump: false }, { x: 0, z: 0, jump: false }];
 
   /** Listener teardown — collected at construction so dispose() can unwind every subscription. */
   private unsubscribe: Array<() => void> = [];
@@ -97,8 +107,7 @@ export class Input {
     // iOS: stop the long-press menu / magnifier and pinch-zoom from hijacking a held thumb
     on(target, "contextmenu", (e) => e.preventDefault());
     on(document, "gesturestart", (e) => e.preventDefault());
-    this.stickBase = document.getElementById("stick-base");
-    this.stickKnob = document.getElementById("stick-knob");
+    this.sticks = ["stick", "stick2"].map((id) => ({ id: null, x: 0, y: 0, base: document.getElementById(`${id}-base`), knob: document.getElementById(`${id}-knob`) }));
     if (window.matchMedia?.("(pointer: coarse)").matches) document.body.classList.add("touch");
   }
 
@@ -110,14 +119,36 @@ export class Input {
     this.resetAll();
   }
 
+  /** A game controller's stick and jump button for player 1 (0) or 2 (1). */
+  setPad(k: 0 | 1, x: number, z: number, jump: boolean): void {
+    const p = this.pad[k];
+    if (p.x === x && p.z === z && p.jump === jump) return;
+    p.x = x; p.z = z; p.jump = jump;
+    this.recomputeAxes();
+  }
+  /** Is player 1's (0) or player 2's (1) controller holding its jump button? */
+  padJump(k: 0 | 1): boolean { return this.pad[k].jump; }
+  /** Something other than the keyboard pressed this key (a controller's button). */
+  press(code: string): void { this.actions.add(code); }
+
+  /** Two children share this screen (a stick each), or one plays alone. */
+  setTwo(on: boolean): void {
+    if (on === this.two) return;
+    this.two = on;
+    this.resetAll();
+  }
+
   private onFingerDown(e: PointerEvent): void {
     if (e.pointerType === "mouse") return; // the mouse orbits the camera through mousemove
     document.body.classList.add("touch"); // show the touch controls from the first touch on
-    if (e.clientX < window.innerWidth / 2 && this.touchMoveId === null) {
-      this.touchMoveId = e.pointerId;
-      this.touchMoveOrigin = { x: e.clientX, y: e.clientY };
-      this.drawStick(0, 0, true);
-    } else if (this.touchAimId === null) {
+    const left = e.clientX < window.innerWidth / 2;
+    const looking = this.two && e.clientY < window.innerHeight * LOOK_TOP;
+    const st = looking ? null : left ? this.sticks[0] : this.two ? this.sticks[1] : null;
+    if (st && st.id === null) {
+      st.id = e.pointerId;
+      st.x = e.clientX; st.y = e.clientY;
+      this.drawStick(st, 0, 0, true);
+    } else if ((looking || !this.two) && this.touchAimId === null) {
       this.touchAimId = e.pointerId;
       this.touchAimOrigin = { x: e.clientX, y: e.clientY };
     } else {
@@ -128,21 +159,22 @@ export class Input {
   }
 
   private onFingerMove(e: PointerEvent): void {
-    if (e.pointerId === this.touchMoveId) {
-      // left stick: push up = forward (+moveZ), push right = right (+moveX), exactly matching WASD
-      let dx = e.clientX - this.touchMoveOrigin.x;
-      let dy = e.clientY - this.touchMoveOrigin.y;
+    const st = this.sticks.find((s) => s.id === e.pointerId);
+    if (st) {
+      // push up = forward (+moveZ), push right = right (+moveX), exactly matching the keys
+      let dx = e.clientX - st.x;
+      let dy = e.clientY - st.y;
       const len = Math.hypot(dx, dy);
       if (len > STICK_RADIUS) {
         // the stick follows a thumb that drags past its edge, so reversing is always quick
-        this.touchMoveOrigin.x += dx * (1 - STICK_RADIUS / len);
-        this.touchMoveOrigin.y += dy * (1 - STICK_RADIUS / len);
+        st.x += dx * (1 - STICK_RADIUS / len);
+        st.y += dy * (1 - STICK_RADIUS / len);
         dx *= STICK_RADIUS / len;
         dy *= STICK_RADIUS / len;
       }
-      this.moveX = dx / STICK_RADIUS;
-      this.moveZ = -dy / STICK_RADIUS;
-      this.drawStick(dx, dy, true);
+      if (st === this.sticks[0]) { this.moveX = dx / STICK_RADIUS; this.moveZ = -dy / STICK_RADIUS; }
+      else { this.move2X = dx / STICK_RADIUS; this.move2Z = -dy / STICK_RADIUS; }
+      this.drawStick(st, dx, dy, true);
     } else if (e.pointerId === this.touchAimId) {
       const sx = INPUT_CONFIG.MOUSE_SENS_X * (INPUT_CONFIG.INVERT_X ? -1 : 1);
       const sy = INPUT_CONFIG.MOUSE_SENS_Y * (INPUT_CONFIG.INVERT_Y ? -1 : 1);
@@ -154,23 +186,24 @@ export class Input {
 
   private onFingerUp(e: PointerEvent): void {
     // Each lifted finger releases only its own stick — lifting the aim hand must not kill movement.
-    if (e.pointerId === this.touchMoveId) {
-      this.touchMoveId = null;
-      this.drawStick(0, 0, false);
+    const st = this.sticks.find((s) => s.id === e.pointerId);
+    if (st) {
+      st.id = null;
+      this.drawStick(st, 0, 0, false);
       this.recomputeAxes(); // fall back to whatever the keyboard still holds (usually nothing)
     } else if (e.pointerId === this.touchAimId) {
       this.touchAimId = null;
     }
   }
 
-  /** Move the on-screen thumb-stick: under the thumb while held, back to its corner when let go. */
-  private drawStick(dx: number, dy: number, held: boolean): void {
-    const base = this.stickBase, knob = this.stickKnob;
+  /** Move an on-screen thumb-stick: under the thumb while held, back to its corner when let go. */
+  private drawStick(st: Stick, dx: number, dy: number, held: boolean): void {
+    const { base, knob } = st;
     if (!base || !knob) return;
     base.classList.toggle("held", held);
     if (held) {
-      base.style.left = `${this.touchMoveOrigin.x}px`;
-      base.style.top = `${this.touchMoveOrigin.y}px`;
+      base.style.left = `${st.x}px`;
+      base.style.top = `${st.y}px`;
     } else {
       base.style.left = "";
       base.style.top = "";
@@ -180,9 +213,8 @@ export class Input {
 
   private resetAll(): void {
     this.held.clear();
-    this.touchMoveId = null;
     this.touchAimId = null;
-    this.drawStick(0, 0, false);
+    for (const st of this.sticks) { st.id = null; this.drawStick(st, 0, 0, false); }
     this.yawDelta = 0;
     this.pitchDelta = 0;
     this.recomputeAxes();
@@ -200,13 +232,15 @@ export class Input {
         if (m2[0] === "moveX") x2 += m2[1]; else z2 += m2[1];
       }
     }
-    // while the touch stick is held it owns P1's axes; a key event must not zero it
-    if (this.touchMoveId === null) {
-      this.moveX = clamp(x, -1, 1);
-      this.moveZ = clamp(z, -1, 1);
+    // while a touch stick is held it owns that player's axes; a key event must not zero it
+    if (this.sticks[0]?.id == null) {
+      this.moveX = clamp(x + this.pad[0].x, -1, 1);
+      this.moveZ = clamp(z + this.pad[0].z, -1, 1);
     }
-    this.move2X = clamp(x2, -1, 1);
-    this.move2Z = clamp(z2, -1, 1);
+    if (this.sticks[1]?.id == null) {
+      this.move2X = clamp(x2 + this.pad[1].x, -1, 1);
+      this.move2Z = clamp(z2 + this.pad[1].z, -1, 1);
+    }
   }
 
   /** Is a key currently held down (e.g. Space for gliding / parachute). */

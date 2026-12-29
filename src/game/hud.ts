@@ -8,12 +8,14 @@ export type HudAction =
   | "online" | "host" | "join" | "back" | "reroll" | "easy" | "gfx" | "drive" | "car" | "honk"
   | "photo" | "christmas" | "dress" | "island" | "city" | "ark" | "jonah" | "david" | "resort" | "talk" | "verse-ready" | "verse-check" | "verse-peek"
   | "teach" | "gate-ok" | "class-start" | "family" | "own-add" | "book" | "book-close" | "class-link" | "travel-close"
-  | "story-ok" | "story-open" | "kids" | "kid-add" | "progress" | "sports";
+  | "story-ok" | "story-open" | "kids" | "kid-add" | "progress" | "sports" | "jump2" | "games-mix" | "games-close";
 
-type OverlayName = "title" | "pause" | "gameover" | "clear" | "win" | "online" | "dress" | "verse" | "gate" | "teach" | "book" | "travel" | "story" | "kids" | "progress";
+type OverlayName = "title" | "pause" | "gameover" | "clear" | "win" | "online" | "dress" | "verse" | "gate" | "teach" | "book" | "travel" | "story" | "kids" | "progress" | "two" | "games";
 
 const OVERLAY_IDS: Record<OverlayName, string> = {
   title: "ov-title",
+  two: "ov-two",
+  games: "ov-games",
   pause: "ov-pause",
   gameover: "ov-gameover",
   clear: "ov-clear",
@@ -73,6 +75,8 @@ export class Hud {
   private toast = el("toast");
   private topbar = el("hud-top");
   private jumpBtn = el("btn-jump");
+  /** Player 2's, for two children on one touch screen. */
+  private jump2Btn = el("btn-jump2");
   private muteBtn = el("btn-mute");
   private room = el("hud-room");
   private carBtn = el("btn-car");
@@ -102,6 +106,7 @@ export class Hud {
   private onStickerCb: ((i: number) => void) | null = null;
   /** True while a finger is holding the on-screen jump button (hold = glide). */
   jumpHeld = false;
+  jump2Held = false;
 
   constructor() {
     let saved = false;
@@ -158,21 +163,25 @@ export class Hud {
     }
     window.addEventListener("resize", relayout);
     // jump: press to jump, keep holding to glide
-    const jumpDown = (e: PointerEvent) => {
-      e.preventDefault();
-      this.jumpHeld = true;
-      try { this.jumpBtn.setPointerCapture(e.pointerId); } catch { /* fine without capture */ }
-      this.onActionCb?.("jump");
+    const jumper = (btn: HTMLElement, action: "jump" | "jump2", held: (on: boolean) => void) => {
+      const down = (e: PointerEvent) => {
+        e.preventDefault();
+        held(true);
+        try { btn.setPointerCapture(e.pointerId); } catch { /* fine without capture */ }
+        this.onActionCb?.(action);
+      };
+      const up = () => held(false);
+      btn.addEventListener("pointerdown", down);
+      btn.addEventListener("pointerup", up);
+      btn.addEventListener("pointercancel", up);
+      this.unsub.push(() => {
+        btn.removeEventListener("pointerdown", down);
+        btn.removeEventListener("pointerup", up);
+        btn.removeEventListener("pointercancel", up);
+      });
     };
-    const jumpUp = () => { this.jumpHeld = false; };
-    this.jumpBtn.addEventListener("pointerdown", jumpDown);
-    this.jumpBtn.addEventListener("pointerup", jumpUp);
-    this.jumpBtn.addEventListener("pointercancel", jumpUp);
-    this.unsub.push(() => {
-      this.jumpBtn.removeEventListener("pointerdown", jumpDown);
-      this.jumpBtn.removeEventListener("pointerup", jumpUp);
-      this.jumpBtn.removeEventListener("pointercancel", jumpUp);
-    });
+    jumper(this.jumpBtn, "jump", (on) => { this.jumpHeld = on; });
+    jumper(this.jump2Btn, "jump2", (on) => { this.jump2Held = on; });
     const noMenu = (e: Event) => e.preventDefault(); // iOS long-press menu on a held button
     document.addEventListener("contextmenu", noMenu);
     this.unsub.push(() => document.removeEventListener("contextmenu", noMenu));
@@ -229,8 +238,9 @@ export class Hud {
     const bottom = Math.round(Math.max(...rows.map((r) => r.bottom)));
     root.setProperty("--hud-bottom", `${bottom}px`);
     let y: number;
-    if (window.matchMedia("(max-width: 640px)").matches) {
-      // phones: stickers right under the pills (see index.css), the story line under the stickers
+    const two = document.body.classList.contains("two") && document.body.classList.contains("touch");
+    if (window.matchMedia(two ? "(max-width: 1000px)" : "(max-width: 640px)").matches) {
+      // phones (and two children on a small tablet): stickers right under the pills (see index.css), the story line under the stickers
       const bar = document.getElementById("sticker-bar");
       const barH = bar && bar.style.display !== "none" ? bar.offsetHeight : 0;
       y = bottom + 6 + (barH ? barH + 6 : 0);
@@ -323,7 +333,8 @@ export class Hud {
     this.mailPill.style.display = playing && this.mailTotal ? "" : "none";
     if (!playing) el("sticker-book").style.display = "none";
     document.body.classList.toggle("playing", playing);
-    if (!playing) this.jumpHeld = false;
+    this.jump2Btn.style.display = playing ? "" : "none"; // (index.css shows it only for two on a touch screen)
+    if (!playing) this.jumpHeld = this.jump2Held = false;
     this.stickerBar.style.display = playing ? "" : "none";
     this.bookBtn.style.display = playing && this.bookText ? "" : "none";
     if (!playing) {
@@ -331,6 +342,13 @@ export class Hud {
       this.setTalk(false);
       this.dialog.classList.remove("show");
     }
+  }
+
+  /** Two children share this device: on a touch screen each half gets a stick and a jump button (index.css). */
+  setTwo(on: boolean): void {
+    document.body.classList.toggle("two", on);
+    this.layoutTop();
+    this.jump2Held = false;
   }
 
   /** Ride buttons: "in" = a kid is next to the car / boat, "out" = riding, null = hidden. */
@@ -583,12 +601,12 @@ export class Hud {
   }
 
   /** Hide and seek's counting screen (null hides it). */
-  showSeek(big: string | null, small = "", clear = false): void {
+  showSeek(big: string | null, small = "", clear = false, little = false): void {
     const box = document.getElementById("seek-count");
     if (!box) return;
     box.classList.toggle("show", big !== null);
     // (clear: big words over the game, which stays in view, as on Sports Day)
-    if (big !== null) box.classList.toggle("clear", clear);
+    if (big !== null) { box.classList.toggle("clear", clear); box.classList.toggle("little", little); } // (little: out of the players' way)
     if (big === null) return;
     el("seek-big").textContent = big;
     el("seek-small").textContent = small;

@@ -11,11 +11,13 @@ bright worlds, helps the people there, learns Bible verses and brings the lamps 
 ## At a glance (for a buyer or a new developer)
 
 **What it is**
-- 17 worlds, one story through all of them, Sports Day (five party games with medals), six "find what was lost" quests, 13 jobs with their
+- 17 worlds, one story through all of them, Sports Day (nine party games with medals, for one or two players), six "find what was lost" quests, 13 jobs with their
   own little stories, a daily challenge, pets, a wardrobe, villagers who make friends, write
   letters and need cheering up.
 - **Our own characters:** every person has a round head with a drawn face that blinks, talks,
   smiles and looks sad (`src/game/starhead.ts`).
+- **Two on one device:** half a tablet each (a stick and a jump button of their own), one keyboard, or two
+  game controllers (`src/game/input.ts`, `src/game/gamepad.ts`).
 - **Baby Play:** a separate gentle toy for babies and toddlers, with a timer and a lock (`src/baby/`).
 - **For grown-ups:** up to four kids per device, a progress page behind a sum, a backup file,
   an optional cloud backup (`src/game/kids.ts`, `src/game/cloud.ts`), verse classes for teachers.
@@ -23,8 +25,8 @@ bright worlds, helps the people there, learns Bible verses and brings the lamps 
   King James verses, public-domain songs. The rules are in `public/privacy.html`.
 
 **What is in the box**
-- About 47,000 lines of TypeScript (Three.js, React, Vite). No game engine licence to pay.
-- 75 automated tests that play the real game in a browser (`scripts/shots-*.mjs`,
+- About 49,000 lines of TypeScript (Three.js, React, Vite). No game engine licence to pay.
+- 82 automated tests that play the real game in a browser (`scripts/shots-*.mjs`,
   `scripts/playtest-*.mjs`). Each prints PASS or FAIL lines and saves pictures to
   `verification-shots/`.
 - A page for parents that works as a product page, a privacy page, a share-preview picture and
@@ -48,7 +50,8 @@ Run them one at a time, on a computer that isn't busy: they replay timed key pre
 so a heavily loaded machine makes them time out.
 
 **Rights**
-- The code is the owner's.
+- The code is the owner's: all rights reserved (`LICENSE`). Every build also writes `licenses.txt`, with the
+  notice of each code package that is really in it (`vite.config.ts`).
 - The body models, animals, vehicles and many world models are by Quaternius and others under
   CC0 (public domain); the credits are at the foot of `public/parents.html`. The heads, faces,
   hair and all of Baby Play's characters are drawn by this project's own code.
@@ -321,6 +324,8 @@ color. Gameplay shapes didn't change: rooftops, collisions and jumps are exactly
 | `W A S D` | Move player 1 (camera-relative) |
 | `Space` | P1 jump — again mid-air to **double jump**, hold while falling to **glide** (once unlocked) |
 | Arrow keys + `Enter` | Player 2 (same-keyboard co-op: pick **👥 2 Players** on the title screen) |
+| Game controller | Stick or cross moves (and chooses on cards), bottom button jumps, left button uses things, top button talks, right stick looks, start pauses; a second controller is player 2 |
+| Two on a touch screen | Player 1 has the left half, player 2 the right; a finger near the top looks round |
 | `T` | Teleport to your friend (co-op) |
 | `E` / Hop in button | Board / exit the car or the boat |
 | Mouse drag | Orbit camera |
