@@ -48,7 +48,7 @@ interface Thing { kind: Kind; s: number; d: number; mesh: THREE.Object3D; gone: 
 interface Cart {
   p: Player; rival: Rival | null; group: THREE.Group; wheels: THREE.Object3D[];
   s: number; d: number; v: number; a: number; up: number; vy: number; lap: number;
-  wind: number; wobble: number; stars: number; time: number; lapAt: number; best: number; want: number; base: number; cam: number; pos: THREE.Vector3; hit: number; roll: number;
+  wind: number; wobble: number; stars: number; time: number; lapAt: number; best: number; want: number; base: number; cam: number; pos: THREE.Vector3; hit: number; roll: number; /** Hops the driver has made (for tests). */ hops: number;
 }
 type State = "idle" | "grid" | "race" | "end";
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -293,7 +293,7 @@ export class Derby {
     const lanes = this.n === 2 ? [-0.9, 0.9, -2.7, 2.7] : [-0.9, 0.9, -2.7, 2.7], hue = this.n === 2 ? [0, 1, 2, 3] : [0, 1, 2, 3];
     this.carts = who.map((o, i) => ({
       ...o, group: this.models[hue[i]].group, wheels: this.models[hue[i]].wheels, s: this.length - 3.2, d: lanes[i], v: 0, a: 0, up: 0, vy: 0, lap: -1, wind: 0, wobble: 0, stars: 0, time: 0, lapAt: 0, best: 0,
-      want: lanes[i], base: rnd(12.3, 12.8) - (this.ctx.easy() ? 0.7 : 0) + (i - this.n) * 0.12, cam: this.mark(this.length - 3.2).a, pos: new THREE.Vector3(), hit: 0, roll: 0,
+      want: lanes[i], base: rnd(12.3, 12.8) - (this.ctx.easy() ? 0.7 : 0) + (i - this.n) * 0.12, cam: this.mark(this.length - 3.2).a, pos: new THREE.Vector3(), hit: 0, roll: 0, hops: 0,
     }));
     for (const c of this.carts) c.p.invuln = 0; // (no blinking: they may have only just arrived)
     this.finished = [];
@@ -311,7 +311,7 @@ export class Derby {
   press(k: number): void {
     const c = this.carts[k];
     if (!c || this.state !== "race" || this.finished.includes(k)) return;
-    if (c.up <= 0.02) { c.vy = HOP; c.up = 0.03; this.ctx.sfx("jump"); }
+    if (c.up <= 0.02) { c.vy = HOP; c.up = 0.03; c.hops++; this.ctx.sfx("jump"); }
   }
 
   update(dt: number): void {
@@ -537,7 +537,7 @@ export class Derby {
   debug(): Record<string, unknown> {
     return {
       state: this.state, t: +this.t.toFixed(2), clock: +this.clock.toFixed(2), kids: this.n, length: +this.length.toFixed(1), place: this.place.slice(), finished: this.finished.slice(), split: this.split,
-      carts: this.carts.map((c) => ({ s: +c.s.toFixed(2), d: +c.d.toFixed(2), v: +c.v.toFixed(2), up: +c.up.toFixed(2), lap: c.lap, stars: c.stars, wind: c.wind > 0, best: +c.best.toFixed(2), bend: +this.mark(c.s).k.toFixed(3), at: [+c.pos.x.toFixed(2), +c.pos.y.toFixed(2), +c.pos.z.toFixed(2)] })),
+      carts: this.carts.map((c) => ({ s: +c.s.toFixed(2), d: +c.d.toFixed(2), v: +c.v.toFixed(2), turn: +c.a.toFixed(2), hops: c.hops, up: +c.up.toFixed(2), lap: c.lap, stars: c.stars, wind: c.wind > 0, best: +c.best.toFixed(2), bend: +this.mark(c.s).k.toFixed(3), at: [+c.pos.x.toFixed(2), +c.pos.y.toFixed(2), +c.pos.z.toFixed(2)] })),
       things: this.things.map((t) => ({ kind: t.kind, s: +t.s.toFixed(2), d: +t.d.toFixed(2), gone: t.gone > 0 })),
     };
   }

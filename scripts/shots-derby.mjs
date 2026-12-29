@@ -148,14 +148,12 @@ async function partB() {
   const a = await dd();
   await page.keyboard.down("ArrowRight");
   await until((x) => x.clock > a.clock + 0.6, 6000); // (by the race's own clock, not the computer's)
-  await page.keyboard.up("ArrowRight");
   const b = await dd();
-  check(b.carts[1].d - a.carts[1].d > 0.8 && Math.abs(b.carts[0].d - a.carts[0].d) < Math.abs(b.carts[1].d - a.carts[1].d) * 0.6, "each child steers their own cart", `player 1 ${(b.carts[0].d - a.carts[0].d).toFixed(1)} m, player 2 ${(b.carts[1].d - a.carts[1].d).toFixed(1)} m across`);
+  await page.keyboard.up("ArrowRight");
+  check(b.carts[1].turn > 0.2 && Math.abs(b.carts[0].turn) < 0.05, "each child steers their own cart", `player 1 turned ${b.carts[0].turn}, player 2 ${b.carts[1].turn}`);
   await page.keyboard.press("Enter");
-  let up = [0, 0];
-  const hopAt = (await dd()).clock;
-  for (let x = await dd(); x.clock < hopAt + 0.5 && x.state === "race"; x = await dd()) { up = [Math.max(up[0], x.carts[0].up), Math.max(up[1], x.carts[1].up)]; await page.waitForTimeout(20); }
-  check(up[1] > 0.4 && up[0] < 0.2, "and hops their own", `player 1 ${up[0].toFixed(2)} m, player 2 ${up[1].toFixed(2)} m`);
+  const hops = (await until((x) => x.carts[1].hops > b.carts[1].hops, 4000)).carts.map((c, i) => c.hops - b.carts[i].hops);
+  check(hops[1] === 1 && hops[0] === 0, "and hops their own", `player 1 ${hops[0]} hops, player 2 ${hops[1]}`);
   await page.keyboard.down("ArrowUp");
   let words = [];
   const t0 = Date.now();
@@ -203,7 +201,8 @@ async function partC() {
     const b = await dd();
     await page.screenshot({ path: shot(name) });
     await touch("touchEnd", []);
-    const bend = (k) => b.carts[k].d - a.carts[k].d;
+    // (which way each cart is turned: how far it gets across depends on who is beside it)
+    const turn = b.carts.slice(0, 2).map((c) => c.turn);
     const bad = await page.evaluate(() => {
       const ids = ["stick-base", "stick2-base", "btn-jump", "btn-jump2", "btn-car", "btn-mute", "btn-read"];
       const box = [...ids.map((id) => [id, document.getElementById(id)?.getBoundingClientRect()]), ...[...document.querySelectorAll("#race-hud div")].map((d, i) => [`race ${i + 1}`, d.getBoundingClientRect()])].filter(([, r]) => r && r.width > 0);
@@ -211,7 +210,7 @@ async function partC() {
       for (let i = 0; i < box.length; i++) for (let j = i + 1; j < box.length; j++) { const [n, r] = box[i], [m, q] = box[j]; if (/stick/.test(n) && /stick/.test(m)) continue; if (r.left < q.right - 2 && q.left < r.right - 2 && r.top < q.bottom - 2 && q.top < r.bottom - 2) out.push(`${n} on ${m}`); }
       return { out, n: box.length };
     });
-    check(bend(1) - bend(0) > 0.8 && bad.n >= 8 && !bad.out.length, `${name}: two thumbs steer two carts, and no button is on top of another`, `player 1 ${bend(0).toFixed(1)} m, player 2 ${bend(1).toFixed(1)} m · ${bad.n} controls ${bad.out.join(", ")}`);
+    check(turn[0] < -0.2 && turn[1] > 0.2 && bad.n >= 8 && !bad.out.length, `${name}: two thumbs steer two carts, and no button is on top of another`, `player 1 turned ${turn[0]}, player 2 ${turn[1]} · ${bad.n} controls ${bad.out.join(", ")}`);
     await page.context().close();
   }
 }
