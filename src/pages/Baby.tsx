@@ -44,6 +44,9 @@ export default function Baby() {
     setScreen('play')
   }
 
+  // (the welcome screen goes as soon as Baby Play is on the page)
+  useEffect(() => { (window as unknown as { __splashDone?: () => void }).__splashDone?.() }, [])
+
   // the toy runs while playing (and behind the grown-up's sum)
   useEffect(() => {
     if (screen === 'setup') return

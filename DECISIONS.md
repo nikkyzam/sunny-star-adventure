@@ -3,6 +3,15 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: A welcome screen, and a kind message when there is no 3D (round 43)
+
+- **What was wrong:** the game is a 2 MB download (670 KB compressed). Until it arrived, the page was blank blue, on a slow connection for many seconds. On a device or browser without 3D graphics the page stayed blank for good, with an error only a programmer would see.
+- **Welcome screen:** the smiling star, the name, "Getting the world ready…" and a sliding bar. It is part of the page itself (`index.html`), so it shows at once. It goes when the game's first picture is on screen.
+- **Slow download:** after 15 seconds it adds why: the first visit downloads the whole game and needs the internet; after that it starts quickly, even offline.
+- **No 3D:** it says so plainly, suggests an up-to-date browser or another device, and offers Baby Play (which needs no 3D) and the parents' page.
+- Still animation for people who ask for reduced motion.
+- **Test:** `shots-welcome.mjs` holds the game's code back, waits out the 15 seconds, and pretends to be a device without 3D.
+
 ## 2026-12-28: The whole suite again, after the several-kids change
 
 - The change to how things are saved (one set of keys per kid) touches everything, so the whole suite (75 tests) was run on the live build.

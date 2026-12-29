@@ -148,8 +148,10 @@ export const cloud = {
     if (!this.ready) throw new Error("not set up");
     const m = meta();
     const code = m.code || newCode();
-    saveMeta({ ...m, on: true, code });
-    await this.push(true);
+    // (it only counts as on once the first copy has really arrived)
+    saveMeta({ ...m, code });
+    await this.push(true, false, true);
+    saveMeta({ ...meta(), on: true });
     return code;
   },
 
@@ -159,9 +161,9 @@ export const cloud = {
   },
 
   /** Send a copy, if anything changed since the last one (or `force`). Returns true if it was sent. */
-  async push(force = false, keepalive = false): Promise<boolean> {
+  async push(force = false, keepalive = false, first = false): Promise<boolean> {
     const m = meta();
-    if (!this.ready || !m.on || !m.code) return false;
+    if (!this.ready || !(m.on || first) || !m.code) return false;
     let text = JSON.stringify(snapshot(true));
     if (text.length > MAX_BYTES) return false;
     const hash = hashOf(text);

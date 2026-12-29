@@ -99,6 +99,9 @@ declare global {
     __gameProbe?: () => { x: number; y: number; z: number };
     /** Readiness signal — the self-check waits for it before screenshotting/asserting. */
     __GAME_READY__?: boolean;
+    /** The welcome screen in index.html: take it away, or say this device can't draw 3D. */
+    __splashDone?: () => void;
+    __splashSorry?: () => void;
     /** Perf probe — draw calls / triangles of the last rendered frame. */
     __perf?: () => { calls: number; triangles: number; batch: { batches: number; batched: number; released: number; watching: boolean; ms: number }; programs: number };
     __play?: (action: string) => void;
@@ -244,7 +247,19 @@ export function startGame(canvas: HTMLCanvasElement): void {
   stopGame();
 
   // ── Renderer / scene / camera ────────────────────────────────────────────
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  let made: THREE.WebGLRenderer;
+  try {
+    made = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  } catch (err) {
+    // no 3D on this device or browser: the welcome screen says so kindly (index.html), and the
+    // title screen's buttons, which would do nothing, are hidden
+    console.warn("3D graphics unavailable", err);
+    const ui = document.getElementById("ui-overlay");
+    if (ui) ui.style.display = "none";
+    window.__splashSorry?.();
+    return;
+  }
+  const renderer = made;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.shadowMap.enabled = true;
@@ -8578,6 +8593,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       // first rendered frame with the models in = the page is playable
       if (modelsSettled && !window.__GAME_READY__) {
         window.__GAME_READY__ = true;
+        window.__splashDone?.();
         ads.loadingFinished();
       }
     },

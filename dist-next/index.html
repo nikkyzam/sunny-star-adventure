@@ -29,10 +29,50 @@
     <meta name="twitter:image" content="https://nikkyzam.github.io/sunny-star-adventure/og-cover.jpg" />
     <meta name="application-name" content="Shine Like Stars" />
     <meta name="apple-mobile-web-app-title" content="Shine Like Stars" />
-    <script type="module" crossorigin src="./assets/index-CYMuwVd0.js"></script>
+    <!-- the welcome screen: drawn by the page itself, so it is there at once while the game arrives -->
+    <style>
+      html, body { margin: 0; height: 100%; background: #2a7fe0; }
+      #splash { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; box-sizing: border-box; text-align: center; background: linear-gradient(180deg, #4fb6ff, #1f6fd6); color: #fff; font-family: "Comic Sans MS", "Chalkboard SE", "Baloo 2", "Segoe UI", system-ui, sans-serif; transition: opacity 0.5s; }
+      #splash.gone { opacity: 0; pointer-events: none; }
+      #splash svg { width: min(34vw, 34vh, 190px); height: auto; animation: splash-bob 2.4s ease-in-out infinite; filter: drop-shadow(0 8px 14px rgba(10, 40, 110, 0.35)); }
+      #splash h1 { margin: 6px 0 0; font-size: clamp(30px, 7vw, 54px); font-weight: 900; text-shadow: 0 3px 0 rgba(10, 40, 110, 0.35); }
+      #splash p { margin: 0; font-size: clamp(15px, 2.6vw, 19px); font-weight: 700; color: #eaf5ff; }
+      #splash .bar { width: min(70vw, 300px); height: 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.28); overflow: hidden; margin-top: 8px; }
+      #splash .bar i { display: block; height: 100%; width: 40%; border-radius: 999px; background: linear-gradient(90deg, #ffe45c, #ffb21e); animation: splash-slide 1.8s ease-in-out infinite; }
+      #splash .help { display: none; max-width: 460px; font-size: 16px; line-height: 1.45; background: rgba(255, 255, 255, 0.16); border-radius: 18px; padding: 12px 16px; margin-top: 8px; }
+      #splash .help a { color: #fff3b0; font-weight: 800; }
+      #splash.slow .help.slow, #splash.sorry .help.sorry { display: block; }
+      #splash.sorry .bar, #splash.sorry .wait { display: none; }
+      @keyframes splash-bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-10px) rotate(3deg); } }
+      @keyframes splash-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+      @media (prefers-reduced-motion: reduce) { #splash svg, #splash .bar i { animation: none; } #splash .bar i { width: 100%; opacity: 0.6; } }
+    </style>
+    <script type="module" crossorigin src="./assets/index-CHb6aCMm.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-CQ2Rqpbg.css">
   </head>
   <body>
+    <div id="splash" role="status" aria-live="polite">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="60 40 392 380" aria-hidden="true">
+        <polygon points="256.0,60.0 305.4,182.0 436.7,191.3 335.9,276.0 367.7,403.7 256.0,334.0 144.3,403.7 176.1,276.0 75.3,191.3 206.6,182.0" fill="#ffd23d" stroke="#f08a00" stroke-width="14" stroke-linejoin="round"/>
+        <ellipse cx="222" cy="246" rx="13" ry="19" fill="#4a2a00"/><ellipse cx="290" cy="246" rx="13" ry="19" fill="#4a2a00"/>
+        <circle cx="226" cy="239" r="5" fill="#fff"/><circle cx="294" cy="239" r="5" fill="#fff"/>
+        <path d="M 218 284 Q 256 318 294 284" fill="none" stroke="#4a2a00" stroke-width="11" stroke-linecap="round"/>
+        <circle cx="196" cy="282" r="14" fill="#ff8a7a" opacity="0.6"/><circle cx="316" cy="282" r="14" fill="#ff8a7a" opacity="0.6"/>
+      </svg>
+      <h1>Shine Like Stars</h1>
+      <p class="wait">Getting the world ready…</p>
+      <div class="bar"><i></i></div>
+      <p class="help slow">This is taking a while. The first visit downloads the whole game, so it needs the internet. After that it starts quickly, even offline.</p>
+      <p class="help sorry">Sorry! This device or browser can't show the game's 3D world. Please try another browser (Chrome, Safari, Edge or Firefox, up to date), or another device.<br /><a href="./#/baby" onclick="document.getElementById('splash').remove()">👶 Baby Play</a> works here, and so does the <a href="parents.html">page for parents</a>.</p>
+    </div>
+    <script>
+      // (if the game hasn't arrived after a while, say why it might be slow)
+      window.__splashSlow = setTimeout(function () { var s = document.getElementById("splash"); if (s) s.classList.add("slow"); }, 15000);
+      // the game calls this when its first picture is on the screen (or Baby Play when it opens)
+      window.__splashDone = function () { clearTimeout(window.__splashSlow); var s = document.getElementById("splash"); if (!s || s.classList.contains("sorry")) return; s.classList.add("gone"); setTimeout(function () { s.remove(); }, 600); };
+      // the game calls this if the device can't draw 3D
+      window.__splashSorry = function () { clearTimeout(window.__splashSlow); var s = document.getElementById("splash"); if (s) { s.classList.remove("slow"); s.classList.add("sorry"); } };
+    </script>
     <div id="root"></div>
   </body>
 </html>
