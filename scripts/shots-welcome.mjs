@@ -86,6 +86,35 @@ try {
   await page.waitForFunction(() => !document.getElementById("splash"), null, { timeout: 5000 });
   check(await page.isVisible("[data-action=baby-start]"), "opening Baby Play directly: the welcome screen goes at once");
   await ctx.close();
+  // ── a home-screen icon ──
+  ctx = await browser.newContext({ viewport: { width: 1000, height: 700 } });
+  page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(String(e.stack || e)));
+  await page.goto(url, { waitUntil: "load" });
+  await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 120000 });
+  const vis = () => page.evaluate(() => getComputedStyle(document.getElementById("btn-install")).display !== "none");
+  const before = await vis();
+  // the browser says the game can be installed
+  await page.evaluate(() => { const e = new Event("beforeinstallprompt", { cancelable: true }); window.__asked = 0; e.prompt = () => { window.__asked++; return Promise.resolve(); }; e.userChoice = Promise.resolve({ outcome: "accepted" }); window.__prevented = !window.dispatchEvent(e); });
+  const after = await vis();
+  await page.click("#btn-install");
+  await page.waitForTimeout(300);
+  const done = await page.evaluate(() => ({ asked: window.__asked, prevented: window.__prevented }));
+  check(!before && after && done.asked === 1 && done.prevented && !(await vis()), "when the browser can install the game, a button offers it, asks through the browser, and goes once it's installed", JSON.stringify(done));
+  await ctx.close();
+  // an iPad: no such question, so the button shows how
+  ctx = await browser.newContext({ viewport: { width: 820, height: 1100 }, hasTouch: true, userAgent: "Mozilla/5.0 (iPad; CPU OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1" });
+  page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(String(e.stack || e)));
+  await page.goto(url, { waitUntil: "load" });
+  await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 120000 });
+  const shownIpad = await page.evaluate(() => getComputedStyle(document.getElementById("btn-install")).display !== "none");
+  await page.evaluate(() => document.getElementById("btn-install").click());
+  const how = await page.evaluate(() => { const h = document.getElementById("install-help"); return getComputedStyle(h).display !== "none" ? h.textContent : ""; });
+  check(shownIpad && /Share/.test(how) && /Add to Home Screen/.test(how), "on an iPad the button shows the two taps to do it", how.slice(0, 80));
+  await page.evaluate(() => document.getElementById("install-help").scrollIntoView({ block: "center" }));
+  await page.screenshot({ path: shot("install-ipad") });
+  await ctx.close();
   check(errors.length === 0, "no page errors", errors.slice(0, 2).join(" | "));
 } catch (e) {
   console.log("FAIL  the test crashed — " + (e.stack || e));

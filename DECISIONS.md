@@ -3,6 +3,17 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-29: A home-screen icon from inside the game (round 46)
+
+- **Why:** a child comes back to what they can find by themselves. An icon on the home screen does that; a web address a grown-up has to type does not. The game could already be installed, but nothing offered it.
+- **Now:** "📲 Put the game on this device" among the grown-ups' links on the title screen.
+  - Android and computers: it appears when the browser says the game can be installed, and opens the browser's own install question. It goes once installed.
+  - iPad and iPhone: Safari has no such question, so the button shows the two taps (Share, then Add to Home Screen).
+  - Opened from the home screen already: no button.
+- The parents' page has a "Put it on the home screen" section for each kind of device.
+- Nothing is installed without the browser asking the person.
+- **Test:** `shots-welcome.mjs` plays the browser's part, and an iPad's.
+
 ## 2026-12-29: No hat, so the hair shows (round 45)
 
 - **Why:** every kid always wore a hat (a cap if nothing else), which hid most of the eight hair styles.

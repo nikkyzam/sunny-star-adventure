@@ -11,6 +11,7 @@
 
 import { useEffect, useRef } from 'react'
 import { startGame, stopGame } from '@/game/boot'
+import { initInstall } from '@/game/install'
 
 export default function Home() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -19,7 +20,8 @@ export default function Home() {
     const canvas = canvasRef.current
     if (!canvas) return
     startGame(canvas)
-    return () => stopGame()
+    const stopInstall = initInstall()
+    return () => { stopInstall(); stopGame() }
   }, [])
 
   return (
@@ -147,7 +149,10 @@ export default function Home() {
               <button id="btn-teach" className="link-btn" data-action="teach">👩‍🏫 Teachers &amp; parents: pick the verses</button>
               <button id="btn-progress" className="link-btn" data-action="progress">📊 Grown-ups: how are the kids doing?</button>
               <a className="parents-link" href="parents.html" target="_blank" rel="noopener">👪 For parents · Privacy</a>
+              {/* a home-screen icon (install.ts): shown when the browser can do it, or on an iPad or iPhone */}
+              <button id="btn-install" className="link-btn" style={{ display: 'none' }}>📲 Put the game on this device</button>
             </div>
+            <p id="install-help" className="install-help" style={{ display: 'none' }}>On an iPad or iPhone: tap the <b>Share</b> button (the square with an arrow), then <b>Add to Home Screen</b>. The star will be on the home screen, and the game will open full screen.</p>
             <details className="how-to">
               <summary>❓ How to play</summary>
               <div className="controls-help">

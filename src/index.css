@@ -1079,3 +1079,5 @@ body.cinema #ui-overlay::after {
   .dress-panel .swatch { width: 28px; height: 28px; }
   .dress-panel .choice-row { padding: 2px 0; gap: 8px; }
 }
+
+.install-help { margin: 4px 0 2px; padding: 8px 12px; border-radius: 14px; background: #f4faff; border: 2px solid #cfe6ff; color: #2f4f7a; font-size: 13.5px; font-weight: 700; line-height: 1.4; }
