@@ -116,6 +116,13 @@ try {
     const file = shot("villager-" + v.name.toLowerCase().replace(/[^a-z]+/g, "-"));
     await page.screenshot({ path: file });
     made.push(file);
+    // (and the first few from the side and further back: the neck and how the head sits)
+    if (n < 3) {
+      await film(page, [v.at[0], v.at[2]], 3.4, 1.1, 0, 30);
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: shot("villager-side-" + n) });
+      made.push(shot("villager-side-" + n));
+    }
     n++;
   }
   check(n >= 6, "grown-ups filmed", `${n}`);

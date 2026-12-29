@@ -150,7 +150,8 @@ function drawFace(k: FaceKind, mood: Mood | "blink"): HTMLCanvasElement {
     for (const s of [-1, 1]) { c.beginPath(); c.moveTo(mx + s * mw * 1.08, my - sy * 0.045); c.lineTo(mx + s * mw * 1.16, my - sy * 0.015); c.stroke(); }
   }
   if (k.moustache) {
-    c.fillStyle = css(k.brow, 0.62);
+    // (a shade darker than the hair, so it shows on any skin: silver hair gives a silver moustache)
+    c.fillStyle = css(k.hair, 0.72);
     for (const s of [-1, 1]) {
       c.beginPath(); c.moveTo(mx, my - sy * 0.16);
       // (a cheerful one: the ends turn up, so it never reads as a frown)

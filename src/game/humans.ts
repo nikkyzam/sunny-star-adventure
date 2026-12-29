@@ -952,7 +952,7 @@ export class Human {
       const holder = anchorAt(head, this.root);
       for (const g of [this.eyes.group, this.headAcc]) {
         g.scale.setScalar(s);
-        g.position.set(at.x, at.y + R * 0.74 - HEAD_Y * s, at.z + R * 0.08);
+        g.position.set(at.x, at.y + R * 0.66 - HEAD_Y * s, at.z + R * 0.08);
         holder.add(g);
       }
     }

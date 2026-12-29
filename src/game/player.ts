@@ -46,16 +46,17 @@ function makeHat(i: number): THREE.Group | null {
     const gold = new THREE.MeshStandardMaterial({ color: 0xffc93c, emissive: 0x6a4a00, metalness: 0.5, roughness: 0.35, flatShading: true });
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.14, 10, 1, true), gold);
     band.material.side = THREE.DoubleSide;
-    band.position.y = 1.84;
+    // (it rests on the head: a ring this wide sits about 0.19 above the middle of the head)
+    band.position.y = 1.755;
     g.add(band);
     for (let k = 0; k < 5; k++) {
       const a = (k / 5) * Math.PI * 2;
       const spike = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.13, 6), gold);
-      spike.position.set(Math.cos(a) * 0.2, 1.97, Math.sin(a) * 0.2);
+      spike.position.set(Math.cos(a) * 0.2, 1.885, Math.sin(a) * 0.2);
       g.add(spike);
     }
     const gem = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), mat(0xff4d6d));
-    gem.position.set(0, 1.85, 0.21);
+    gem.position.set(0, 1.765, 0.21);
     g.add(gem);
   } else if (i === 2) {
     // bunny ears

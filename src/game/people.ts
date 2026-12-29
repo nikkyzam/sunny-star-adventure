@@ -198,7 +198,7 @@ export class Adult {
       const covered = !!robe && (robe.head === "cloth" || robe.head === "veil");
       this.eyes = new StarHead({ skin: look.skin, hair: style, hairColor: hairC, eye: eyeFor(look.skin, hairC, pick), girl: female, grown: true,
         moustache: !female && (look.elder || (pick + (look.top & 7)) % 4 === 0), bare: covered }, plain, hairM, this.owned);
-      const c = { x: at.x, y: at.y + R * 0.8, z: at.z + R * 0.1, r: R };
+      const c = { x: at.x, y: at.y + R * 0.6, z: at.z + R * 0.1, r: R };
       this.starAt = c;
       for (const g of [this.eyes.group, this.headAcc]) {
         g.scale.setScalar(s);

@@ -3,6 +3,15 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-29: A look over the characters in the world (round 44)
+
+- Looked at the new heads in cars, on bikes, in photos and in Bible-times clothes, not only in portraits.
+- **Heads sit lower.** From the side a grown-up's neck looked long, like a head on a stalk. Heads now rest on the shoulders with a short neck (kids' a little lower too). Head cloths and veils follow.
+- **The crown rests on the head.** It was made for the old cartoon head's hair and floated above the new one.
+- **A silver moustache for silver hair.** Noah's came out nearly black.
+- `shots-heads.mjs` now also films villagers from the side.
+- README: an "At a glance" section for a buyer or a new developer (what it is, what is in the box, where to read more, rights, and an honest list of what isn't done).
+
 ## 2026-12-28: A welcome screen, and a kind message when there is no 3D (round 43)
 
 - **What was wrong:** the game is a 2 MB download (670 KB compressed). Until it arrived, the page was blank blue, on a slow connection for many seconds. On a device or browser without 3D graphics the page stayed blank for good, with an error only a programmer would see.
