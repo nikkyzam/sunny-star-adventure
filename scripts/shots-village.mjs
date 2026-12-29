@@ -35,7 +35,9 @@ const shot = (name) => join(ROOT, `verification-shots/99-village-${name}.png`);
 
 async function open(level, viewport = { width: 1000, height: 640 }) {
   const ctx = await browser.newContext({ viewport });
-  await ctx.addInitScript(() => { localStorage.setItem("game.profile", JSON.stringify({ skin: 1, body: 1, clothes: 2, hair: 1 })); });
+  await ctx.addInitScript(() => { localStorage.setItem("game.profile", JSON.stringify({ skin: 1, body: 1, clothes: 2, hair: 1 }));
+    // (a full Creation Book: meeting an animal on the way must not add to the coins counted here)
+    localStorage.setItem("game.creation", JSON.stringify(Object.fromEntries(["cow", "bull", "horse", "donkey", "alpaca", "deer", "fox", "wolf", "dog", "lamb", "goat", "hen", "duck", "peacock", "butterfly", "bee", "crab", "starfish", "snail", "turtle", "dolphin", "fish"].map((k) => [k, 7])))); });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(String(e.stack || e)));
   await page.goto(`http://127.0.0.1:${port}/?level=${level}&time=day&season=none&story=0`, { waitUntil: "load" });

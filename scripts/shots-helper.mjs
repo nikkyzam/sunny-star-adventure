@@ -83,16 +83,24 @@ async function partA() {
   check(d.star.clouds.length === 3 && d.star.made >= 6, "three clouds at a time", `${d.star.made} made`);
   // over the sea: a bridge, at player 1's feet; and the star can't fall in
   const hearts = d.hearts;
-  await warp(20.6, 9.0, 1.2);
-  await page.waitForTimeout(500);
-  d = await dbg();
-  const feet = d.py;
-  let bridge = null;
-  for (const key of ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"]) {
-    await page.keyboard.down(key); await page.waitForTimeout(900); await page.keyboard.press("Enter"); await page.waitForTimeout(250); await page.keyboard.up(key);
-    d = await dbg();
-    const last = d.star.clouds[d.star.clouds.length - 1];
-    if (last && last.top < feet + 0.2) { bridge = last; break; }
+  let feet = 0, bridge = null;
+  // (from the end of the dock, and from the beach: out over the water whichever way it is)
+  for (const [x, z] of [[9.4, 17.5], [20.6, 9.0], [3, 16]]) {
+    if (bridge) break;
+    await warp(x, z, 1.4);
+    await page.waitForTimeout(600);
+    for (const key of ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"]) {
+      await page.keyboard.down(key);
+      await until((q) => apart(q) > 3.9, 2500);
+      await page.keyboard.press("Enter");
+      const n = (await dbg()).star.made;
+      await page.waitForTimeout(250);
+      await page.keyboard.up(key);
+      d = await dbg();
+      feet = d.py;
+      const last = d.star.clouds[d.star.clouds.length - 1];
+      if (n && last && last.top < feet + 0.2) { bridge = last; break; }
+    }
   }
   await page.screenshot({ path: shot("bridge") });
   check(!!bridge && d.star.at[1] > feet && d.hearts === hearts, "over the water the cloud is a bridge, level with player 1's feet; the star never falls in", bridge ? `${(bridge.top - feet).toFixed(2)} m` : `no bridge near ${d.px.toFixed(0)}, ${d.pz.toFixed(0)}`);

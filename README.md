@@ -21,14 +21,17 @@ bright worlds, helps the people there, learns Bible verses and brings the lamps 
   game controllers (`src/game/input.ts`, `src/game/gamepad.ts`). For a very young second player there is the
   Helper Star, who flies, can't fall and makes clouds to stand on (`src/game/helperstar.ts`).
 - **Baby Play:** a separate gentle toy for babies and toddlers, with a timer and a lock (`src/baby/`).
+- **For churches and schools:** a printable Leader's Guide of ten sessions (`public/leaders.html`, `leaders-guide.pdf`, made by
+  `scripts/build-leaders.mjs`), each with a link that opens the right place and sets its memory verse.
 - **For grown-ups:** up to four kids per device, a progress page behind a sum, a backup file,
   an optional cloud backup (`src/game/kids.ts`, `src/game/cloud.ts`), verse classes for teachers.
 - **Safe by design:** no accounts, no real names, no typed chat, nothing to buy, ads off,
   King James verses, public-domain songs. The rules are in `public/privacy.html`.
 
 **What is in the box**
+- Quick to start: a first visit downloads about 4 MB and is playable in about 4 seconds on a 10 Mbit/s line.
 - About 51,000 lines of TypeScript (Three.js, React, Vite). No game engine licence to pay.
-- 88 automated tests that play the real game in a browser (`scripts/shots-*.mjs`,
+- 89 automated tests that play the real game in a browser (`scripts/shots-*.mjs`,
   `scripts/playtest-*.mjs`). Each prints PASS or FAIL lines and saves pictures to
   `verification-shots/`.
 - A page for parents that works as a product page, a privacy page, a share-preview picture and

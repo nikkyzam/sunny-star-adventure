@@ -3,6 +3,18 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-29: A Leader's Guide: ten sessions a church can use on Sunday (round 58)
+
+- **Asked for:** "make it ready for sell". The niche is churches, Sunday schools and homeschool families, and what they plan and pay for is lessons. The game had the worlds and the class mode, but a leader still had to work out what to do with them.
+- **The Leader's Guide** (`public/leaders.html`, and `leaders-guide.pdf` to print, one page a session): ten sessions of about forty minutes, for ages 4 to 11. Each has a Bible reading, one idea, a memory verse, a question to begin with, something to play, three questions to talk about, something to do away from the screen, and a prayer. Fifteen minutes of the forty are screen time, on purpose.
+- **One tap opens the right place.** A session's link sets its verse and puts "▶ Start: 🐑 The Lost Sheep" on the title screen's big button (`sessions.ts`, `?go=`). Only names from a fixed list do anything; after the first start, Play is Play again.
+- **Written for a hall with one screen,** because that is what most churches have: two children play while the others cheer, the youngest can be the Helper Star, and it works without internet once it has been opened on that device.
+- The page is made by `scripts/build-leaders.mjs`, which takes the verses from the game's own library and stops if a link would go nowhere.
+- It says a church may print and copy the pages for its own use. That is a permission the owner is giving: change the line if it should be otherwise. **Somebody who teaches children in a church should read the sessions before they are sold.**
+- The grown-ups' progress page now also shows the Creation Book and the party games' gold medals.
+- **Measured, for buyers:** a first visit downloads 4.2 MB and is playable in about 4 seconds on a 10 Mbit/s line (2.4 on a fast one).
+- **Test:** `shots-leaders.mjs` opens all ten links from the page itself and checks that each starts what the guide says, with its verse.
+
 ## 2026-12-29: What a fresh pair of eyes found (round 57)
 
 - **Why:** six rounds of new code in one day, all tested by whoever wrote it. A separate reviewer read all of it without being told what to expect. It found five real bugs, two of them in a child's first few minutes. Each was first reproduced on the live version by a new test, then fixed.

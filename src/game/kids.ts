@@ -30,6 +30,9 @@ export interface KidReport {
   lastPlayed: string;
   minutes: number;
   coins: number;
+  /** Creatures in their Creation Book, and gold medals from the party games. */
+  creatures: number;
+  gold: number;
 }
 
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -71,6 +74,8 @@ export function kidReport(slot: number): KidReport {
     lastPlayed: typeof daily.last === "string" ? daily.last : "",
     minutes: Math.round(num(storage.peek(slot, "playSecs", 0)) / 60),
     coins: bank,
+    creatures: Object.values(storage.peek<Record<string, unknown>>(slot, "creation", {}) ?? {}).filter((v) => num(v) > 0).length,
+    gold: num(storage.peek(slot, "sportsGold", 0)),
   };
 }
 

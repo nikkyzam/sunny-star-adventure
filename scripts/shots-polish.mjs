@@ -103,7 +103,8 @@ try {
   await page.waitForTimeout(1500);
   await page.keyboard.down("KeyA");
   let low = 9;
-  for (let i = 0; i < 16; i++) { await page.waitForTimeout(80); d = await page.evaluate(() => window.__gameDebug()); low = Math.min(low, d.feet[0], d.feet[1]); }
+  // (as far as the flat grass goes, and no farther, however slow the computer is)
+  for (let i = 0; i < 40; i++) { await page.waitForTimeout(60); d = await page.evaluate(() => window.__gameDebug()); if (d.px < -20.5) break; low = Math.min(low, d.feet[0], d.feet[1]); }
   await page.keyboard.up("KeyA");
   check(low > 0.03 && low < 0.11, "walking, each step comes down on the ground", `lowest foot ${low}`);
 

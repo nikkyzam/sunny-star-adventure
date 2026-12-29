@@ -317,6 +317,13 @@ export class Hud {
   setBest(n: number): void {
     el("title-best").textContent = n > 0 ? `Best score: ${n}` : "";
   }
+  /** A leader's link: the big button says what it will start (null: Play, as always). */
+  setSession(s: { icon: string; name: string } | null): void {
+    const b = document.querySelector<HTMLElement>('#ov-title [data-action="play"]');
+    if (!b) return;
+    b.textContent = s ? `▶ Start: ${s.icon} ${s.name}` : "▶ Play";
+    b.classList.toggle("session", s !== null);
+  }
   showContinue(show: boolean, levelName: string): void {
     const b = el("btn-continue");
     b.style.display = show ? "" : "none";

@@ -93,6 +93,10 @@ The game has a verse class mode: a teacher picks the memory verses, starts a cla
 and sees which child has typed which verse from memory (see `parents.html`). That makes it something
 a children's ministry or homeschool co-op can use as curriculum, and those groups pay for curriculum.
 
+- **The Leader's Guide** (`leaders.html`, and `leaders-guide.pdf` to print) is what turns the game into something a
+  children's ministry can plan a term around: ten sessions of about forty minutes, each one tap from the right place in
+  the game. It says a church may print and copy it for its own use; keep or change that line as you sell. Have a
+  children's worker from your church read the sessions before you charge for them.
 - A simple way to sell it: a yearly license per church or group, sold from your own website, with the
   ad-free build. Nothing in the game checks a license yet, so today this would be on trust.
 - Before selling to groups, run your own online-play server (see the checklist above). A class of 12

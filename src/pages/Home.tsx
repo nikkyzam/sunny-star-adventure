@@ -304,6 +304,7 @@ export default function Home() {
               <p className="teach-note">This is the kid who is playing now. For every kid on this device, and for backups, see "Grown-ups: how are the kids doing?" on the title screen.</p>
             </details>
             <h2>Verses to memorize 📖</h2>
+            <p className="tagline"><a className="parents-link" href="leaders.html" target="_blank" rel="noopener">📘 Leader's Guide: ten ready-to-use sessions, each with its verse</a></p>
             <p className="tagline">Pick up to 8 verses. Kids learn them in the verse book and type them from memory to earn coins.</p>
             <h3 className="teach-h">Your verses <span id="teach-count" /></h3>
             <div id="teach-picked" className="teach-picked" />

@@ -48,6 +48,7 @@ import { cloud, backupText, restoreText, showCode, cleanCode } from "./cloud";
 import { StarTrail, type Tile } from "./startrail";
 import { Derby } from "./derby";
 import { HelperStar } from "./helperstar";
+import { sessionFromLink, type Go } from "./sessions";
 import { CreationBook, CREATURES, type CreatureId, type Found } from "./creation";
 import { SportsDay, GAMES, GAME_NAME, GAME_ICON, type Game } from "./sportsday";
 import { Herds, loadCarKit, RIDE_EMOJI } from "./critters";
@@ -194,6 +195,7 @@ declare global {
       derby: (k?: number, s?: number, d?: number) => Record<string, unknown> | null;
       creation: () => Record<string, unknown>;
       helper: () => Record<string, unknown> | null;
+      session: () => string | null;
       groundAt: (x: number, z: number) => number | null;
       solidAt: (x: number, z: number) => number | null;
     };
@@ -682,6 +684,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
   let classHost = false;
   /** Verses from a class link this page was opened with (?class=…). */
   const linkPlan = planFromLink(location.search);
+  /** A leader's link asked for this (sessions.ts): the title screen's big button starts it, the first time. */
+  let askedFor = sessionFromLink(location.search);
+  hud.setSession(askedFor);
   let teachOpen = false;
   let gateFor: "teach" | "progress" = "teach";
   /** Seconds this kid has played (all time, on this device): for the grown-ups' page. */
@@ -4351,8 +4356,12 @@ export function startGame(canvas: HTMLCanvasElement): void {
     audio.sfx("ui");
   }
 
+  /** What to play as soon as they are at the field (a leader's link), instead of showing the list. */
+  let fieldGo: Go | null = null;
   /** Straight to the Sports Field, alone or with a second child. */
   function startSports(two: boolean): void {
+    const go = fieldGo;
+    fieldGo = null;
     startRun(islandLevel(), two);
     if (!sports) return;
     const d = sports.debug() as { sign: number[] };
@@ -4368,7 +4377,13 @@ export function startGame(canvas: HTMLCanvasElement): void {
     stormPending = false;
     storyQueue.length = 0;
     // (a moment to see where they are, then the list of games)
-    window.setTimeout(() => { if (sm.is("playing") && sports && !sports.active && !partyOn() && Math.hypot(players[0].pos.x - d.sign[0], players[0].pos.z - d.sign[2]) < 8) openGames(); }, 900);
+    window.setTimeout(() => { if (sm.is("playing") && sports && !sports.active && !partyOn() && Math.hypot(players[0].pos.x - d.sign[0], players[0].pos.z - d.sign[2]) < 8) {
+      openGames();
+      if (go?.t === "party") startGames([go.game]);
+      else if (go?.t === "mix") startGames();
+      else if (go?.t === "trail") startBoard();
+      else if (go?.t === "derby") startDerby();
+    } }, 900);
   }
 
   function addNewKid(): void {
@@ -4408,6 +4423,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
         line("❤️", `Friends made: ${r.friends}`, r.bestFriends ? `${r.bestFriends} best ${r.bestFriends === 1 ? "friend" : "friends"}` : ""),
         line("💛", `Kind things: ${r.kindDays} kind ${r.kindDays === 1 ? "day" : "days"}, ${r.cheered} cheered up, ${r.letters} thank-you ${r.letters === 1 ? "letter" : "letters"}`),
         line("⭐", `Daily Stars: ${r.dailyStars}`),
+        line("🐾", `Creatures in their Creation Book: ${r.creatures} of ${CREATURES.length}`),
+        line("🏅", `Party games: ${r.gold} gold ${r.gold === 1 ? "medal" : "medals"}`),
       );
       card.append(h, ul);
       if (s > 0 && !r.playing) {
@@ -4610,12 +4627,33 @@ export function startGame(canvas: HTMLCanvasElement): void {
   }
 
   // ── Button / action routing ──────────────────────────────────────────────
+  /** Begin what a leader's link asked for. (Once: after that, Play is Play again.) */
+  function startSession(): void {
+    const go = askedFor?.go;
+    askedFor = null;
+    hud.setSession(null);
+    if (!go) return;
+    if (go.t === "place") route(go.place);
+    else if (go.t === "creation" || go.t === "kind") {
+      startRun(islandLevel(), false);
+      stormPending = false; // (the adventure's own beginning keeps for when they press Play)
+      storyQueue.length = 0;
+      hud.showToast(go.t === "creation"
+        ? "🐾 Walk up to an animal, then stand quite still. What will it teach you?"
+        : "💛 Who needs a friend today? Look for somebody with a little rain cloud, and tap 📅 for today's kindness.");
+    } else {
+      fieldGo = go;
+      openTwo("sports");
+    }
+  }
+
   const route = (a: HudAction): void => {
     switch (a) {
-      case "play": startRun(startLevel(), false); break;
+      case "play": if (askedFor) startSession(); else startRun(startLevel(), false); break;
       case "play2": openTwo("play"); break;
       case "continue": if (sm.is("title")) startRun(unlockedLevel(), false); break;
       case "sports":
+        fieldGo = null;
         openTwo("sports");
         break;
       case "island":
@@ -4746,7 +4784,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   function primaryAction(): void {
     if (sm.is("title")) {
       if (onlineMenuOpen || dressOpen || teachOpen) return; // those screens are waiting on a button, not Space
-      startRun(startLevel(), false);
+      route("play");
     } else if (sm.is("playing")) {
       if (!beacon.active && !storm.active && seek?.phase !== "count") pendingJump = true;
     } else if (sm.is("paused")) {
@@ -9226,6 +9264,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     },
     creation: () => ({ ...creation.debug(), near: creaturesNear(players[0].pos).sort((a, b) => a.d - b.d).slice(0, 5) }),
     helper: () => helper?.debug() ?? null,
+    session: () => askedFor?.name ?? null,
     trail: (cmd?: string, a?: number, b?: string) => {
       // (tests: "ask" the die for a number, "set" what is on a tile)
       if (cmd === "ask" && a !== undefined) starTrail?.ask(a);

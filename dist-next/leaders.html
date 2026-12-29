@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Leader's Guide · Shine Like Stars</title>
+  <meta name="description" content="Ten ready-to-use Bible sessions for Sunday schools, holiday clubs, homeschools and families, each with a memory verse and a place to play in Shine Like Stars." />
+  <!-- made by scripts/build-leaders.mjs: change the words there, not here -->
+  <style>
+    :root { --ink: #3d3560; --soft: #6b6390; --accent: #c2410c; --bg: #fff8ef; --card: #ffffff; --line: #eadff7; }
+    @media (prefers-color-scheme: dark) { :root { --ink: #f2eefc; --soft: #c4bce0; --accent: #ffb37a; --bg: #1d1a2b; --card: #2a2640; --line: #3c3657; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 system-ui, "Segoe UI", sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+    h1 { font-size: 32px; margin: 0 0 4px; }
+    h2 { font-size: 25px; margin: 0 0 4px; }
+    h3 { font-size: 17.5px; margin: 16px 0 3px; }
+    h3 small { font-weight: 600; font-size: 13.5px; color: var(--soft); margin-left: 6px; }
+    p { margin: 4px 0; } ol, ul { margin: 4px 0; padding-left: 24px; } li { margin: 3px 0; }
+    .sub { color: var(--soft); margin: 0 0 18px; }
+    .card, .session { background: var(--card); border: 2px solid var(--line); border-radius: 18px; padding: 18px 22px; margin: 16px 0; }
+    .kicker { font-size: 13.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); margin: 0; }
+    .idea { font-size: 18.5px; font-weight: 700; }
+    dl { display: grid; grid-template-columns: 66px 1fr; gap: 3px 10px; margin: 10px 0; }
+    dt { font-weight: 800; color: var(--soft); } dd { margin: 0; }
+    .verse { font-weight: 700; } .pray { font-style: italic; }
+    a { color: var(--accent); font-weight: 700; }
+    .btn { display: inline-block; text-decoration: none; font-weight: 800; font-size: 17px; padding: 9px 20px; border-radius: 999px; color: #5a3500; background: linear-gradient(180deg, #ffd93d, #ffb347); border: 3px solid #fff; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.16); cursor: pointer; font-family: inherit; }
+    .addr { display: none; }
+    .toc { columns: 2; padding-left: 22px; } @media (max-width: 520px) { .toc { columns: 1; } }
+    @media print {
+      :root { --ink: #000; --soft: #444; --accent: #000; --bg: #fff; --card: #fff; --line: #bbb; }
+      body { font-size: 11.6pt; line-height: 1.42; } main { max-width: none; padding: 0; }
+      .noprint, .btn { display: none; }
+      .card, .session { border: none; padding: 0; margin: 0; border-radius: 0; }
+      .session { break-before: page; } h3 { break-after: avoid; } p, li { orphans: 3; widows: 3; }
+      .addr { display: inline; font-size: 9.5pt; word-break: break-all; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Leader's Guide</h1>
+  <p class="sub">Ten ready-to-use sessions for Sunday schools, holiday clubs, homeschools and families, for ages 4 to 11. Each takes about forty minutes: fifteen of them playing, the rest talking, moving and praying together.</p>
+  <p class="noprint"><button class="btn" type="button" id="print">🖨️ Print the guide</button> &nbsp; <a href="leaders-guide.pdf">or open it as a PDF</a></p>
+
+  <div class="card">
+    <h2>Before you begin</h2>
+    <ul>
+      <li><strong>One screen or many.</strong> The game runs in a web browser on a tablet, a phone or a computer. With one screen, two children play at a time while the others cheer and help; swap every few minutes. On a big screen, game controllers or a keyboard work well.</li>
+      <li><strong>The link does the setting up.</strong> Each session's button opens the right place and sets its memory verse. Children press ▶ Start. They can say the verse from memory in the game: tap 📖 at the top.</li>
+      <li><strong>No internet in the hall?</strong> Open the session's link once beforehand on the same device, press Start and look round. After that it works without the internet. (Playing together on separate devices does need it.)</li>
+      <li><strong>A room for the whole class.</strong> On the title screen, "Teachers &amp; parents: pick the verses" makes a room with a code, where you can see which verse each child has typed from memory. Children appear under made-up nicknames, never their own names.</li>
+      <li><strong>Mixed ages.</strong> Choose 👥 2 Players and let the youngest be the Helper Star, who flies, can't fall, and makes clouds for the bigger child to stand on.</li>
+      <li><strong>Safe by design.</strong> No accounts, no typed chat and nothing to buy. Read more on the <a href="parents.html">page for parents</a>.</li>
+      <li><strong>Your Bible, your words.</strong> The verses here are from the King James Version, as in the game. Use the translation your church prefers for reading aloud, and change anything to suit your children.</li>
+    </ul>
+    <p>You may print and copy these pages for your own church, school or family.</p>
+  </div>
+
+  <div class="card noprint">
+    <h2>The ten sessions</h2>
+    <ol class="toc">
+      <li><a href="#s1">🐾 God made everything</a></li>
+      <li><a href="#s2">🐑 The lost sheep</a></li>
+      <li><a href="#s3">🪔 Shine together</a></li>
+      <li><a href="#s4">🌈 Noah: God keeps his promises</a></li>
+      <li><a href="#s5">🐋 Jonah: a second chance</a></li>
+      <li><a href="#s6">🪨 David: God is with you</a></li>
+      <li><a href="#s7">🏅 Run with patience</a></li>
+      <li><a href="#s8">🌟 A lamp to my feet</a></li>
+      <li><a href="#s9">💛 Kind one to another</a></li>
+      <li><a href="#s10">⭐ Unto you is born a Saviour</a></li>
+    </ol>
+  </div>
+
+  <section class="session" id="s1">
+    <p class="kicker">Session 1</p>
+    <h2>🐾 God made everything</h2>
+    <p class="idea">God made every creature, and he is pleased with what he made. We can learn from them if we look quietly.</p>
+    <dl>
+      <dt>Read</dt><dd>Genesis 1:20–25 and 1:31</dd>
+      <dt>Learn</dt><dd class="verse">“In the beginning God created the heaven and the earth.” (Genesis 1:1)</dd>
+      <dt>Bring</dt><dd>Paper and crayons. Something from outdoors to pass round: a leaf, a feather, a shell.</dd>
+    </dl>
+    <p class="go"><a class="btn" href="./?go=creation&amp;class=eyJwIjpbMF0sIm8iOltdfQ">▶ Open session 1</a> <span class="addr" data-link="./?go=creation&amp;class=eyJwIjpbMF0sIm8iOltdfQ"></span></p>
+    <h3>1 · Gather <small>5 minutes</small></h3>
+    <p>Pass the leaf or feather round. What is the smallest thing you can see on it? Which animal would you most like to meet, and why?</p>
+    <h3>2 · Read together <small>5 minutes</small></h3>
+    <p>Read Genesis 1:20–25 and 1:31 from your own Bible. Then say the memory verse together twice.</p>
+    <h3>3 · Play <small>15 minutes</small></h3>
+    <ol><li>Open the link and press Start. You are on Adventure Island.</li><li>Walk up to an animal and stand quite still. It gets curious, comes over, and teaches you its secret.</li><li>Do something kind for it: feed it, pat it, or go for a ride.</li><li>Tap 🐾 at the top to see your Creation Book. Aim for three creatures each.</li></ol>
+    <h3>4 · Talk <small>5 minutes</small></h3>
+    <ul><li>Why did the animal come closer only when you stood still?</li><li>What did a creature teach you that you didn't know?</li><li>God looked at everything he had made. What did he think of it? What does he think of you?</li></ul>
+    <h3>5 · Do <small>10 minutes, no screens</small></h3>
+    <p>Go outside, or to a window, for five minutes without talking. Then draw one creature you saw or heard, and write one thing it does.</p>
+    <h3>6 · Pray <small>2 minutes</small></h3>
+    <p class="pray">Thank you, God, for every creature, and for making me. Help me to look carefully at what you have made. Amen.</p>
+  </section>
+  <section class="session" id="s2">
+    <p class="kicker">Session 2</p>
+    <h2>🐑 The lost sheep</h2>
+    <p class="idea">Jesus is the good shepherd. He looks for each one who is lost, and he is glad when they are found.</p>
+    <dl>
+      <dt>Read</dt><dd>Luke 15:3–7</dd>
+      <dt>Learn</dt><dd class="verse">“I am the good shepherd: the good shepherd giveth his life for the sheep.” (John 10:11)</dd>
+      <dt>Bring</dt><dd>A soft toy sheep, or a sheep cut out of card.</dd>
+    </dl>
+    <p class="go"><a class="btn" href="./?go=sheep&amp;class=eyJwIjpbNzFdLCJvIjpbXX0">▶ Open session 2</a> <span class="addr" data-link="./?go=sheep&amp;class=eyJwIjpbNzFdLCJvIjpbXX0"></span></p>
+    <h3>1 · Gather <small>5 minutes</small></h3>
+    <p>Have you ever been lost, or lost something you loved? How did it feel when you were found, or found it?</p>
+    <h3>2 · Read together <small>5 minutes</small></h3>
+    <p>Read Luke 15:3–7 from your own Bible. Then say the memory verse together twice.</p>
+    <h3>3 · Play <small>15 minutes</small></h3>
+    <ol><li>Open the link, press Start, and choose who is playing.</li><li>Touch a lamb and it follows you. Lead it home to your own fold, two at a time.</li><li>If there is time: on Adventure Island, find Shepherd Sam near the start. Some of his lambs are missing.</li></ol>
+    <h3>4 · Talk <small>5 minutes</small></h3>
+    <ul><li>The shepherd had ninety-nine safe sheep. Why did he go after just one?</li><li>How did the lambs know which way to go?</li><li>Who do you know who might feel left out? What could you do this week?</li></ul>
+    <h3>5 · Do <small>10 minutes, no screens</small></h3>
+    <p>Hide the sheep in the room while one child waits outside. The others call out "warmer" and "colder" until it is found, and then everybody cheers. Take turns.</p>
+    <h3>6 · Pray <small>2 minutes</small></h3>
+    <p class="pray">Lord Jesus, thank you for being my good shepherd. Thank you for looking for me. Help me to look out for others. Amen.</p>
+  </section>
+  <section class="session" id="s3">
+    <p class="kicker">Session 3</p>
+    <h2>🪔 Shine together</h2>
+    <p class="idea">We shine for Jesus by the good things we do, and we shine best together.</p>
+    <dl>
+      <dt>Read</dt><dd>Matthew 5:14–16</dd>
+      <dt>Learn</dt><dd class="verse">“Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven.” (Matthew 5:16)</dd>
+      <dt>Bring</dt><dd>A torch, or a battery candle. (No real flames.)</dd>
+    </dl>
+    <p class="go"><a class="btn" href="./?go=lamp&amp;class=eyJwIjpbNTNdLCJvIjpbXX0">▶ Open session 3</a> <span class="addr" data-link="./?go=lamp&amp;class=eyJwIjpbNTNdLCJvIjpbXX0"></span></p>
+    <h3>1 · Gather <small>5 minutes</small></h3>
+    <p>Turn the lights down for a moment and switch on the torch. What can you see now that you couldn't before? Where would you put a lamp so that everybody could use it?</p>
+    <h3>2 · Read together <small>5 minutes</small></h3>
+    <p>Read Matthew 5:14–16 from your own Bible. Then say the memory verse together twice.</p>
+    <h3>3 · Play <small>15 minutes</small></h3>
+    <ol><li>Open the link, press Start, and choose who is playing.</li><li>You are all one team, with one lamp. The flame sinks if you hold it too long, so run to a friend and pass it on.</li><li>Light all eight lamp posts. Everybody wins together, so play it again and try to be quicker as a team.</li></ol>
+    <h3>4 · Talk <small>5 minutes</small></h3>
+    <ul><li>What happened when somebody kept the lamp to themselves?</li><li>Jesus said people should see our good works and praise whom?</li><li>Name one kind thing somebody here did this week.</li></ul>
+    <h3>5 · Do <small>10 minutes, no screens</small></h3>
+    <p>Sit in a circle and pass the torch round. Whoever holds it says one way to be a light at home or at school, then passes it on.</p>
+    <h3>6 · Pray <small>2 minutes</small></h3>
+    <p class="pray">Father, help us to shine for you by being kind, honest and helpful, so that people see how good you are. Amen.</p>
+  </section>
+  <section class="session" id="s4">
+    <p class="kicker">Session 4</p>
+    <h2>🌈 Noah: God keeps his promises</h2>
+    <p class="idea">Noah trusted God and did what he said. God kept Noah safe, and he always keeps his promises.</p>
+    <dl>
+      <dt>Read</dt><dd>Genesis 6:13–22 and 9:8–16</dd>
+      <dt>Learn</dt><dd class="verse">“O give thanks unto the LORD; for he is good: for his mercy endureth for ever.” (Psalm 136:1)</dd>
+      <dt>Bring</dt><dd>Seven colours of paper strips or wool.</dd>
+    </dl>
+    <p class="go"><a class="btn" href="./?go=ark&amp;class=eyJwIjpbNV0sIm8iOltdfQ">▶ Open session 4</a> <span class="addr" data-link="./?go=ark&amp;class=eyJwIjpbNV0sIm8iOltdfQ"></span></p>
+    <h3>1 · Gather <small>5 minutes</small></h3>
+    <p>What is a promise? Has anybody ever kept a promise to you? How did it feel to wait for it?</p>
+    <h3>2 · Read together <small>5 minutes</small></h3>
+    <p>Read Genesis 6:13–22 and 9:8–16 from your own Bible. Then say the memory verse together twice.</p>
+    <h3>3 · Play <small>15 minutes</small></h3>
+    <ol><li>Open the link and press Start. Find Noah beside the ark and talk to him: the animals need your help.</li><li>Then talk to his son Shem. Three doves have flown off: Olive, Pearl and Sky. Follow the white feathers.</li><li>Listen to what the people in each place say. They are telling the story.</li></ol>
+    <h3>4 · Talk <small>5 minutes</small></h3>
+    <ul><li>It wasn't raining when Noah began to build. Why did he do it?</li><li>What did the dove bring back, and what did it tell Noah?</li><li>What does the rainbow remind us of?</li></ul>
+    <h3>5 · Do <small>10 minutes, no screens</small></h3>
+    <p>Make a rainbow together from the paper or wool. On each colour, write or draw something you can thank God for.</p>
+    <h3>6 · Pray <small>2 minutes</small></h3>
+    <p class="pray">Thank you, God, that you never break a promise. Help me to trust you, even when I have to wait. Amen.</p>
+  </section>
+  <section class="session" id="s5">
+    <p class="kicker">Session 5</p>
+    <h2>🐋 Jonah: a second chance</h2>
+    <p class="idea">Jonah ran away, and God gave him a second chance. God forgives us when we say sorry.</p>
+    <dl>
+      <dt>Read</dt><dd>Jonah 1–3 (or read chapter 3 and tell the rest)</dd>
+      <dt>Learn</dt><dd class="verse">“If we confess our sins, he is faithful and just to forgive us our sins, and to cleanse us from all unrighteousness.” (1 John 1:9)</dd>
+      <dt>Bring</dt><dd>A blue blanket or sheet for the sea.</dd>
+    </dl>
+    <p class="go"><a class="btn" href="./?go=jonah&amp;class=eyJwIjpbNzVdLCJvIjpbXX0">▶ Open session 5</a> <span class="addr" data-link="./?go=jonah&amp;class=eyJwIjpbNzVdLCJvIjpbXX0"></span></p>
+    <h3>1 · Gather <small>5 minutes</small></h3>
+    <p>Have you ever been asked to do something, and done the opposite? What happened next?</p>
+    <h3>2 · Read together <small>5 minutes</small></h3>
+    <p>Read Jonah 1–3 (or read chapter 3 and tell the rest) from your own Bible. Then say the memory verse together twice.</p>
+    <h3>3 · Play <small>15 minutes</small></h3>
+    <ol><li>Open the link and press Start. Talk to Jonah by the dock.</li><li>Take the boat and follow the beam: past the big fish, to Nineveh, and tell the people what God says.</li><li>Back in Joppa, Sailor Sam has lost three crates of cargo in the storm. Help him find them.</li></ol>
+    <h3>4 · Talk <small>5 minutes</small></h3>
+    <ul><li>Why do you think Jonah ran away?</li><li>What did God do when the people of Nineveh said sorry?</li><li>Is there anybody you need to say sorry to?</li></ul>
+    <h3>5 · Do <small>10 minutes, no screens</small></h3>
+    <p>Act the story with the blanket as the sea: one child is Jonah, some shake the waves, and the rest are Nineveh. Swap parts and do it again.</p>
+    <h3>6 · Pray <small>2 minutes</small></h3>
+    <p class="pray">Dear God, I am sorry for the times I go my own way. Thank you for forgiving me and giving me another chance. Amen.</p>
+  </section>
+  <section class="session" id="s6">
+    <p class="kicker">Session 6</p>
+    <h2>🪨 David: God is with you</h2>
+    <p class="idea">David was small, but he trusted a very big God. We can trust God when we are afraid.</p>
+    <dl>
+      <dt>Read</dt><dd>1 Samuel 17:32–50</dd>
+      <dt>Learn</dt><dd class="verse">“What time I am afraid, I will trust in thee.” (Psalm 56:3)</dd>
+      <dt>Bring</dt><dd>Five smooth stones, and pens that write on stone.</dd>
+    </dl>
+    <p class="go"><a class="btn" href="./?go=david&amp;class=eyJwIjpbMl0sIm8iOltdfQ">▶ Open session 6</a> <span class="addr" data-link="./?go=david&amp;class=eyJwIjpbMl0sIm8iOltdfQ"></span></p>
+    <h3>1 · Gather <small>5 minutes</small></h3>
+    <p>What makes you feel small or afraid? (Leaders go first.)</p>
+    <h3>2 · Read together <small>5 minutes</small></h3>
+    <p>Read 1 Samuel 17:32–50 from your own Bible. Then say the memory verse together twice.</p>
+    <h3>3 · Play <small>15 minutes</small></h3>
+    <ol><li>Open the link and press Start. Find David in the valley.</li><li>Pick up five smooth stones from the brook, then go and stand before Goliath. (The giant simply falls over: nothing frightening is shown.)</li><li>Then find Jesse. Three of David's sheep have wandered off.</li></ol>
+    <h3>4 · Talk <small>5 minutes</small></h3>
+    <ul><li>What was everybody else looking at? What was David thinking about?</li><li>How had God helped David before, when he looked after the sheep?</li><li>What can you say to God the next time you are afraid?</li></ul>
+    <h3>5 · Do <small>10 minutes, no screens</small></h3>
+    <p>Write one word from the memory verse on each stone, or draw a picture of it. Keep one in your pocket this week.</p>
+    <h3>6 · Pray <small>2 minutes</small></h3>
+    <p class="pray">Lord God, when I am afraid, help me to trust in you. Thank you that you are always with me. Amen.</p>
+  </section>
+  <section class="session" id="s7">
+    <p class="kicker">Session 7</p>
+    <h2>🏅 Run with patience</h2>
+    <p class="idea">Following Jesus is like a long race. We keep going, we look to him, and we cheer for each other.</p>
+    <dl>
+      <dt>Read</dt><dd>Hebrews 12:1–2</dd>
+      <dt>Learn</dt><dd class="verse">“I can do all things through Christ which strengtheneth me.” (Philippians 4:13)</dd>
+      <dt>Bring</dt><dd>Space to move. Spoons, and small balls or potatoes.</dd>
+    </dl>
+    <p class="go"><a class="btn" href="./?go=sports&amp;class=eyJwIjpbOF0sIm8iOltdfQ">▶ Open session 7</a> <span class="addr" data-link="./?go=sports&amp;class=eyJwIjpbOF0sIm8iOltdfQ"></span></p>
+    <h3>1 · Gather <small>5 minutes</small></h3>
+    <p>What have you kept trying at, even though it was hard?</p>
+    <h3>2 · Read together <small>5 minutes</small></h3>
+    <p>Read Hebrews 12:1–2 from your own Bible. Then say the memory verse together twice.</p>
+    <h3>3 · Play <small>15 minutes</small></h3>
+    <ol><li>Open the link, press Start, and choose who is playing. Two at a time works well: one device, a side each.</li><li>Sports Day is three surprise games. Everybody who is waiting is a cheering crowd.</li><li>Swap players after each Sports Day, so that all have a turn.</li></ol>
+    <h3>4 · Talk <small>5 minutes</small></h3>
+    <ul><li>How did it feel when people cheered for you?</li><li>What makes you want to give up? What helps you to keep going?</li><li>Who is the one we should look to in this race?</li></ul>
+    <h3>5 · Do <small>10 minutes, no screens</small></h3>
+    <p>Run your own egg and spoon race with the spoons and balls. Nobody is out: when it falls, pick it up and carry on, and the others cheer.</p>
+    <h3>6 · Pray <small>2 minutes</small></h3>
+    <p class="pray">Lord Jesus, help me to keep going when it is hard, and to cheer for others. Amen.</p>
+  </section>
+  <section class="session" id="s8">
+    <p class="kicker">Session 8</p>
+    <h2>🌟 A lamp to my feet</h2>
+    <p class="idea">God's word shows us the way, one step at a time.</p>
+    <dl>
+      <dt>Read</dt><dd>Psalm 119:105 and Proverbs 3:5–6</dd>
+      <dt>Learn</dt><dd class="verse">“Thy word is a lamp unto my feet, and a light unto my path.” (Psalm 119:105)</dd>
+      <dt>Bring</dt><dd>A blindfold (or closed eyes), and some chairs.</dd>
+    </dl>
+    <p class="go"><a class="btn" href="./?go=trail&amp;class=eyJwIjpbN10sIm8iOltdfQ">▶ Open session 8</a> <span class="addr" data-link="./?go=trail&amp;class=eyJwIjpbN10sIm8iOltdfQ"></span></p>
+    <h3>1 · Gather <small>5 minutes</small></h3>
+    <p>How do you find your way in the dark? Do you need to see the whole way, or only the next step?</p>
+    <h3>2 · Read together <small>5 minutes</small></h3>
+    <p>Read Psalm 119:105 and Proverbs 3:5–6 from your own Bible. Then say the memory verse together twice.</p>
+    <h3>3 · Play <small>15 minutes</small></h3>
+    <ol><li>Open the link, press Start, and choose who is playing.</li><li>Throw the die and hop up the hill to the great star. Little lamps light up along the way.</li><li>Watch for the pink kindness tiles: you and whoever is farthest behind go on together. (A whole game takes about ten minutes.)</li></ol>
+    <h3>4 · Talk <small>5 minutes</small></h3>
+    <ul><li>What did the kindness tiles do? How is that like the way God wants us to treat each other?</li><li>The psalm says God's word is a lamp. What does it show us?</li><li>When do you hear or read God's word?</li></ul>
+    <h3>5 · Do <small>10 minutes, no screens</small></h3>
+    <p>Set out the chairs as an obstacle path. One child closes their eyes, and a partner guides them through with words only. Then swap.</p>
+    <h3>6 · Pray <small>2 minutes</small></h3>
+    <p class="pray">Thank you, God, for your word. Help me to listen to it and to take the next step with you. Amen.</p>
+  </section>
+  <section class="session" id="s9">
+    <p class="kicker">Session 9</p>
+    <h2>💛 Kind one to another</h2>
+    <p class="idea">A good neighbour stops, sees who needs help, and does something about it.</p>
+    <dl>
+      <dt>Read</dt><dd>Luke 10:30–37</dd>
+      <dt>Learn</dt><dd class="verse">“And be ye kind one to another.” (Ephesians 4:32)</dd>
+      <dt>Bring</dt><dd>Paper hearts, and pens.</dd>
+    </dl>
+    <p class="go"><a class="btn" href="./?go=kindness&amp;class=eyJwIjpbNF0sIm8iOltdfQ">▶ Open session 9</a> <span class="addr" data-link="./?go=kindness&amp;class=eyJwIjpbNF0sIm8iOltdfQ"></span></p>
+    <h3>1 · Gather <small>5 minutes</small></h3>
+    <p>Who has been kind to you this week? What did they do?</p>
+    <h3>2 · Read together <small>5 minutes</small></h3>
+    <p>Read Luke 10:30–37 from your own Bible. Then say the memory verse together twice.</p>
+    <h3>3 · Play <small>15 minutes</small></h3>
+    <ol><li>Open the link and press Start. You are on Adventure Island, and somebody there may need a friend.</li><li>Look for a villager with a little rain cloud over them, and cheer them up.</li><li>Tap 📅 at the top. Beside today's three challenges is today's kindness. Can you do it?</li></ol>
+    <h3>4 · Talk <small>5 minutes</small></h3>
+    <ul><li>Two people walked past the hurt man. Why might they not have stopped?</li><li>How did you know that somebody on the island was sad? How can you tell in real life?</li><li>What is one kind thing you could do before bedtime?</li></ul>
+    <h3>5 · Do <small>10 minutes, no screens</small></h3>
+    <p>Write or draw a kind message on a paper heart for somebody who isn't here today. Deliver it this week.</p>
+    <h3>6 · Pray <small>2 minutes</small></h3>
+    <p class="pray">Father, open my eyes to see who needs a friend, and help me to be one. Amen.</p>
+  </section>
+  <section class="session" id="s10">
+    <p class="kicker">Session 10</p>
+    <h2>⭐ Unto you is born a Saviour</h2>
+    <p class="idea">God gave us the greatest gift of all: his Son, Jesus.</p>
+    <dl>
+      <dt>Read</dt><dd>Luke 2:1–20 and Matthew 2:1–11</dd>
+      <dt>Learn</dt><dd class="verse">“For unto you is born this day in the city of David a Saviour, which is Christ the Lord.” (Luke 2:11)</dd>
+      <dt>Bring</dt><dd>Three small boxes to be the gifts, and a star.</dd>
+    </dl>
+    <p class="go"><a class="btn" href="./?go=christmas&amp;class=eyJwIjpbNzJdLCJvIjpbXX0">▶ Open session 10</a> <span class="addr" data-link="./?go=christmas&amp;class=eyJwIjpbNzJdLCJvIjpbXX0"></span></p>
+    <h3>1 · Gather <small>5 minutes</small></h3>
+    <p>What is the best present you have ever given to somebody else?</p>
+    <h3>2 · Read together <small>5 minutes</small></h3>
+    <p>Read Luke 2:1–20 and Matthew 2:1–11 from your own Bible. Then say the memory verse together twice.</p>
+    <h3>3 · Play <small>15 minutes</small></h3>
+    <ol><li>Open the link and press Start. It is night in Bethlehem: follow the star to the stable.</li><li>The Wise Men need help. Their gold, frankincense and myrrh were lost on the way.</li><li>Find out what each person has to say about the baby.</li></ol>
+    <h3>4 · Talk <small>5 minutes</small></h3>
+    <ul><li>Who heard the news first? Why do you think God chose shepherds?</li><li>What did each of the three gifts look like?</li><li>What could you give to Jesus?</li></ul>
+    <h3>5 · Do <small>10 minutes, no screens</small></h3>
+    <p>Hide the three boxes and the star. Whoever finds the star leads the group to each gift. Finish round the crib or a picture of it, and sing a carol together.</p>
+    <h3>6 · Pray <small>2 minutes</small></h3>
+    <p class="pray">Thank you, God, for Jesus. Help me to keep him at the middle of Christmas, and of every day. Amen.</p>
+  </section>
+
+  <p class="noprint"><a href="parents.html">← The page for parents</a> · <a href="./">Play the game</a></p>
+</main>
+<script>
+  document.getElementById("print").addEventListener("click", () => window.print());
+  // (on paper there is nothing to tap: the whole address is printed instead)
+  document.querySelectorAll(".addr").forEach((e) => { e.textContent = new URL(e.dataset.link, location.href).href; });
+</script>
+</body>
+</html>
