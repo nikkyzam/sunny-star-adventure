@@ -394,7 +394,7 @@ export class Derby {
       const wide = t.kind === "log" ? 1.75 : t.kind === "star" ? 1.0 : t.kind === "wind" ? 1.35 : 1.35;
       if (Math.abs(t.d - c.d) > wide) continue;
       if (t.kind === "star") {
-        if (!kid) continue; // (left for the children)
+        if (!kid || this.finished.includes(i)) continue; // (left for the children; and the race is run at the line)
         t.gone = 9; t.mesh.visible = false; c.stars++;
         this.ctx.sfx("star");
         this.ctx.burst(c.pos.x, c.pos.y + 1.2, c.pos.z, 0xffd23d, 8);

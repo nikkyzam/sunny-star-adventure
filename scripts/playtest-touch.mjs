@@ -34,7 +34,7 @@ const port = server.address().port;
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
-  args: ["--no-sandbox", "--disable-gpu-sandbox", "--use-gl=swiftshader"],
+  args: ["--no-sandbox", "--use-angle=metal", "--enable-gpu"],
 });
 
 let failures = 0;
