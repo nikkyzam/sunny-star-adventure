@@ -43,6 +43,7 @@ import { loadHumanKit, gaitInfo, gaitTrace } from "./humans";
 import { kidSlots, kidReport, addKid, switchKid, removeKid, timeText } from "./kids";
 import { MAX_KIDS as DEVICE_KIDS } from "./storage";
 import { cloud, backupText, restoreText, showCode, cleanCode } from "./cloud";
+import { SportsDay } from "./sportsday";
 import { Herds, loadCarKit, RIDE_EMOJI } from "./critters";
 import { PhotoMode } from "./photo";
 import { PaintPad } from "./paint";
@@ -180,6 +181,7 @@ declare global {
       warp: (x: number, z: number, y?: number) => void;
       /** Test hook: park the car somewhere else. */
       placeCar: (x: number, z: number, heading: number) => void;
+      sports: (land?: number) => Record<string, unknown> | null;
       groundAt: (x: number, z: number) => number | null;
       solidAt: (x: number, z: number) => number | null;
     };
@@ -846,6 +848,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
       { icon: "💌", n: letters.filter((l) => l.reply).length, label: "letters answered" },
       { icon: "😊", n: favKnown().length, label: "favourite things" },
       { icon: "🤗", n: storage.get<number>("cheeredUp", 0), label: "cheered up" },
+      { icon: "🏅", n: storage.get<number>("sportsDays", 0), label: storage.get<number>("sportsDays", 0) === 1 ? "sports day" : "sports days" },
+      { icon: "🥇", n: storage.get<number>("sportsGold", 0), label: "gold medals" },
       { icon: "💛", n: storage.get<{ kinds?: number }>("dailyChallenge", {}).kinds ?? 0, label: "kind days" },
       { icon: "⛵", n: n("beaconTotal"), label: "boats home" },
       { icon: "🧰", n: jobsDone, label: "jobs done" },
@@ -1084,6 +1088,46 @@ export function startGame(canvas: HTMLCanvasElement): void {
   }
   /** Can this kindness be done here today? (A pet for tricks; someone whose favourite thing is still a secret.) */
   let heroWaveT = 1.5;
+  // ── Sports Day (sportsday.ts): three party games on the Sports Field ──
+  let sports: SportsDay | null = null;
+  function makeSports(): void {
+    const at = world.def.sportsField;
+    if (!at) return;
+    const looks = [
+      { body: 0, outfit: 2, skin: 3, hair: 6, hairColor: 1, glasses: 0, clothes: 2 },
+      { body: 1, outfit: 3, skin: 1, hair: 0, hairColor: 2, glasses: 0, clothes: 2 },
+      { body: 0, outfit: 5, skin: 0, hair: 5, hairColor: 3, glasses: 0, clothes: 2 },
+    ];
+    sports = new SportsDay({
+      scene,
+      ground: (x, z) => world.groundAt(x, z, 3)?.y ?? 0.3,
+      kid: () => players[0],
+      makeRival: (i) => { const p = new Player(lookOf(safeLook(looks[i]))); p.setHat(13); return p; },
+      say: (text) => hud.showToast(text),
+      big: (text, small) => hud.showSeek(text, small ?? "", true),
+      sfx: (id) => audio.sfx(id),
+      burst: (x, y, z, color, n = 16) => particles.burst(x, y, z, color, n, 4, 0.9, 5),
+      done: (place, places) => {
+        // everyone gets a ribbon; the first Sports Day of the day pays best
+        const day = new Date().toDateString();
+        const first = storage.get<string>("sportsDay", "") !== day;
+        storage.set("sportsDay", day);
+        const coins = first ? [20, 15, 12, 10][place - 1] : 3;
+        earn(coins);
+        hud.setCoins(bank);
+        storage.set("sportsDays", storage.get<number>("sportsDays", 0) + 1);
+        const gold = places.filter((p) => p === 1).length + (place === 1 ? 1 : 0);
+        if (gold) storage.set("sportsGold", storage.get<number>("sportsGold", 0) + gold);
+        if (pet.active) pet.cheer();
+        players[0].feel("happy", 6);
+        const medal = ["🥇", "🥈", "🥉", "🎗️"][place - 1];
+        window.setTimeout(() => {
+          if (sm.state !== "playing") return;
+          hud.showToast(`${medal} Sports Day: ${place === 1 ? "you are the champion!" : place === 4 ? "you did your best, and that is what counts!" : `${["", "second", "third"][place - 1]} place. Well played!`} +${coins} coins${first ? "" : " (the big prize is once a day)"} "So run, that ye may obtain." (1 Corinthians 9:24)`);
+        }, 3200);
+      },
+    }, at[0], at[1]);
+  }
   function kindnessCan(id: Kindness["id"]): boolean {
     if (id === "trick") return profile.pet > 0;
     if (id === "fav") { const known = favKnown(); return npcs.items.some((n) => !known.includes(n.def.name)); }
@@ -1639,6 +1683,16 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (p.riding) continue;
       const q = quests.actionNear(p.pos);
       if (q) return { kid: p, icon: q.icon, label: q.label, go: () => questEvents(q.act()) };
+    }
+    {
+      // the Sports Field's sign: start Sports Day (one child at a time)
+      const p = players[0];
+      if (sports && !sports.active && !p.riding && sports.atSign(p.pos)) {
+        return { kid: p, icon: "🏅", label: "Start Sports Day", go: () => {
+          if (players.length > 1 || net) { hud.showToast("🏅 Sports Day is for one player at a time for now."); return; }
+          sports?.start();
+        } };
+      }
     }
     {
       // at the top of the lighthouse, once it shines again: work the great lamp
@@ -3156,6 +3210,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
   function loadLevel(i: number): void {
     batcher.clear(); // (the new level gets its own batches once it settles)
     clearSad();
+    sports?.dispose();
+    sports = null;
     paradeHome();
     greeted.clear();
     if (beacon.active) stopBeacon(); // (before the new level sets its own sky and fog)
@@ -3324,6 +3380,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
     if (humansPending) swapInHumans();
     npcs.build(world.def.npcs ?? [], world.def.spawn, storage.get<string[]>("friends", []), storage.get<string[]>("bestFriends", []));
+    makeSports();
     pickBirthday();
     jobs.clear();
     hud.setJob(null);
@@ -4149,6 +4206,18 @@ export function startGame(canvas: HTMLCanvasElement): void {
       case "play": startRun(startLevel(), false); break;
       case "play2": startRun(startLevel(), true); break;
       case "continue": if (sm.is("title")) startRun(unlockedLevel(), false); break;
+      case "sports":
+        // straight to the Sports Field
+        if (!sm.is("title")) break;
+        startRun(islandLevel(), false);
+        if (sports) {
+          const d = sports.debug() as { sign: number[] };
+          players[0].respawn(d.sign[0] + 2.2, world.groundAt(d.sign[0] + 2.2, d.sign[2], 3)?.y ?? 0, d.sign[2]);
+          players[0].facing = -Math.PI / 2;
+          players[0].group.rotation.y = -Math.PI / 2;
+          hud.showToast("🏅 The Sports Field! Walk up to the sign and press E (or tap the button) to start Sports Day.");
+        }
+        break;
       case "island":
         if (!sm.is("title")) break;
         startRun(islandLevel(), false);
@@ -7263,6 +7332,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     updateBalloons();
     updateMail();
     updateSad(dt);
+    sports?.update(dt);
     // time played (kept every 20 s; a long pause between frames counts as one second at most)
     playSecs += Math.min(dt, 1);
     if ((playSaveT += dt) >= 20) { playSaveT = 0; storage.set("playSecs", Math.round(playSecs)); }
@@ -8641,6 +8711,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     /** Where a point `da` round from the beam lands across the screen (-1 left … 1 right). */
     // (tests: villagers who follow, help and make friends; "hurt" takes two hearts away)
     /** Test helper: could a villager walk straight from a to b ([x, y, z])? */
+    sports: (land?: number) => { if (typeof land === "number") sports?.testLand(land); return sports?.debug() ?? null; },
     canWalk: (a: number[], b: number[]) => !!lineOver(new THREE.Vector3(a[0], a[1], a[2]), new THREE.Vector3(b[0], b[1], b[2]), groundOrNull, stepOk),
     village: (cmd: string | null) => {
       if (cmd === "hurt") { hearts = Math.max(1, hearts - 2); heartGiftAt = -99; hud.setHearts(hearts, maxHearts); }

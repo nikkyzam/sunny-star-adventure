@@ -265,6 +265,8 @@ export interface LevelDef {
   snowCorner?: [number, number];
   /** A football goal: x, z of the middle of its goal line (it opens toward +x; add a ball on its penalty spot, 5.5 m out). */
   goal?: [number, number];
+  /** The Sports Field (sportsday.ts): the middle of it, x and z. */
+  sportsField?: [number, number];
   /** A skittles alley along x: the skittles' end x0, the ball's end x1, and z (add a ball at x1). */
   skittles?: [number, number, number];
   /** A kennel with a basket of sticks for playing fetch: x, z (its door faces -x). */
@@ -1118,6 +1120,7 @@ const ADVENTURE_ISLAND: LevelDef = {
   snowCorner: [-73, -73],
   // a football goal and a skittles alley on the meadow by the start (their balls are in props)
   goal: [-7.5, -0.5],
+  sportsField: [-82, -14],
   skittles: [-7, 1.5, 4.5],
   // an art corner on the open grass east of the playground (clear of Shepherd Sam and his lamb pen)
   easel: [13.5, -7],
@@ -1199,6 +1202,14 @@ const ADVENTURE_ISLAND: LevelDef = {
     { x: -12, z: -32, r: 5.2, y: 1.5, flowers: 3 },
     { x: -12, z: -32, r: 3.6, y: 1.8, flowers: 2 },
     // far islets: sail there!
+    // the Sports Field, out to the west: a sandy path from the west beach leads over Treasure Rock to it
+    { x: -39.5, z: -18.6, r: 3.6, y: 0, color: SAND },
+    { x: -43.6, z: -17.5, r: 3.6, y: 0, color: SAND },
+    { x: -47.7, z: -16.4, r: 3.6, y: 0, color: SAND },
+    { x: -51.6, z: -15.2, r: 3.6, y: 0, color: SAND },
+    { x: -61.5, z: -14, r: 3.6, y: 0, color: SAND },
+    { x: -82, z: -14, r: 20, y: 0, color: SAND },
+    { x: -82, z: -14, r: 17, y: 0.3 },
     { x: -56, z: -14, r: 5, y: 0.2, rocks: 2, trees: 1, color: SAND },   // Treasure Rock
     { x: 54, z: -30, r: 6, y: 0.2, trees: 3, flowers: 4, color: SAND },  // Palm Cay
     { x: 6, z: -78, r: 5.5, y: 0.2, rocks: 2, color: SAND },             // Lighthouse Rock
@@ -1328,6 +1339,15 @@ const ADVENTURE_ISLAND: LevelDef = {
     ramps: [[0, 0, -52, -Math.PI / 2], [-70, 0, -84.5, -Math.PI / 2]], // north beach; Pine Island's north beach
   },
   npcs: [
+    {
+      name: "Coach Kiko", x: -65.6, y: 0, z: -9.6, outfit: 3, hat: 0, skin: 2,
+      lines: [
+        "Welcome to the Sports Field! Step up to the sign and press E to start Sports Day: the Dash, the Long Jump and the Star Scramble!",
+        "Zoe, Dan and Hana train here every day. They love a good race, and they'll cheer for you whoever wins.",
+        "Winning is fun, but I'm proudest when someone does their best and claps for a friend. \"Let us run with patience the race that is set before us.\" (Hebrews 12:1)",
+        "For the Long Jump: run fast, and jump just before the white board. Jump again in the air to go even further!",
+      ],
+    },
     {
       name: "Captain Coral", x: 3.6, y: 0, z: 15, outfit: 1, hat: 0, skin: 1,
       lines: [

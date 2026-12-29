@@ -3,6 +3,27 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-29: Sports Day: three party games on a new Sports Field (round 47)
+
+- **Asked for:** "can we add games like mario party sports".
+- **Decision:** our own party-sports games, in that spirit: short, bright events against friendly rivals, with a countdown, medals and a podium. Our own field, characters, rules and names; nothing copied from any other game.
+- **Where:** a new Sports Field island west of Adventure Island. A sandy path leads from the west beach over Treasure Rock (which could only be reached by boat before). The title screen has a "🏅 Sports Day" tile that starts right at the field. Coach Kiko stands by the gate.
+- **The three games** (press E at the sign):
+  1. **The Dash:** a 24-metre sprint in four lanes. "3, 2, 1, GO!"; nobody can cross the line early.
+  2. **The Long Jump:** run, jump at the white board, land in the sand. Three tries, the longest counts; a try with no jump does no harm. Then the athletes jump one by one.
+  3. **The Star Scramble:** 14 stars pop up over the field a few at a time; whoever gathers most wins.
+  - Each game gives 4, 3, 2 or 1 points. At the end everyone stands on a mat with a medal overhead.
+- **The rivals:** three young athletes who live at the field (Zippy Zoe, Dashing Dan, Hoppy Hana). They are the game's own kid characters, moved by `sportsday.ts`, so the village's own comings and goings are untouched.
+- **Kind by design:**
+  - Everyone gets a ribbon and coins (20, 15, 12 or 10 the first time each day; 3 after that, so it is never a chore).
+  - A tie goes to the child. The athletes' long jumps are set close to the child's best, a little either side, so it is always a contest and never a walkover either way.
+  - Nothing is lost by coming last, and it can be played again straight away. Walking off the field just pauses it.
+  - Two King James verses: Hebrews 12:1 at the start, 1 Corinthians 9:24 at the end.
+- **One player for now.** In a room with friends or with two on a keyboard the sign says so.
+- The big "3, 2, 1, GO!" words are drawn over the game, not on hide-and-seek's dark screen.
+- The Shine book counts sports days and gold medals.
+- **Test:** `shots-sports.mjs` (15 checks) plays all three games and the podium.
+
 ## 2026-12-29: A home-screen icon from inside the game (round 46)
 
 - **Why:** a child comes back to what they can find by themselves. An icon on the home screen does that; a web address a grown-up has to type does not. The game could already be installed, but nothing offered it.

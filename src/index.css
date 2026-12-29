@@ -1081,3 +1081,22 @@ body.cinema #ui-overlay::after {
 }
 
 .install-help { margin: 4px 0 2px; padding: 8px 12px; border-radius: 14px; background: #f4faff; border: 2px solid #cfe6ff; color: #2f4f7a; font-size: 13.5px; font-weight: 700; line-height: 1.4; }
+
+/* five ways to play: three tiles, then two */
+.tiles { grid-template-columns: repeat(6, 1fr); }
+.tiles .tile { grid-column: span 2; }
+.tiles .tile:nth-child(4), .tiles .tile:nth-child(5) { grid-column: span 3; min-height: 54px; flex-direction: row; justify-content: center; gap: 8px; font-size: 13.5px; }
+.tiles .tile:nth-child(4) b, .tiles .tile:nth-child(5) b { font-size: 22px; }
+.tile.sports { background: linear-gradient(180deg, #fff1c9, #ffd27a); color: #7a4600; }
+@media (max-width: 640px) {
+  .tiles { grid-template-columns: repeat(2, 1fr); }
+  .tiles .tile, .tiles .tile:nth-child(4) { grid-column: span 1; }
+  .tiles .tile:nth-child(5) { grid-column: span 2; }
+}
+
+/* Sports Day's big words: over the game, which stays in view */
+.seek-count.clear { background: none; justify-content: flex-start; padding-top: 31vh; transition: opacity 0.2s, visibility 0s linear 0.2s; }
+.seek-count.clear.show { transition: opacity 0.15s, visibility 0s; }
+.seek-count.clear .seek-big { color: #fff; font-size: clamp(56px, 13vw, 120px); text-shadow: 0 5px 0 #c0461b, 0 0 22px rgba(60, 20, 0, 0.55); -webkit-text-stroke: 2px #c0461b; }
+.seek-count.clear .seek-small { color: #fff; background: rgba(192, 70, 27, 0.9); border-radius: 999px; padding: 4px 18px; }
+.seek-count.clear .seek-small:empty { display: none; }

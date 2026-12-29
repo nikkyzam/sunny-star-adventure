@@ -137,6 +137,7 @@ export default function Home() {
             <div className="tiles">
               <button className="tile christmas" data-action="christmas"><b>⭐</b><span>Christmas in Bethlehem</span></button>
               <button className="tile friends" data-action="online"><b>🌐</b><span>Play with friends</span></button>
+              <button className="tile sports" data-action="sports"><b>🏅</b><span>Sports Day</span></button>
               <button className="tile two" data-action="play2"><b>👥</b><span>2 Players</span></button>
               <a id="btn-baby" className="tile baby" href="#/baby"><b>👶</b><span>Baby Play</span></a>
             </div>

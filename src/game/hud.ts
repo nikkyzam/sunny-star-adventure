@@ -8,7 +8,7 @@ export type HudAction =
   | "online" | "host" | "join" | "back" | "reroll" | "easy" | "gfx" | "drive" | "car" | "honk"
   | "photo" | "christmas" | "dress" | "island" | "city" | "ark" | "jonah" | "david" | "resort" | "talk" | "verse-ready" | "verse-check" | "verse-peek"
   | "teach" | "gate-ok" | "class-start" | "family" | "own-add" | "book" | "book-close" | "class-link" | "travel-close"
-  | "story-ok" | "story-open" | "kids" | "kid-add" | "progress";
+  | "story-ok" | "story-open" | "kids" | "kid-add" | "progress" | "sports";
 
 type OverlayName = "title" | "pause" | "gameover" | "clear" | "win" | "online" | "dress" | "verse" | "gate" | "teach" | "book" | "travel" | "story" | "kids" | "progress";
 
@@ -583,10 +583,12 @@ export class Hud {
   }
 
   /** Hide and seek's counting screen (null hides it). */
-  showSeek(big: string | null, small = ""): void {
+  showSeek(big: string | null, small = "", clear = false): void {
     const box = document.getElementById("seek-count");
     if (!box) return;
     box.classList.toggle("show", big !== null);
+    // (clear: big words over the game, which stays in view, as on Sports Day)
+    if (big !== null) box.classList.toggle("clear", clear);
     if (big === null) return;
     el("seek-big").textContent = big;
     el("seek-small").textContent = small;
