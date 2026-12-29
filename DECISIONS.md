@@ -3,6 +3,12 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: A tidy top bar on phones (round 42)
+
+- **What was wrong:** on a phone held upright, the status pills wrapped into four ragged rows in the middle of the screen, under the verse-book button and into the round buttons.
+- **Now:** two short rows from the left edge (beside the verse book when it shows), clear of the buttons on the right, with smaller pills. The clock and the score are left out on phones: they mean little to a small child and took a row. The world's name is cut short with "…" if long.
+- Tablets and computers are unchanged.
+
 ## 2026-12-28: The parents' page as a product page (round 41)
 
 - **Why:** it is the page a parent, a church or a buyer reads before letting a child play, and it was a plain wall of text.
