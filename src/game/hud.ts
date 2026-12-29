@@ -86,6 +86,7 @@ export class Hud {
   private castlePill = el("hud-castle");
   private dailyPill = el("hud-daily");
   private mailPill = el("hud-mail");
+  private creationPill = el("hud-creation");
   private mailTotal = 0;
   private onMailCb: (() => void) | null = null;
   private daily: { list: { icon: string; text: string; why?: string; yay?: string; need: number; have: number }[]; surprise: string; stars: number; kind?: { icon: string; text: string; done: boolean } | null } | null = null;
@@ -116,6 +117,7 @@ export class Hud {
     try { window.speechSynthesis?.getVoices(); } catch { /* loads the voice list early */ }
     this.castlePill.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); this.openStickerBook(); });
     this.dailyPill.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); this.openDaily(); });
+    this.creationPill.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); this.openCreation(); });
     this.mailPill.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); this.onMailCb?.(); });
     el("sticker-close").addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); el("sticker-book").style.display = "none"; });
     el("sticker-book").addEventListener("click", (e) => { if (e.target === e.currentTarget) el("sticker-book").style.display = "none"; });
@@ -331,6 +333,7 @@ export class Hud {
     this.castlePill.style.display = playing && this.stickerList.length ? "" : "none";
     this.dailyPill.style.display = playing && this.daily ? "" : "none";
     this.mailPill.style.display = playing && this.mailTotal ? "" : "none";
+    this.creationPill.style.display = playing && this.creatures.some((c) => c.steps.some((x) => x.done)) ? "" : "none";
     if (!playing) el("sticker-book").style.display = "none";
     document.body.classList.toggle("playing", playing);
     this.jump2Btn.style.display = playing ? "" : "none"; // (index.css shows it only for two on a touch screen)
@@ -358,7 +361,9 @@ export class Hud {
     this.carMode = key;
     this.carBtn.style.display = mode ? "" : "none";
     this.honkBtn.style.display = mode === "out" && !label ? "" : "none";
-    if (mode) this.carBtn.textContent = label ? `${icon} ${label}` : mode === "in" ? `${icon} Hop in` : "🚪 Hop out";
+    // (you get in a car or a boat, and on a horse or a bike)
+    const on = /🐴|🐎|🫏|🦙|🐉|🚲|🛴|🎠/u.test(icon);
+    if (mode) this.carBtn.textContent = label ? `${icon} ${label}` : mode === "in" ? `${icon} Hop ${on ? "on" : "in"}` : `🚪 Hop ${on ? "off" : "out"}`;
   }
 
   /** Talk button: shown while a villager is within reach. */
@@ -671,6 +676,66 @@ export class Hud {
     const done = d.list.filter((t) => t.have >= t.need).length;
     this.dailyPill.textContent = `📅 ${done}/${d.list.length}`;
     this.dailyPill.classList.toggle("all", done === d.list.length);
+  }
+
+  // ── the Creation Book (creation.ts) ──
+  private creatures: { id: string; icon: string; name: string; where: string; secret: string; kind: string; steps: { step: "meet" | "watch" | "friend"; done: boolean }[] }[] = [];
+  /** The creatures, and what has been done with each; the 🐾 shows once there is one in the book. */
+  setCreation(list: Hud["creatures"]): void {
+    this.creatures = list;
+    const met = list.filter((c) => c.steps.some((x) => x.done)).length;
+    this.creationPill.style.display = met && document.body.classList.contains("playing") ? "" : "none";
+    this.creationPill.textContent = `🐾 ${met}`;
+  }
+  /** The book: a page of creatures; tap one to see what it taught you, or where to look. */
+  openCreation(open?: string): void {
+    const list = this.creatures, met = list.filter((c) => c.steps.some((x) => x.done)).length, whole = list.filter((c) => c.steps.every((x) => x.done)).length;
+    el("sticker-title").textContent = "🐾 My Creation Book";
+    el("sticker-count").textContent = `${met} of ${list.length} met${whole ? ` · ${whole} whole ${whole === 1 ? "page" : "pages"} 🌟` : ""}`;
+    const verse = document.createElement("p");
+    verse.className = "creation-verse";
+    verse.textContent = '"But ask now the beasts, and they shall teach thee; and the fowls of the air, and they shall tell thee." (Job 12:7)';
+    const card = document.createElement("div");
+    card.className = "creature-card";
+    card.id = "creature-card";
+    const show = (id: string): void => {
+      const c = list.find((o) => o.id === id);
+      if (!c) return;
+      const known = c.steps.some((x) => x.done), learned = c.steps.find((x) => x.step === "watch")?.done || (known && !c.steps.some((x) => x.step === "watch"));
+      const icon = document.createElement("span"), words = document.createElement("div"), h = document.createElement("b"), fact = document.createElement("p"), ul = document.createElement("ul");
+      icon.className = known ? "big" : "big far";
+      icon.textContent = c.icon;
+      h.textContent = c.name;
+      fact.textContent = learned ? `💡 ${c.secret}` : `📍 ${c.where}`;
+      const todo = { meet: "Meet it", watch: "Stand still near it, and watch quietly", friend: c.kind };
+      ul.append(...c.steps.map((x) => { const li = document.createElement("li"); li.className = x.done ? "done" : ""; li.textContent = `${{ meet: "👀", watch: "🤫", friend: "💛" }[x.step]} ${todo[x.step]}${x.done ? " ✓" : ""}`; return li; }));
+      words.append(h, fact, ul);
+      card.replaceChildren(icon, words);
+      card.classList.add("show");
+      grid.querySelectorAll(".on").forEach((b) => b.classList.remove("on"));
+      grid.querySelector(`[data-creature="${id}"]`)?.classList.add("on");
+      if (this.reading) this.say(`${c.name}. ${learned ? c.secret : c.where}`);
+    };
+    const grid = el("sticker-grid");
+    grid.replaceChildren(verse, card, ...list.map((c) => {
+      const b = document.createElement("button"), big = document.createElement("span"), marks = document.createElement("span");
+      const known = c.steps.some((x) => x.done);
+      b.type = "button";
+      b.className = `sticker creature${known ? " got" : ""}${c.steps.every((x) => x.done) ? " whole" : ""}`;
+      b.dataset.creature = c.id;
+      big.className = "big";
+      big.textContent = c.icon;
+      marks.className = "marks";
+      marks.append(...c.steps.map((x) => { const i = document.createElement("i"); i.className = x.done ? "done" : ""; i.textContent = { meet: "👀", watch: "🤫", friend: "💛" }[x.step]; return i; }));
+      b.append(big, c.name, marks);
+      b.setAttribute("aria-label", `${c.name}: ${c.steps.filter((x) => x.done).length} of ${c.steps.length} done`);
+      b.addEventListener("click", (e) => { e.preventDefault(); show(c.id); card.scrollIntoView({ block: "nearest", behavior: "smooth" }); });
+      return b;
+    }));
+    // (to begin with: one that is nearly done, or the first to look for)
+    const next = open ?? (list.find((c) => c.steps.some((x) => x.done) && !c.steps.every((x) => x.done)) ?? list.find((c) => !c.steps.some((x) => x.done)) ?? list[0])?.id;
+    if (next) show(next);
+    el("sticker-book").style.display = "";
   }
 
   /** The 📬 in the top bar: shown once there are letters, with how many are new. */

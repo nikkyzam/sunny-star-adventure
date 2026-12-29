@@ -55,7 +55,7 @@ export function royalCertificate(icons: string[], when = new Date()): HTMLCanvas
   // the verse, the date and the game's name
   g.fillStyle = "#4a3b6b";
   g.font = `italic 28px ${font}`;
-  g.fillText("“Well done, good and faithful servant.” (Matthew 25:21)", W / 2, 715);
+  g.fillText("“Well done, thou good and faithful servant.” (Matthew 25:21)", W / 2, 715);
   g.fillStyle = "#9a7a3a";
   g.font = `24px ${font}`;
   g.fillText(`${when.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })} · Shine Like Stars ⭐`, W / 2, 770);

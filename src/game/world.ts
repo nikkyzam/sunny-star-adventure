@@ -1340,7 +1340,7 @@ const ADVENTURE_ISLAND: LevelDef = {
   magnets: [[-24, 1.6, -18]],
   buddies: [],
   slimes: [
-    { ax: -6, az: -14, bx: 6, bz: -14, y: 0.3, speed: 1.1 },
+    { ax: 2.4, az: -14, bx: 7.5, bz: -14, y: 0.3, speed: 1.1 },                 // clear of the alpacas' field
     { ax: -2, az: -47, bx: 9, bz: -47, y: 0.3, speed: 1.2 },
     { ax: 42, az: -67.5, bx: 49, bz: -67.5, y: 0.3, speed: 1.1 },
     { ax: -73, az: -51.6, bx: -67.5, bz: -51.6, y: 0.34, speed: 1.2 },   // clear of the carousel

@@ -14,6 +14,7 @@ bright worlds, helps the people there, learns Bible verses and brings the lamps 
 - 17 worlds, one story through all of them, ten party games with medals, a giant board game (the Star Trail) and a cart race with a split screen (the Soapbox Derby) for one or two players, six "find what was lost" quests, 13 jobs with their
   own little stories, a daily challenge, pets, a wardrobe, villagers who make friends, write
   letters and need cheering up.
+- **The Creation Book:** 22 creatures to meet, watch quietly and befriend, each with a true fact (`src/game/creation.ts`).
 - **Our own characters:** every person has a round head with a drawn face that blinks, talks,
   smiles and looks sad (`src/game/starhead.ts`).
 - **Two on one device:** half a tablet each (a stick and a jump button of their own), one keyboard, or two
@@ -25,8 +26,8 @@ bright worlds, helps the people there, learns Bible verses and brings the lamps 
   King James verses, public-domain songs. The rules are in `public/privacy.html`.
 
 **What is in the box**
-- About 50,000 lines of TypeScript (Three.js, React, Vite). No game engine licence to pay.
-- 85 automated tests that play the real game in a browser (`scripts/shots-*.mjs`,
+- About 51,000 lines of TypeScript (Three.js, React, Vite). No game engine licence to pay.
+- 86 automated tests that play the real game in a browser (`scripts/shots-*.mjs`,
   `scripts/playtest-*.mjs`). Each prints PASS or FAIL lines and saves pictures to
   `verification-shots/`.
 - A page for parents that works as a product page, a privacy page, a share-preview picture and

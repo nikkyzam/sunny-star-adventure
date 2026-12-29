@@ -97,8 +97,9 @@ a children's ministry or homeschool co-op can use as curriculum, and those group
   ad-free build. Nothing in the game checks a license yet, so today this would be on trust.
 - Before selling to groups, run your own online-play server (see the checklist above). A class of 12
   on the free public server is fine for trying it out, not for paying customers.
-- The built-in verses were typed in from the King James Version. Have someone proofread
-  `src/game/verses.ts` against a printed Bible before a church relies on them.
+- The built-in verses are in King James wording, and `node scripts/check-verses.mjs` stops at modern words.
+  That is not proofreading: have someone check `src/game/verses.ts` against a printed Bible before a church
+  relies on them.
 
 ## Selling the game itself
 

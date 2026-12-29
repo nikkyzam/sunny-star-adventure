@@ -47,6 +47,7 @@ import { MAX_KIDS as DEVICE_KIDS } from "./storage";
 import { cloud, backupText, restoreText, showCode, cleanCode } from "./cloud";
 import { StarTrail, type Tile } from "./startrail";
 import { Derby } from "./derby";
+import { CreationBook, CREATURES, type CreatureId, type Found } from "./creation";
 import { SportsDay, GAMES, GAME_NAME, GAME_ICON, type Game } from "./sportsday";
 import { Herds, loadCarKit, RIDE_EMOJI } from "./critters";
 import { PhotoMode } from "./photo";
@@ -190,6 +191,7 @@ declare global {
       sports: (arg?: number | string) => Record<string, unknown> | null;
       trail: (cmd?: string, a?: number, b?: string) => Record<string, unknown> | null;
       derby: (k?: number, s?: number, d?: number) => Record<string, unknown> | null;
+      creation: () => Record<string, unknown>;
       groundAt: (x: number, z: number) => number | null;
       solidAt: (x: number, z: number) => number | null;
     };
@@ -425,7 +427,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         paintedFirst = true;
         earn(10);
         hud.setCoins(bank);
-        hud.showToast("🎨 What a lovely picture! +10 coins \"God saw all that he had made, and it was very good.\" (Genesis 1:31)");
+        hud.showToast("🎨 What a lovely picture! +10 coins \"And God saw every thing that he had made, and, behold, it was very good.\" (Genesis 1:31)");
       } else hud.showToast("🎨 Your new picture is up on the easel!");
     },
     sfx: (id) => audio.sfx(id),
@@ -907,6 +909,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       { icon: "🤗", n: storage.get<number>("cheeredUp", 0), label: "cheered up" },
       { icon: "🏅", n: storage.get<number>("sportsDays", 0), label: storage.get<number>("sportsDays", 0) === 1 ? "sports day" : "sports days" },
       { icon: "🥇", n: storage.get<number>("sportsGold", 0), label: "gold medals" },
+      { icon: "🐾", n: creation.met, label: creation.met === 1 ? "creature met" : "creatures met" },
       { icon: "💛", n: storage.get<{ kinds?: number }>("dailyChallenge", {}).kinds ?? 0, label: "kind days" },
       { icon: "⛵", n: n("beaconTotal"), label: "boats home" },
       { icon: "🧰", n: jobsDone, label: "jobs done" },
@@ -1147,6 +1150,65 @@ export function startGame(canvas: HTMLCanvasElement): void {
   }
   /** Can this kindness be done here today? (A pet for tricks; someone whose favourite thing is still a secret.) */
   let heroWaveT = 1.5;
+  // ── the Creation Book (creation.ts): creatures to meet, watch and befriend ──
+  const creation = new CreationBook();
+  const drawCreation = (): void => hud.setCreation(CREATURES.map((c) => ({ id: c.id, icon: c.icon, name: c.name, where: c.where, secret: c.secret, kind: c.kind, steps: c.steps.map((s) => ({ step: s, done: creation.has(c.id, s) })) })));
+  /** Something new for the book: say so, with a coin or two. */
+  function creationNews(f: Found | null): void {
+    if (!f) return;
+    const { c } = f;
+    earn(f.all ? 50 : f.whole ? 5 : 2);
+    hud.setCoins(bank);
+    drawCreation();
+    audio.sfx(f.whole ? "win" : f.step === "watch" ? "powerup" : "star");
+    const p = players[0];
+    particles.burst(p.pos.x, p.pos.y + 1.7, p.pos.z, 0x9be38f, f.whole ? 24 : 12, 3, 0.9, 4);
+    if (f.all) { hud.showToast('🐾 The whole Creation Book! +50 coins "And God saw every thing that he had made, and, behold, it was very good." (Genesis 1:31)'); return; }
+    const page = f.whole ? ` That's the ${c.name}'s whole page! 🌟` : "";
+    if (f.step === "watch") hud.showToast(`${c.icon} ${c.secret}${page}`);
+    else if (f.step === "friend") hud.showToast(`${c.icon} You made a friend: the ${c.name}!${page || " It's in your Creation Book 🐾"}`);
+    else if (f.first) hud.showToast(`${c.icon} You met the ${c.name}! It's the first page of your Creation Book 🐾. Now stand still and watch it quietly…`);
+    else hud.showToast(`${c.icon} You met the ${c.name}!${page || (c.steps.includes("watch") ? " Stand still and watch it quietly to learn its secret." : "")}`);
+  }
+  const friendOf = (id: CreatureId): void => creationNews(creation.mark(id, "friend"));
+  let natureT = 0, peekT = 0;
+  let peeked: { id: CreatureId; at: THREE.Vector3 } | null = null;
+  /** Which creatures are near a child just now, and how far. */
+  function creaturesNear(p: THREE.Vector3): { id: CreatureId; d: number }[] {
+    const out: { id: CreatureId; d: number }[] = [];
+    const see = (id: CreatureId, x: number, z: number, y = p.y) => { if (Math.abs(y - p.y) < 6) out.push({ id, d: Math.hypot(x - p.x, z - p.z) }); };
+    if (herds.count) for (const b of herds.positions()) see(b.kind === "horse_white" ? "horse" : b.kind === "stag" ? "deer" : b.kind === "husky" || b.kind === "shibainu" ? "dog" : b.kind, b.x, b.z);
+    for (const o of world.ponds) for (const v of o.ducks()) see("duck", v.x, v.z);
+    for (const o of world.henHouses) if (Math.hypot(o.centre.x - p.x, o.centre.z - p.z) < 6) see("hen", o.centre.x + (p.x - o.centre.x) * 0.4, o.centre.z + (p.z - o.centre.z) * 0.4);
+    for (const o of world.goatPens) see("goat", o.goat.x, o.goat.z);
+    for (const o of world.meadows) for (const f of o.where) see("butterfly", f.at[0], f.at[2]);
+    for (const o of world.apiaries) see("bee", o.hive.x, o.hive.z);
+    for (const o of world.rockPools) for (const c of o.crabs) if (!c.hidden) see("crab", c.x, c.z);
+    for (const v of world.peacocks[0]?.pos ?? []) see("peacock", v.x, v.z, v.y);
+    for (const o of world.turtleNests) if (o.stage === "crawling" || o.stage === "hatching") for (const t of o.turtles()) see("turtle", t.at.x, t.at.z);
+    for (const o of world.dolphinPods) for (const d of o.dolphins) if (d.at.lengthSq() > 1) out.push({ id: "dolphin", d: Math.hypot(d.at.x - p.x, d.at.z - p.z) });
+    if (biscuit.group.visible) see("dog", biscuit.group.position.x, biscuit.group.position.z);
+    for (const l of quests.lambsNear()) see("lamb", l.x, l.z);
+    if (peeked) see(peeked.id, peeked.at.x, peeked.at.z);
+    return out;
+  }
+  function updateNature(dt: number): void {
+    if (peekT > 0 && (peekT -= dt) <= 0) peeked = null;
+    if ((natureT += dt) < 0.25) return;
+    const step = natureT;
+    natureT = 0;
+    const p = players[0];
+    const busy = !sm.is("playing") || partyOn() || p.riding || storm.active || beacon.active || !!seek || !!tag || !!copy || !!selfie;
+    if (busy) { if (creation.watching) hud.showSeek(null); creation.rest(); return; }
+    const was = creation.watching;
+    const found = creation.look(step, creaturesNear(p.pos), Math.hypot(p.vel.x, p.vel.z) > 0.5 || !p.onGround);
+    // a hush while they watch
+    if (creation.watching && !was) hud.showSeek("🤫", `Watching the ${creation.watching.c.name}…`, true, true);
+    else if (was && !creation.watching) hud.showSeek(null);
+    creationNews(found);
+    if (!found && quests.lambHome()) friendOf("lamb");
+  }
+
   // ── Sports Day (sportsday.ts): three party games on the Sports Field ──
   let sports: SportsDay | null = null;
   function makeSports(): void {
@@ -1180,6 +1242,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         games.forEach((g, i) => { const p = results[0].places[i]; if (p) best[g] = Math.min(best[g] ?? 4, p); });
         storage.set("sportsBest", best);
         dailyNote({ e: "party", games });
+        if (games.includes("sheep")) friendOf("lamb");
         const place = Math.min(...results.map((r) => r.place));
         const coins = first ? [20, 15, 12, 10][place - 1] : 3;
         earn(coins);
@@ -1642,7 +1705,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (sw.play) { playHello("😄 Swing high! Push the stick (or a move key) to hop off."); return; }
       if (!swungYet) {
         swungYet = true;
-        hud.showToast("🌳 Up, up, up! \"This is the day the Lord has made; let us rejoice and be glad in it!\" (Psalm 118:24)");
+        hud.showToast("🌳 Up, up, up! \"This is the day which the LORD hath made; we will rejoice and be glad in it.\" (Psalm 118:24)");
       }
       return;
     }
@@ -1671,7 +1734,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       audio.sfx("whee");
       if (!zipFirst) {
         zipFirst = true;
-        hud.showToast("🧗 Hold on tight… WHEEE! \"They will soar on wings like eagles.\" (Isaiah 40:31)");
+        hud.showToast("🧗 Hold on tight… WHEEE! \"They shall mount up with wings as eagles.\" (Isaiah 40:31)");
       }
       return;
     }
@@ -1797,6 +1860,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       mounts.set(p, "animal");
       audio.sfx("powerup");
       const name = kind === "donkey" ? "donkey" : kind === "alpaca" ? "alpaca" : "horse";
+      window.setTimeout(() => friendOf(name), 4500); // (after they have read how to ride)
       hud.showToast(onTouch() ? `${RIDE_EMOJI[kind]} Giddy-up! Stick rides, push far to gallop · JUMP leaps` : `${RIDE_EMOJI[kind]} Giddy-up! Move keys ride the ${name} · Space leaps · E hops off`);
       return;
     }
@@ -1910,7 +1974,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         sticker("helmet");
         audio.sfx("powerup");
         particles.burst(p.pos.x, p.pos.y + 2, p.pos.z, 0xc9d1da, 16, 2.5, 0.8, 3);
-        hud.showToast("🛡️ A brave knight! \"Put on the full armour of God.\" (Ephesians 6:11)");
+        hud.showToast("🛡️ A brave knight! \"Put on the whole armour of God.\" (Ephesians 6:11)");
       } };
       const tr = world.treasures[0];
       if (tr && Math.hypot(p.pos.x - tr.chest.x, p.pos.z - tr.chest.z) < 1.7 && Math.abs(p.pos.y - tr.chest.y) < 1.2 && !chestOpened) {
@@ -1942,7 +2006,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         particles.burst(p.pos.x, p.pos.y + 1.6, p.pos.z, 0xf28c28, 16, 2.5, 0.8, 3);
         cheerNear(p.pos, 14);
         if (!thanked) { thanked = true; earn(5); hud.setCoins(bank); }
-        hud.showToast("🧺 Thank you, God, for the harvest! \"O give thanks unto the LORD; for he is good.\" (Psalm 107:1)");
+        hud.showToast("🧺 Thank you, God, for the harvest! \"O give thanks unto the LORD, for he is good.\" (Psalm 107:1)");
       } };
       if (sea?.kind === "christmas" && !treeLit) return { kid: p, icon: "🎄", label: "Light the tree", go: () => {
         treeLit = true;
@@ -1967,6 +2031,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
           audio.sfx("coin");
           fishKinds.add(k);
           sticker("fish");
+          friendOf("fish");
           if (fishKinds.size === FISH_NAMES.length) sticker("fish5");
           const name = FISH_NAMES[k];
           if (fishKinds.size === FISH_NAMES.length && !fishAll) {
@@ -1978,7 +2043,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
             hud.showToast(`🐟 ${name}! That's all five kinds of fish! +20 coins. Splash, back it goes!`);
           } else if (fishKinds.size === 1 && !fishFirst) {
             fishFirst = true;
-            hud.showToast(`🐟 You caught ${name}! Jesus said, "Follow me, and I will make you fishers of people." (Matthew 4:19)`);
+            hud.showToast(`🐟 You caught ${name}! Jesus said, "Follow me, and I will make you fishers of men." (Matthew 4:19)`);
           } else hud.showToast(`🐟 You caught ${name}! (${fishKinds.size} of ${FISH_NAMES.length} kinds) Back in the sea it goes!`);
         } };
       }
@@ -2147,6 +2212,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         if (Math.hypot(p.pos.x - hh.bucket.x, p.pos.z - hh.bucket.z) < 1.2) return { kid: p, icon: "🌾", label: "Scatter some grain", gesture: "reach", at: hh.bucket.clone(), go: () => {
           const ahead = new THREE.Vector3(p.pos.x + Math.sin(p.facing) * 1.1, p.pos.y, p.pos.z + Math.cos(p.facing) * 1.1);
           hh.scatter(ahead);
+          friendOf("hen");
           audio.sfx("cluck");
           hud.showToast("🌾 Here, chick-chick-chick! The hens come running to peck up the grain.");
         } };
@@ -2231,6 +2297,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         return { kid: p, icon: "🦋", label: `Catch the ${kind} butterfly gently`, gesture: "reach", at: new THREE.Vector3(...(bm.where[i].at as [number, number, number])), go: () => {
           if (!bm.catch(i)) { hud.showToast(`🦋 You have a ${kind} one already. Look for a different color!`); return; }
           dailyNote({ e: "butterfly", kind });
+          friendOf("butterfly");
           audio.sfx("pop");
           const left = 3 - bm.inJar.length;
           hud.showToast(left > 0 ? `🦋 Gently does it… a ${kind} butterfly in the jar! ${left} more color${left === 1 ? "" : "s"} to find.` : "🦋 Orange, blue and yellow! Now open the jar on the stump and let them go.");
@@ -2293,6 +2360,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
         return { kid: p, icon: "🪨", label: "Peek under the rock", gesture: "reach", at: rp.peeks[i].clone(), go: () => {
           const what = rp.lift(i);
           dailyNote({ e: "pool", find: what });
+          // (whatever lives there can be met and watched while its rock is up)
+          peeked = { id: what, at: rp.peeks[i].clone() };
+          peekT = 7;
+          if (what === "crab") friendOf("crab"); else creationNews(creation.mark(what, "meet"));
           audio.sfx(what === "crab" ? "click" : "splash");
           particles.burst(rp.peeks[i].x, rp.peeks[i].y + 0.2, rp.peeks[i].z, 0xdff6ff, 6, 1, 0.3, 4);
           const say = { crab: "🦀 A little crab! Snap, snap! He waves his claws at you.", starfish: "⭐ A starfish! It has five arms, and it can grow a new one.", snail: "🐌 A sea snail, with a swirly shell for a house." }[what];
@@ -2390,7 +2461,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
               hud.setCoins(bank);
               audio.sfx("win");
               cheerNear(o.cart, 14);
-              hud.showToast("🍎 A cart full of apples! +10 coins \"The fruit of the Spirit is love, joy, peace, patience, kindness, goodness…\" (Galatians 5:22)");
+              hud.showToast("🍎 A cart full of apples! +10 coins \"The fruit of the Spirit is love, joy, peace, longsuffering, gentleness, goodness, faith.\" (Galatians 5:22)");
             } else hud.showToast(`🍎 ${o.inCart} apple${o.inCart === 1 ? "" : "s"} in the cart!${o.inCart < 6 ? " Fill it up with 6!" : ""}`);
           } };
         }
@@ -2440,7 +2511,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
             hud.setCoins(bank);
             cheerNear(snw.centre, 14);
             particles.burst(snw.centre.x, snw.centre.y + 2.6, snw.centre.z, 0xe84a5f, 22, 3, 1, 5);
-            hud.showToast("⛄ Hello, Mr Snowman! +10 coins \"Though your sins are like scarlet, they shall be as white as snow.\" (Isaiah 1:18)");
+            hud.showToast("⛄ Hello, Mr Snowman! +10 coins \"Though your sins be as scarlet, they shall be as white as snow.\" (Isaiah 1:18)");
           }
         } };
       }
@@ -2470,10 +2541,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
           p.group.rotation.y = p.facing;
           pd.feed(at);
           duckFeeds++;
+          friendOf("duck");
           audio.sfx("quack");
           quackAt = elapsed;
           particles.burst(at.x, at.y + 0.3, at.z, 0xd9b26f, 10, 1.5, 0.4, 4);
-          if (duckFeeds === 1) hud.showToast("🦆 Quack quack! Here they come! \"Look at the birds of the air… your heavenly Father feeds them.\" (Matthew 6:26)");
+          if (duckFeeds === 1) hud.showToast("🦆 Quack quack! Here they come! \"Behold the fowls of the air… your heavenly Father feedeth them.\" (Matthew 6:26)");
         } };
       }
       const spB = world.splashPads.find((sp) => Math.hypot(p.pos.x - sp.button.x, p.pos.z - sp.button.z) < 1.3 && Math.abs(p.pos.y - sp.button.y) < 1.2);
@@ -2481,7 +2553,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         if (!spB.press()) return;
         audio.sfx("splash");
         audio.sfx("whee");
-        hud.showToast("💦 WHOOSH! All the fountains at once! \"The water I give will become a spring of water welling up.\" (John 4:14)");
+        hud.showToast("💦 WHOOSH! All the fountains at once! \"The water that I shall give him shall be in him a well of water springing up into everlasting life.\" (John 4:14)");
       } };
       const tub = world.bubbleTubs.find((b) => Math.hypot(p.pos.x - b.x, p.pos.z - b.z) < 1.4 && Math.abs(p.pos.y - b.y) < 1.4);
       if (tub) {
@@ -2504,8 +2576,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
           kites.take(p, p.pos);
           audio.sfx("whee");
           hud.showToast(onTouch()
-            ? "🪁 Run to make it fly higher! Jump for a loop-the-loop! \"The wind blows wherever it pleases.\" (John 3:8)"
-            : "🪁 Run to make it fly higher! Space for a loop-the-loop! \"The wind blows wherever it pleases.\" (John 3:8)");
+            ? "🪁 Run to make it fly higher! Jump for a loop-the-loop! \"The wind bloweth where it listeth.\" (John 3:8)"
+            : "🪁 Run to make it fly higher! Space for a loop-the-loop! \"The wind bloweth where it listeth.\" (John 3:8)");
         } };
       }
       const gd = world.gardens[0];
@@ -2544,16 +2616,17 @@ export function startGame(canvas: HTMLCanvasElement): void {
         const q = world.peacocks[0].pos[pi];
         world.peacocks[0].show(pi);
         sticker("peacock");
+        friendOf("peacock");
         audio.sfx("pet");
         particles.burst(q.x, q.y + 1.2, q.z, 0xff6b9d, 8, 2, 0.6, 3);
-        hud.showToast("🦚 Look at those feathers! \"God saw everything that he had made, and it was very good.\" (Genesis 1:31)");
+        hud.showToast("🦚 Look at those feathers! \"And God saw every thing that he had made, and, behold, it was very good.\" (Genesis 1:31)");
       } };
       const bell = world.bells.find((b) => Math.hypot(p.pos.x - b.pos.x, p.pos.z - b.pos.z) < 1.9 && Math.abs(p.pos.y - b.pos.y) < 1.5);
       if (bell) return { kid: p, icon: "🔔", label: "Ring the bell", go: () => {
         bell.ring();
         sticker("bell");
         audio.sfx("bell");
-        hud.showToast("🔔 Ding-dong! Up fly the doves! \"Make a joyful noise to the Lord!\" (Psalm 100:1)");
+        hud.showToast("🔔 Ding-dong! Up fly the doves! \"Make a joyful noise unto the LORD, all ye lands.\" (Psalm 100:1)");
       } };
       const kind = herds.count ? herds.nearestKind(p.pos, 1.2) : null;
       if (kind) {
@@ -2563,6 +2636,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
           audio.sfx("pet");
           particles.burst(p.pos.x, p.pos.y + 1.4, p.pos.z, 0xff6b9d, 8, 2, 0.6, 3);
           hud.showToast(`The ${name} loves that! ❤️`);
+          friendOf(kind === "horse_white" ? "horse" : kind === "stag" ? "deer" : kind === "husky" || kind === "shibainu" ? "dog" : kind);
         } };
       }
       const s = spots.near(p.pos);
@@ -2660,7 +2734,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       hud.setCoins(bank);
       particles.burst(p.pos.x, p.pos.y + 2, p.pos.z, 0xffd93d, 14, 3, 0.8, 4);
       hud.showToast(n === tilt.total
-        ? "🏆 All the rings! You're a brave knight of Sunny Castle! \"Be strong and courageous!\" (Joshua 1:9)"
+        ? "🏆 All the rings! You're a brave knight of Sunny Castle! \"Be strong and of a good courage.\" (Joshua 1:9)"
         : `🏇 Ring ${n} of ${tilt.total}! Ride on, brave knight!`);
       if (n === tilt.total) { cheerNear(p.pos, 20); sticker("rings"); }
     }
@@ -2925,7 +2999,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       hud.setCoins(bank);
       cheerNear(players[0].pos, 20);
       hud.showToast(catHits === 1
-        ? "🎯 Bullseye! +5 coins! \"I press on toward the goal for the prize.\" (Philippians 3:14)"
+        ? "🎯 Bullseye! +5 coins! \"I press toward the mark for the prize.\" (Philippians 3:14)"
         : `🎯 Bullseye! +5 coins! That's ${catHits} hits!`);
     };
   }
@@ -2960,7 +3034,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         earn(25);
         hud.setCoins(bank);
       }
-      hud.showToast("🎶 \"Jesus loves me, this I know!\" Beautiful singing! \"Sing to the Lord a new song!\" (Psalm 96:1)");
+      hud.showToast("🎶 \"Jesus loves me, this I know!\" Beautiful singing! \"O sing unto the LORD a new song.\" (Psalm 96:1)");
     }
     if (songShown !== songAt) {
       songShown = songAt;
@@ -3116,7 +3190,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
           st.was = rb.angle;
           st.laps++;
           audio.sfx("whee");
-          if (st.laps === 3) hud.showToast("🎠 Round and round! \"Give thanks to the Lord, for he is good.\" (Psalm 136:1)");
+          if (st.laps === 3) hud.showToast("🎠 Round and round! \"O give thanks unto the LORD; for he is good.\" (Psalm 136:1)");
         }
         // stand on the disc just behind the handle, holding it
         const ha = (st.h / 4) * Math.PI * 2 - rb.angle;
@@ -3145,7 +3219,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
             hud.setCoins(bank);
             audio.sfx("win");
             particles.burst(p.pos.x, p.pos.y + 1.6, p.pos.z, 0xffd93d, 20, 2.5, 0.8, 5);
-            hud.showToast("🌟 Twinkle, twinkle! +10 coins \"…you shine like stars in the world.\" (Philippians 2:15)");
+            hud.showToast("🌟 Twinkle, twinkle! +10 coins \"Ye shine as lights in the world.\" (Philippians 2:15)");
           }
         }
         cs.seat(st.h, p.pos);
@@ -3177,7 +3251,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         p.vel.set(0, 0, 0);
         p.facing = st.ss.facing;
         p.group.rotation.y = p.facing;
-        if (st.ups === 4) { st.ups++; hud.showToast("🧸 Up and down with Teddy! \"A friend loves at all times.\" (Proverbs 17:17)"); }
+        if (st.ups === 4) { st.ups++; hud.showToast("🧸 Up and down with Teddy! \"A friend loveth at all times.\" (Proverbs 17:17)"); }
         continue;
       }
       if (m === "train") {
@@ -3676,6 +3750,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if (onTouch()) hud.showToast(coop ? `👈 ${playerName(0)}: the blue side · ${playerName(1)}: the orange side 👉` : "👈 Left thumb moves · JUMP is on the right 👉");
     dailyGift();
     // the garden grew while they were away: say so once they've settled in
+    drawCreation();
     { const gn = gardenNews(); if (gn && (gn.blooming || gn.grewSince)) gardenNewsAt = elapsed + 7; }
     // a kid who was playing before Shine Levels came: they start at the level their coins reach
     if (shine.fresh && shine.level > 1 && !shineWelcomed) {
@@ -7649,6 +7724,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     sports?.update(dt);
     if (sm.is("playing")) { starTrail?.update(dt); derby?.update(dt); }
     hud.setQuiet(partyOn());
+    updateNature(dt);
     { const h = derby?.active ? derby : starTrail?.active ? starTrail : null; world.skyHole = h ? { x: h.x, z: h.z, r: h === derby ? 78 : 40 } : null; }
     if (shineLater && !partyOn() && sm.is("playing")) { const u = shineLater; shineLater = null; shineUp(u); }
     // time played (kept every 20 s; a long pause between frames counts as one second at most)
@@ -7666,7 +7742,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if (herds.count) {
       const kids = players.map((p) => p.pos);
       for (const r of remotes.values()) if (r.level === levelIdx) kids.push(r.p.pos);
-      herds.update(dt, kids, camera);
+      herds.update(dt, kids, camera, creation.calm ? players[0].pos : null);
     }
     {
       const kids = players.map((p) => p.pos);
@@ -7707,6 +7783,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (ft?.event === "brought") {
         fetches++;
         dailyNote({ e: "fetch" });
+        friendOf("dog");
         dog.cheer();
         audio.sfx("pet");
         const name = pet.active ? "your pet" : "Biscuit";
@@ -7895,6 +7972,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (ev.gull === "land" && !gullTold && dk < 14) { gullTold = true; hud.showToast("🐦 A seagull is watching a little turtle! Walk over and it'll fly away."); }
       if (ev.allSafe) {
         dailyNote({ e: "turtles" });
+        friendOf("turtle");
         audio.sfx("win");
         if (!turtlesDone) {
           turtlesDone = true;
@@ -7953,6 +8031,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (r.maa && dk < 9) audio.sfx("maa");
       if (!r.allThree) continue;
       dailyNote({ e: "goat" });
+      friendOf("goat");
       if (!goatDone) {
         goatDone = true;
         earn(10);
@@ -7969,6 +8048,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (r.buzz && dk < 7) audio.sfx("buzz");
       if (!r.filled) continue;
       dailyNote({ e: "honey" });
+      friendOf("bee");
       if (!honeyDone) {
         honeyDone = true;
         earn(10);
@@ -8378,7 +8458,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
           audio.sfx("stomp");
           shake = Math.max(shake, 0.3);
           particles.burst(ex, ey + 0.4, ez, 0x66d94e, 20, 4, 0.8, 8);
-        } else if (Math.abs(dy) < 1.1 && p.invuln <= 0) {
+        } else if (Math.abs(dy) < 1.1 && p.invuln <= 0 && !(p === players[0] && creation.peaceful)) {
           loseHeart("enemy", p, scratch.set(ex, ey, ez));
         }
       }
@@ -8576,7 +8656,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
         if (p === players[0] && pet.active && wetHits % 4 === 1) pet.cheer();
         if (!splashFirst) {
           splashFirst = true;
-          hud.showToast("💦 Splish splash! \"With joy you will draw water from the wells of salvation.\" (Isaiah 12:3)");
+          hud.showToast("💦 Splish splash! \"With joy shall ye draw water out of the wells of salvation.\" (Isaiah 12:3)");
         }
       }
     }
@@ -8609,7 +8689,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
           if (goalsScored === 1) {
             earn(10);
             hud.setCoins(bank);
-            hud.showToast("⚽ GOAL! +10 coins \"Run in such a way as to get the prize.\" (1 Corinthians 9:24)");
+            hud.showToast("⚽ GOAL! +10 coins \"So run, that ye may obtain.\" (1 Corinthians 9:24)");
           } else hud.showToast(`⚽ GOAL! That's ${goalsScored} goals!`);
         });
       }
@@ -8635,7 +8715,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
             if (strikes === 1) {
               earn(10);
               hud.setCoins(bank);
-              hud.showToast("🎳 All six down! +10 coins \"Be strong and courageous… the Lord your God will be with you.\" (Joshua 1:9)");
+              hud.showToast("🎳 All six down! +10 coins \"Be strong and of a good courage… for the LORD thy God is with thee whithersoever thou goest.\" (Joshua 1:9)");
             } else hud.showToast(`🎳 All six down again! (${strikes} times)`);
           }
         }
@@ -8680,7 +8760,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
             audio.sfx("win");
             cheerNear(pl.bs.centre, 18);
             particles.burst(pl.bs.centre.x, pl.bs.centre.y + 2.5, pl.bs.centre.z, 0xffd93d, 26, 3.5, 1.1, 5);
-            window.setTimeout(() => hud.showToast("🎵 What a band! +10 coins \"Praise him with the sounding of the trumpet… with timbrel and dancing!\" (Psalm 150:3-4)"), 700);
+            window.setTimeout(() => hud.showToast("🎵 What a band! +10 coins \"Praise him with the sound of the trumpet… praise him with the timbrel and dance.\" (Psalm 150:3-4)"), 700);
           }
         }
       }
@@ -8707,7 +8787,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       earn(15);
       hud.setCoins(bank);
       if (pet.active) pet.cheer();
-      hud.showToast("🔔 You found the way! +15 coins \"Trust in the Lord… and he will make your paths straight.\" (Proverbs 3:5-6)");
+      hud.showToast("🔔 You found the way! +15 coins \"Trust in the LORD with all thine heart… and he shall direct thy paths.\" (Proverbs 3:5-6)");
     }
     // the duck pond: ducks quack as they hurry over to crumbs
     for (const pd of world.ponds) if (pd.eating() && elapsed - quackAt > 0.9 + Math.random() * 0.8) { quackAt = elapsed; audio.sfx("quack"); }
@@ -8722,7 +8802,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (soap.popped === 10 && !bubbleCheer) {
         bubbleCheer = true;
         audio.sfx("star");
-        hud.showToast("🫧 Pop, pop, pop! \"Rejoice in the Lord always. I will say it again: Rejoice!\" (Philippians 4:4)");
+        hud.showToast("🫧 Pop, pop, pop! \"Rejoice in the Lord alway: and again I say, Rejoice.\" (Philippians 4:4)");
       }
     });
 
@@ -8932,6 +9012,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if (starTrail?.here && starTrail.view(camDesired, camTarget)) cutTo = true;
     if (derby?.active) { derby.view(0, camDesired, camTarget); cutTo = true; } // (it keeps its own smoothness)
     if (cutTo) { cutTo = false; camera.position.copy(camDesired); }
+    world.balloon?.clearView(camera.position, camTarget, dt);
     if (glanceT >= 0) {
       // up at the rainbow and back again, softly, over three and a half seconds
       glanceT += dt;
@@ -9080,6 +9161,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       if (k !== undefined && s !== undefined) derby?.put(k, s, d ?? 0);
       return derby?.debug() ?? null;
     },
+    creation: () => ({ ...creation.debug(), near: creaturesNear(players[0].pos).sort((a, b) => a.d - b.d).slice(0, 5) }),
     trail: (cmd?: string, a?: number, b?: string) => {
       // (tests: "ask" the die for a number, "set" what is on a tile)
       if (cmd === "ask" && a !== undefined) starTrail?.ask(a);
@@ -9253,6 +9335,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     handOut: players[0].debugHandOut(),
     gesture: players[0].debugGesture(),
     kite: kites.height(players[0], players[0].pos),
+    balloonSolid: world.balloon?.solid ?? 1,
     balloon: world.balloon ? { state: world.balloon.state, p: +world.balloon.progress().toFixed(3), x: world.balloon.base.x, z: world.balloon.base.z } : null,
     mounted: mounts.get(players[0]) ?? null,
       play: {

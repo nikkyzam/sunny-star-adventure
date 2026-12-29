@@ -89,7 +89,7 @@ export class Balloon {
   speed = 0;
 
   private readonly craft = new THREE.Group();   // everything that flies (basket, ropes, envelope)
-  private readonly envelope: THREE.Mesh;
+  private readonly envelope: THREE.Mesh<THREE.LatheGeometry, THREE.MeshStandardMaterial>;
   private readonly flame: THREE.Mesh;
   private readonly glow: THREE.PointLight;
   private readonly owned: { dispose(): void }[] = [];
@@ -102,6 +102,26 @@ export class Balloon {
   private spin = 0;
   /** Set true for a frame when the burner starts a long burn (boot plays the whoosh). */
   roared = false;
+
+  /** How see-through the big balloon is just now (1 = solid). */
+  get solid(): number { return this.envelope.visible ? this.envelope.material.opacity : 0; }
+  /**
+   * It is as big as a house, and the camera walks into it: whenever it stands between the camera and what
+   * the camera looks at (or the camera is inside it), it fades until you can see past.
+   */
+  clearView(cam: THREE.Vector3, target: THREE.Vector3, dt: number): void {
+    const c = this.envelope.getWorldPosition(V), r = ENV_R + 0.7;
+    // (the nearest the line of sight comes to its middle)
+    const dx = target.x - cam.x, dy = target.y - cam.y, dz = target.z - cam.z, l2 = dx * dx + dy * dy + dz * dz || 1;
+    const t = Math.min(1, Math.max(0, ((c.x - cam.x) * dx + (c.y - cam.y) * dy + (c.z - cam.z) * dz) / l2));
+    const near = Math.hypot(cam.x + dx * t - c.x, cam.y + dy * t - c.y, cam.z + dz * t - c.z);
+    const m = this.envelope.material, want = near < r ? 0.14 : 1;
+    if (m.opacity === want) return;
+    m.opacity += (want - m.opacity) * Math.min(1, dt * 9);
+    if (Math.abs(m.opacity - want) < 0.02) m.opacity = want;
+    const thin = m.opacity < 1;
+    if (m.transparent !== thin) { m.transparent = thin; m.depthWrite = !thin; m.needsUpdate = true; }
+  }
 
   constructor(readonly base: THREE.Vector3, private readonly route: THREE.Vector3[]) {
     this.group.position.copy(base);

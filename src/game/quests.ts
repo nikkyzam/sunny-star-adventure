@@ -171,6 +171,15 @@ export class Quests {
     return this.def !== null;
   }
 
+  /** Where this world's lambs or sheep are (the ones that can be seen), for the Creation Book. */
+  lambsNear(): THREE.Vector3[] {
+    return this.def?.model === "lamb" || this.def?.model === "sheep" ? this.finds.filter((f) => f.mesh.visible).map((f) => f.mesh.position) : [];
+  }
+  /** Has a lost lamb been brought home here? */
+  lambHome(): boolean {
+    return (this.def?.model === "lamb" || this.def?.model === "sheep") && this.finds.some((f) => f.state === "home");
+  }
+
   get giver(): string | null {
     return this.def?.giver ?? null;
   }

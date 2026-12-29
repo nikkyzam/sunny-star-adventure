@@ -43,6 +43,7 @@ export default function Home() {
           <span id="hud-room" className="hud-pill room" style={{ display: 'none' }} />
           <button id="hud-castle" className="hud-pill castle" aria-label="Castle sticker book" style={{ display: 'none' }}>🏰 0/20</button>
           <button id="hud-daily" className="hud-pill daily" aria-label="Today's challenge" style={{ display: 'none' }}>📅 0/3</button>
+          <button id="hud-creation" className="hud-pill creation" aria-label="My Creation Book" style={{ display: 'none' }}>🐾 1</button>
           <button id="hud-mail" className="hud-pill mail" aria-label="My letters" style={{ display: 'none' }}>📬</button>
           <button id="hud-shine" className="hud-pill shine" aria-label="My Shine Level and gifts">✨ 1</button>
         </div>
@@ -118,7 +119,7 @@ export default function Home() {
         <div id="ov-title" className="overlay hero">
           <div className="panel title-panel">
             <h1 className="game-title">Shine Like Stars</h1>
-            <p className="title-verse">✨ "Shine like stars in the world" · Philippians 2:15</p>
+            <p className="title-verse">✨ "Ye shine as lights in the world" · Philippians 2:15</p>
             <p className="tagline">🌩️ A storm blew the Lighthouse's nine lamps all over the world! Help the people in every place, find the lamps, and make the Lighthouse shine again.</p>
             <p id="title-story" className="title-story" style={{ display: 'none' }} />
             {/* who is playing: the name, and the way to the wardrobe and the Shine book */}

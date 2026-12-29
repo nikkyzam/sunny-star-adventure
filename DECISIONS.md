@@ -3,6 +3,19 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-29: The Creation Book, and every verse in King James wording (round 55)
+
+- **Why:** the second idea from round 54: discovering creatures with no way to fail. The worlds were already full of animals with real habits; nothing asked a child to look at them.
+- **The Creation Book** (`creation.ts`): 22 creatures. For each: **meet** it (come near), **watch** it (stand still for a few seconds, and it teaches you its secret, a true fact), and **be a friend** (feed, pat, ride, help). No clock, no order, nothing to lose. "But ask now the beasts, and they shall teach thee." (Job 12:7)
+- **Standing still is the skill.** Everything else in the game rewards moving. Here the nearest animal gets curious about a child who is quite still, walks over, and looks at them; after that it trusts them for a while and doesn't trot off. Moving too soon costs nothing.
+- An animal a child hasn't met is grey, with a hint of where to look; its secret stays a secret until they have watched it.
+- A 🐾 appears at the top once there is a creature in the book. A step pays 2 coins, a whole page 5, the whole book 50.
+- **At a horse, donkey or alpaca the button is for riding,** so for those three a ride together is how you make friends (a child could never have patted one).
+- **King James wording everywhere.** Families are promised King James verses, but 25 of the short sayings around the game were in modern wording, which can belong to a publisher. All are now King James, the title screen's too ("Ye shine as lights in the world"). The memory-verse library was already right. `check-verses.mjs` goes over all 206 quotations in a second and stops at modern words. It is a safety net: somebody should still check them against a printed Bible.
+- **Found while looking at the pictures:** in the alpacas' field the hot-air balloon stood between the camera and the child and filled the whole screen. It now goes see-through whenever it is in the way. And you hop *on* a horse or a bike, not *in*.
+- A bouncy slime patrolled straight through that field and bumped whoever stood still in it. It has moved, and nothing bumps a child who is quietly watching a creature.
+- **Test:** `shots-creation.mjs`.
+
 ## 2026-12-29: Pass the Lamp, a game with no losers (round 54)
 
 - **Asked for:** "check out the new mario games". Looked at reviews of the three from 2026 (a tennis game, a park of short games to play together, a book of creatures to discover) and the newest racing and party games, for what makes them fun. **Ideas only: no names, characters, levels or looks from them are in this game.**

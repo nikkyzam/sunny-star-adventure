@@ -212,6 +212,8 @@ interface Beast {
   /** Height above the ground while hopping (ridden only). */
   hop: number;
   vy: number;
+  /** Seconds it still trusts a child who stood quietly: it doesn't trot off when they come close. */
+  trust: number;
 }
 
 /** What a kid on an animal's back needs (the Player class has all of these). */
@@ -262,7 +264,7 @@ export class Herds {
           m.root.rotation.y = heading;
           m.play(i % 2 ? "Eating" : "Idle", 0);
           this.group.add(m.root);
-          this.beasts.push({ kind, m, home: h, goal: null, mode: i % 2 ? "eat" : "idle", t: 2 + ((i * 1.7) % 5), heading, radius: HEIGHT[kind] * 0.35, v: 0, rider: null, hop: 0, vy: 0 });
+          this.beasts.push({ kind, m, home: h, goal: null, mode: i % 2 ? "eat" : "idle", t: 2 + ((i * 1.7) % 5), heading, radius: HEIGHT[kind] * 0.35, v: 0, rider: null, hop: 0, vy: 0, trust: 0 });
         });
       });
     }
@@ -285,7 +287,13 @@ export class Herds {
   }
 
   /** `kids` are the players' positions: animals shy away from a kid who runs right up. */
-  update(dt: number, kids: THREE.Vector3[], camera?: THREE.Camera): void {
+  /** `calm`: a child who is standing quite still. The nearest animal gets curious and comes over to see. */
+  update(dt: number, kids: THREE.Vector3[], camera?: THREE.Camera, calm: THREE.Vector3 | null = null): void {
+    let visitor: Beast | null = null;
+    if (calm) {
+      let vd = 9;
+      for (const b of this.beasts) { const d = Math.hypot(b.m.root.position.x - calm.x, b.m.root.position.z - calm.z); if (!b.rider && b.mode !== "trot" && d < vd && Math.abs(b.m.root.position.y - calm.y) < 2) { vd = d; visitor = b; } }
+    }
     for (const b of this.beasts) {
       const p = b.m.root.position;
       if (b.rider) {
@@ -299,7 +307,23 @@ export class Herds {
         const d = Math.hypot(k.x - p.x, k.z - p.z);
         if (d < nd) { nd = d; near = k; }
       }
-      if (near && nd < 2.6 && b.mode !== "trot" && Math.abs(near.y - p.y) < 2) {
+      if (b.trust > 0) b.trust -= dt;
+      if (b === visitor && calm) {
+        // over to the quiet child, to about three metres off; then it stands and looks at them (and lets
+        // itself be patted, for a while)
+        const dx = calm.x - p.x, dz = calm.z - p.z, l = Math.hypot(dx, dz) || 1;
+        if (l > 3.3) { b.goal = new THREE.Vector2(calm.x - (dx / l) * 2.9, calm.z - (dz / l) * 2.9); b.mode = "walk"; b.t = 0; }
+        else {
+          b.trust = 8;
+          if (b.goal) { b.goal = null; b.v = 0; b.mode = "idle"; b.m.play("Idle", 0.4); }
+          b.t = Math.max(b.t, 1.5);
+          let dh = Math.atan2(dx, dz) - b.heading;
+          while (dh > Math.PI) dh -= Math.PI * 2;
+          while (dh < -Math.PI) dh += Math.PI * 2;
+          b.heading += dh * Math.min(1, dt * 2.2);
+        }
+      }
+      if (near && nd < 2.6 && b.trust <= 0 && b.mode !== "trot" && Math.abs(near.y - p.y) < 2) {
         // trot a few steps away, staying in the patch
         const ax = p.x - near.x, az = p.z - near.z, l = Math.hypot(ax, az) || 1;
         this.tmp.set(p.x + (ax / l) * 4, p.z + (az / l) * 4);
