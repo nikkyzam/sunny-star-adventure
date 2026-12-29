@@ -193,7 +193,7 @@ export function plasterTexture(): THREE.CanvasTexture {
   plaster = new THREE.CanvasTexture(c);
   plaster.wrapS = plaster.wrapT = THREE.RepeatWrapping;
   plaster.colorSpace = THREE.SRGBColorSpace;
-  plaster.anisotropy = 4;
+  plaster.anisotropy = 8;
   return plaster;
 }
 
@@ -279,7 +279,7 @@ function clockFace(): THREE.CanvasTexture {
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return t;
 }
 

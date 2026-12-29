@@ -198,7 +198,7 @@ export class SportsDay {
     c.fillText("🏅 SPORTS DAY 🏅", cv.width / 2, cv.height / 2 + 6, cv.width - 40);
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = 8;
     this.owned.push(tex);
     const words = mat(0xffffff, { map: tex });
     for (const side of [-1, 1]) add(new THREE.PlaneGeometry(4.4, 0.8), words, fx + 16.4 + side * 0.07, y + 3.3, gz).rotation.y = (side * Math.PI) / 2;

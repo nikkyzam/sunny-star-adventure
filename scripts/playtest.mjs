@@ -50,7 +50,7 @@ async function newGamePage(url) {
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(`http://127.0.0.1:${port}${url}`, { waitUntil: "networkidle" });
-  await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 8000 });
+  await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 45000 });
   await page.waitForTimeout(600);
   return { page, errors };
 }

@@ -16,6 +16,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BlinkClock } from "./faces";
+import { neutralShade } from "./realism";
 
 export const HEAD_Y = 1.5, HEAD_R = 0.26;
 export type Mood = "calm" | "happy" | "sad" | "talk";
@@ -170,7 +171,7 @@ function faceTexture(k: FaceKind, mood: Mood | "blink"): THREE.CanvasTexture {
   if (!t) {
     t = new THREE.CanvasTexture(drawFace(k, mood));
     t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
+    t.anisotropy = 8;
     t.userData.shared = true;
     faceCache.set(key, t);
   }
@@ -366,6 +367,12 @@ export class StarHead {
     this.kind.brow = b.getHex();
     this.faceMat = new THREE.MeshStandardMaterial({ map: faceTexture(this.kind, "calm"), transparent: true, depthWrite: false, roughness: 0.55, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     this.faceMat.name = "starFace";
+    // eyes stay bright and white: no blue-green light from the sky and the grass, and a little light
+    // of their own, so they still sparkle in the shade of a hat
+    neutralShade(this.faceMat);
+    this.faceMat.emissive.setHex(0xffffff);
+    this.faceMat.emissiveIntensity = 0.3;
+    this.faceMat.emissiveMap = this.faceMat.map;
     owned.push(this.faceMat);
     const face = new THREE.Mesh(s.patch, this.faceMat);
     face.name = "starFace";
@@ -407,7 +414,7 @@ export class StarHead {
     if (this.shut > 0.5) want = "blink";
     if (want !== this.shown) {
       this.shown = want;
-      this.faceMat.map = faceTexture(this.kind, want);
+      this.faceMat.map = this.faceMat.emissiveMap = faceTexture(this.kind, want);
     }
   }
 }
@@ -418,7 +425,7 @@ const headlessCache = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
  * The same mesh without its head: every triangle whose corners are all moved most by the head bone
  * (or a bone under it) is left out. The neck stays. Shares the original's vertex data.
  */
-export function headless(mesh: THREE.SkinnedMesh, headBone = "Head"): THREE.BufferGeometry {
+export function headless(mesh: THREE.SkinnedMesh, headBone = "Head", smooth = false): THREE.BufferGeometry {
   const src = mesh.geometry;
   const hit = headlessCache.get(src);
   if (hit) return hit;
@@ -441,8 +448,39 @@ export function headless(mesh: THREE.SkinnedMesh, headBone = "Head"): THREE.Buff
   out.morphTargetsRelative = src.morphTargetsRelative;
   if (src.boundingBox) out.boundingBox = src.boundingBox.clone();
   if (src.boundingSphere) out.boundingSphere = src.boundingSphere.clone();
+  if (smooth) out.setAttribute("normal", smoothNormals(src, keep));
   out.userData.shared = true;
   headlessCache.set(src, out);
   headlessCache.set(out, out);
   return out;
+}
+
+/**
+ * Rounded shading for a body modelled in flat facets: at each corner, the average of the faces that
+ * meet there, leaving out any that turn away sharply (a hem, the edge of a sleeve), which stay crisp.
+ */
+function smoothNormals(src: THREE.BufferGeometry, index: number[]): THREE.BufferAttribute {
+  const pos = src.getAttribute("position"), old = src.getAttribute("normal"), n = pos.count;
+  const out = new Float32Array(n * 3);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e = new THREE.Vector3(), f = new THREE.Vector3(), own = new THREE.Vector3(), sum = new THREE.Vector3();
+  const box = new THREE.Box3().setFromBufferAttribute(pos as THREE.BufferAttribute);
+  const cell = Math.max(1e-6, box.getSize(a).length() * 1e-4);
+  const keyOf = (i: number) => `${Math.round(pos.getX(i) / cell)},${Math.round(pos.getY(i) / cell)},${Math.round(pos.getZ(i) / cell)}`;
+  const meet = new Map<string, THREE.Vector3[]>();
+  for (let t = 0; t + 2 < index.length; t += 3) {
+    const [i, j, k] = [index[t], index[t + 1], index[t + 2]];
+    a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, j); c.fromBufferAttribute(pos, k);
+    f.crossVectors(e.subVectors(b, a), c.sub(a)); // (its length is the face's size: big faces count for more)
+    if (f.lengthSq() < 1e-20) continue;
+    for (const v of [i, j, k]) { const key = keyOf(v); const list = meet.get(key); if (list) list.push(f.clone()); else meet.set(key, [f.clone()]); }
+  }
+  for (let i = 0; i < n; i++) {
+    own.fromBufferAttribute(old, i).normalize();
+    sum.set(0, 0, 0);
+    for (const face of meet.get(keyOf(i)) ?? []) if (face.dot(own) > 0.35 * face.length()) sum.add(face);
+    if (sum.lengthSq() < 1e-20) sum.copy(own);
+    sum.normalize();
+    out[i * 3] = sum.x; out[i * 3 + 1] = sum.y; out[i * 3 + 2] = sum.z;
+  }
+  return new THREE.BufferAttribute(out, 3);
 }

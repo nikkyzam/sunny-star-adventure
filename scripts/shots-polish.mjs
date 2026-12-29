@@ -2,7 +2,7 @@
  * shots-polish.mjs — sell-ready polish:
  *  - the game can be installed (manifest + icons) and keeps an offline copy: opened again with no
  *    internet, it still starts and plays,
- *  - the graphics button (Auto → Best → Simple) changes the drawing and is remembered,
+ *  - the graphics button (Auto → Ultra HD → Best → Simple) changes the drawing and is remembered,
  *  - the kids have child proportions with their feet on the ground, and no skin shows at the waist,
  *  - sound stops while the game is hidden (another tab, the home screen) and comes back after.
  * Pictures: 99-polish-*.png. DIST=dist-x to test another build.
@@ -130,6 +130,10 @@ try {
   const label = () => page.textContent("#btn-gfx");
   const g0 = await label();
   check(/Auto/.test(g0), "the graphics button starts on Auto", g0);
+  await page.click("[data-action=gfx]");
+  const gu = await label();
+  d = await page.evaluate(() => window.__gameDebug());
+  check(/Ultra HD/.test(gu) && d.gfx.tier === "uhd" && d.gfx.ratio >= 1.5 && d.gfx.shadow === 4096, "tap: Ultra HD (more dots than the screen, finer shadows)", `${gu} ${JSON.stringify(d.gfx)}`);
   await page.click("[data-action=gfx]");
   check(/Best/.test(await label()), "tap: Best", await label());
   await page.click("[data-action=gfx]");

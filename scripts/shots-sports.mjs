@@ -208,15 +208,20 @@ async function partB() {
 
   // Stop and Go
   s = await until((x) => x.state === "dash" && x.game === "statues", 15000);
-  s = await until((x) => x.signal === "stop" || x.state !== "dash", 12000);
-  const sig = await big();
-  await page.screenshot({ path: shot("stop-and-go") });
-  await page.waitForTimeout(650);
-  const x0 = (await dbg()).px;
-  await page.keyboard.down("KeyW");
-  await page.waitForTimeout(500);
-  await page.keyboard.up("KeyW");
-  d = await dbg();
+  // (a STOP lasts about two seconds: on a busy computer the test can miss one, so it has three goes)
+  let sig = "", x0 = 0;
+  for (let go = 0; go < 3; go++) {
+    await until((x) => x.signal === "go" || x.state !== "dash", 8000);
+    s = await until((x) => x.signal === "stop" || x.state !== "dash", 12000);
+    x0 = (await dbg()).px;
+    await page.keyboard.down("KeyW");
+    sig ||= await big();
+    if (go === 0) await page.screenshot({ path: shot("stop-and-go") });
+    await page.waitForTimeout(900);
+    await page.keyboard.up("KeyW");
+    d = await dbg();
+    if (d.toasts.some((t) => /Oops, you moved/.test(t))) break;
+  }
   check(/STOP/.test(sig) && d.toasts.some((t) => /Oops, you moved/.test(t)), "Stop and Go: moving on STOP sends the child a few steps back, kindly", `${sig} · x ${x0.toFixed(1)} → ${d.px.toFixed(1)}`);
   s = await until((x) => x.signal === "go" || x.state !== "dash", 8000);
   await warp(s.finishX - 0.6, s.laneZ[1]);

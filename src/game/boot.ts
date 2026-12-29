@@ -116,7 +116,7 @@ declare global {
       facing: number;
       /** How long kid 1 has stood still, whether they're turning round to wave, and how many waves. */
       idle: { t: number; turning: boolean; count: number };
-      gfx: { pref: string; simple: boolean; ratio: number; shadow: number };
+      gfx: { pref: string; tier: string; simple: boolean; ratio: number; shadow: number };
       p2x: number; p2y: number; p2z: number;
       players: number;
       canJump: boolean;
@@ -269,6 +269,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
   // film-style color: bright skies and sunlit walls roll off softly instead of clipping to white
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.05;
+  // textures seen at a slant (the ground, walls, signs) stay sharp into the distance
+  THREE.Texture.DEFAULT_ANISOTROPY = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const pmrem = new THREE.PMREMGenerator(renderer);
   // without a real graphics chip (software rendering), sky lighting costs too much: use plain lights
   const softwareGl = (() => {
@@ -303,6 +305,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
   }
 
   const scene = new THREE.Scene();
+  /** Daylight: strong enough that yellow is yellow and sand is cream (it used to be dimmer, and they came out mustard and khaki). */
+  const DAY = { sun: 2.45, hemi: 0.62, env: 0.74 };
   const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 600);
 
   const hemi = new THREE.HemisphereLight(0xffffff, 0x88aa66, softwareGl ? 0.85 : 0.45); // (the sky light does the rest)
@@ -433,7 +437,20 @@ export function startGame(canvas: HTMLCanvasElement): void {
   const bubbles: Bubble[] = [];
   const blobs: THREE.Mesh[] = [];
   const blobGeo = new THREE.CircleGeometry(0.5, 20);
-  const blobMat = new THREE.MeshBasicMaterial({ color: 0x1a2a1a, transparent: true, opacity: 0.28, depthWrite: false });
+  // a soft patch of shade right under the feet, fading out (it was a flat disc with a hard edge)
+  const blobTex = (() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d")!;
+    const r = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+    r.addColorStop(0, "rgba(255,255,255,1)");
+    r.addColorStop(0.45, "rgba(255,255,255,0.6)");
+    r.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = r;
+    g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  })();
+  const blobMat = new THREE.MeshBasicMaterial({ color: 0x1a2430, map: blobTex, transparent: true, opacity: 0.42, depthWrite: false });
 
   const quests = new Quests(
     (x, z, y) => world.groundAt(x, z, y)?.y ?? 0,
@@ -684,36 +701,59 @@ export function startGame(canvas: HTMLCanvasElement): void {
   hud.setKidName(nameText(profile.name));
   hud.setEasy(profile.easy);
 
-  // ── Graphics: best, or simple for older tablets and school laptops ──────────────────────────
-  // Simple draws fewer pixels (no extra sharpness on high-density screens) and softer, cheaper
-  // shadows. On "auto" the game watches how smoothly it runs for the first moments of play and
-  // quietly switches to simple if it's struggling. ?gfx=simple|best tries one without saving it.
-  const gfxParam = new URLSearchParams(location.search).get("gfx");
-  let gfxPref: "auto" | "best" | "simple" = gfxParam === "simple" || gfxParam === "best" ? gfxParam : profile.graphics;
-  let gfxSimple = false;
-  const applyGraphics = (simple: boolean) => {
-    gfxSimple = simple;
-    renderer.setPixelRatio(simple ? Math.min(window.devicePixelRatio, 1) : Math.min(window.devicePixelRatio, 2));
+  // ── Graphics: Ultra HD, best, or simple for older tablets and school laptops ─────────────────
+  // Ultra HD draws more dots than the screen has and blends them down (up to 3840 × 2160 in all), so
+  // edges are smooth and small things are sharp, with finer shadows. Best draws the screen's own dots.
+  // Simple draws fewer, with cheaper shadows.
+  // On "auto" the game watches how smoothly it runs in the first moments of play. If it struggles it
+  // quietly goes to simple; if it runs easily on an ordinary screen it tries Ultra HD, and keeps it
+  // only if it still runs smoothly (remembered for this device). Screens that pack two dots or more
+  // into one (tablets, phones, newer laptops) are sharp already, so auto leaves their battery alone.
+  // ?gfx=simple|best|uhd tries one without saving it; ?gfxstep=1 lets auto step up in a test.
+  type Tier = "simple" | "best" | "uhd";
+  const gfxQuery = new URLSearchParams(location.search);
+  const gfxParam = gfxQuery.get("gfx");
+  let gfxPref: "auto" | Tier = gfxParam === "simple" || gfxParam === "best" || gfxParam === "uhd" ? gfxParam : profile.graphics;
+  let gfxTier: Tier = "best";
+  const UHD_DOTS = 3840 * 2160;
+  const mayStepUp = !softwareGl && window.devicePixelRatio < 2 && (!navigator.webdriver || gfxQuery.has("gfxstep"));
+  const ratioFor = (tier: Tier): number => {
+    const dpr = window.devicePixelRatio || 1;
+    if (tier === "simple") return Math.min(dpr, 1);
+    const own = Math.min(dpr, 2);
+    if (tier === "best") return own;
+    const most = Math.sqrt(UHD_DOTS / Math.max(1, window.innerWidth * window.innerHeight));
+    return Math.max(own, Math.min(3, Math.max(2, dpr * 1.5), most));
+  };
+  const fitCanvas = () => {
+    renderer.setPixelRatio(ratioFor(gfxTier));
     renderer.setSize(window.innerWidth, window.innerHeight, false);
-    const size = simple ? 1024 : 2048;
+  };
+  const applyGraphics = (tier: Tier) => {
+    gfxTier = tier;
+    fitCanvas();
+    const size = tier === "simple" ? 1024 : tier === "best" ? 2048 : Math.min(4096, renderer.capabilities.maxTextureSize);
     if (sun.shadow.mapSize.x !== size) {
       sun.shadow.mapSize.set(size, size);
       sun.shadow.map?.dispose();
       sun.shadow.map = null;
     }
-    const type = simple ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    const type = tier === "simple" ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     if (renderer.shadowMap.type !== type) {
       renderer.shadowMap.type = type;
       scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) for (const mm of Array.isArray(m) ? m : [m]) mm.needsUpdate = true; });
     }
-    hud.setGraphics(gfxPref, gfxSimple);
+    hud.setGraphics(gfxPref, gfxTier);
   };
-  applyGraphics(gfxPref === "simple" || (gfxPref === "auto" && softwareGl));
-  // the smoothness check: frame times over the first 8 seconds of play
-  // (the first 2 seconds of play are still loading, so only the 8 seconds after them count)
-  const gfxWatch = { warm: 0, t: 0, frames: 0, last: 0, done: false };
+  /** Where to begin: what was chosen, or on auto the best this device has shown it can do. */
+  const firstTier = (): Tier => gfxPref !== "auto" ? gfxPref : softwareGl ? "simple" : mayStepUp && storage.get<string>("gfxTop", "") === "uhd" ? "uhd" : "best";
+  applyGraphics(firstTier());
+  // the smoothness check: frame times over 8 seconds of play (4 when trying Ultra HD)
+  // (the first 2 seconds of play are still loading, so only the seconds after them count)
+  // (`before`: how it ran at Best, to judge what Ultra HD costs)
+  const gfxWatch = { warm: 0, t: 0, frames: 0, last: 0, done: false, before: 0 };
   const watchGraphics = () => {
-    if (gfxWatch.done || gfxPref !== "auto" || gfxSimple || !sm.is("playing") || document.hidden) { gfxWatch.last = 0; return; }
+    if (gfxWatch.done || gfxPref !== "auto" || gfxTier === "simple" || !sm.is("playing") || document.hidden) { gfxWatch.last = 0; return; }
     const now = performance.now();
     const dt = gfxWatch.last ? now - gfxWatch.last : 0;
     gfxWatch.last = now;
@@ -721,10 +761,18 @@ export function startGame(canvas: HTMLCanvasElement): void {
     if (gfxWatch.warm < 2000) { gfxWatch.warm += dt; return; }
     gfxWatch.t += dt;
     gfxWatch.frames++;
-    if (gfxWatch.t > 8000) {
-      gfxWatch.done = true;
-      if (gfxWatch.frames / (gfxWatch.t / 1000) < 32) applyGraphics(true);
-    }
+    if (gfxWatch.t <= (gfxTier === "uhd" ? 4000 : 8000)) return;
+    const fps = gfxWatch.frames / (gfxWatch.t / 1000);
+    const again = () => Object.assign(gfxWatch, { warm: 1000, t: 0, frames: 0, last: 0, done: false });
+    if (gfxTier === "uhd") {
+      // kept if it is still smooth and costs little: a busy world can be a touch under full speed either way
+      const ok = fps >= 42 && fps >= gfxWatch.before * 0.87;
+      storage.set("gfxTop", ok ? "uhd" : "best");
+      if (ok) gfxWatch.done = true;
+      else { applyGraphics("best"); again(); }
+    } else if (fps < 32) { gfxWatch.done = true; applyGraphics("simple"); }
+    else if (fps >= 45 && mayStepUp && storage.get<string>("gfxTop", "") !== "best") { applyGraphics("uhd"); again(); gfxWatch.before = fps; }
+    else gfxWatch.done = true;
   };
   setTeachButton(plan, linkPlan ? linkPlan.picks.length + linkPlan.own.length : 0);
   hud.buildOutfits(OUTFITS.map((o) => o.jacket), profile.outfit, (i) => {
@@ -3239,18 +3287,19 @@ export function startGame(canvas: HTMLCanvasElement): void {
         dark ? d.sky : new THREE.Color(d.sky).lerp(new THREE.Color(0xffffff), 0.45).getHex(),
         new THREE.Color(d.grass).multiplyScalar(0.55).getHex(),
       );
-      scene.environmentIntensity = dark ? 0.4 : 0.55;
+      scene.environmentIntensity = dark ? 0.4 : DAY.env;
+      hemi.intensity = dark ? (softwareGl ? 0.85 : 0.45) : softwareGl ? 1.0 : DAY.hemi;
       // evening where the kid is: Adventure Island turns golden (still bright enough to play)
-      sun.intensity = 1.7;
+      sun.intensity = dark ? 1.7 : DAY.sun;
       if (d.name === HUB && !dark && isDusk()) {
         sun.color.setHex(0xffb27a);
-        sun.intensity = 1.35;
+        sun.intensity = 1.75;
         hemi.color.setHex(0xffd2b8);
         hemi.groundColor.setHex(0x7a6a88);
         scene.background = new THREE.Color(0xf6a98a);
         if (scene.fog instanceof THREE.Fog) scene.fog.color.setHex(0xf3b9a0);
         makeSkyLight(0x7d6bc4, 0xffb08a, new THREE.Color(d.grass).multiplyScalar(0.45).getHex());
-        scene.environmentIntensity = 0.45;
+        scene.environmentIntensity = 0.58;
       }
     }
     traffic.build(world.def.traffic ?? []);
@@ -4301,12 +4350,13 @@ export function startGame(canvas: HTMLCanvasElement): void {
         audio.sfx("ui");
         break;
       case "gfx":
-        gfxPref = gfxPref === "auto" ? "best" : gfxPref === "best" ? "simple" : "auto";
+        gfxPref = gfxPref === "auto" ? "uhd" : gfxPref === "uhd" ? "best" : gfxPref === "best" ? "simple" : "auto";
         profile.graphics = gfxPref;
         saveProfile(profile);
         // (back on auto, it measures again)
-        Object.assign(gfxWatch, { warm: 0, t: 0, frames: 0, last: 0, done: false });
-        applyGraphics(gfxPref === "simple" || (gfxPref === "auto" && softwareGl));
+        if (gfxPref === "auto") storage.remove("gfxTop");
+        Object.assign(gfxWatch, { warm: 0, t: 0, frames: 0, last: 0, done: false, before: 0 });
+        applyGraphics(firstTier());
         audio.sfx("ui");
         break;
       case "easy":
@@ -8693,7 +8743,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
   const onResize = () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    fitCanvas();
   };
   window.addEventListener("resize", onResize);
 
@@ -8793,7 +8843,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     px: players[0].pos.x, py: players[0].pos.y, pz: players[0].pos.z,
     facing: players[0].facing,
     idle: { t: +idleT.toFixed(2), turning: idleTurn !== null, count: idleCount },
-    gfx: { pref: gfxPref, simple: gfxSimple, ratio: renderer.getPixelRatio(), shadow: sun.shadow.mapSize.x },
+    gfx: { pref: gfxPref, tier: gfxTier, simple: gfxTier === "simple", ratio: renderer.getPixelRatio(), shadow: sun.shadow.mapSize.x },
     p2x: players[1]?.pos.x ?? 0, p2y: players[1]?.pos.y ?? 0, p2z: players[1]?.pos.z ?? 0,
     players: players.length,
     canJump: players[0].canJump,
@@ -9067,6 +9117,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       pmrem.dispose();
       blobGeo.dispose();
       blobMat.dispose();
+      blobTex.dispose();
       batcher.clear();
       scene.remove(batcher.group);
       scene.traverse((o) => {

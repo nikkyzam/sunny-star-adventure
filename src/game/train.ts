@@ -33,7 +33,7 @@ function canvasTex(w: number, h: number, draw: (x: CanvasRenderingContext2D) => 
   draw(c.getContext("2d")!);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return t;
 }
 

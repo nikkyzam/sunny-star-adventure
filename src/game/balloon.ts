@@ -50,7 +50,7 @@ function stripes(): THREE.CanvasTexture {
   }
   stripeTex = new THREE.CanvasTexture(c);
   stripeTex.colorSpace = THREE.SRGBColorSpace;
-  stripeTex.anisotropy = 4;
+  stripeTex.anisotropy = 8;
   return stripeTex;
 }
 

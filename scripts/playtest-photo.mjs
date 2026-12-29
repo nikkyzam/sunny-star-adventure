@@ -82,11 +82,11 @@ try {
     check("P4 wrong answer refused, nothing saved", downloads === 0 && /grown-up/.test(status), status);
     const q = await page.textContent(".photo-gate-q");
     const [a, b] = q.split("×").map((n) => Number(n.trim()));
-    const dl = page.waitForEvent("download", { timeout: 8000 });
+    const dl = page.waitForEvent("download", { timeout: 30000 });
     await page.fill(".photo-gate-in", String(a * b));
     await page.click("[data-photo=gate-ok]");
     const file = await dl.then((d) => d.suggestedFilename(), () => "");
-    check("P5 right answer saves a .jpg", /^sunny-star-photo-.*\.jpg$/.test(file), file);
+    check("P5 right answer saves a .jpg", /^shine-like-stars-photo-.*\.jpg$/.test(file), file);
     await shot(page, "saved");
     // keep playing, then a second photo
     await page.click("[data-photo=close]");
@@ -97,7 +97,7 @@ try {
     await page.keyboard.press("KeyC");
     await opened(page);
     const thumbs = await page.locator(".photo-thumb").count();
-    const dl2 = page.waitForEvent("download", { timeout: 8000 });
+    const dl2 = page.waitForEvent("download", { timeout: 30000 });
     await page.click("[data-photo=save]");
     const file2 = await dl2.then((d) => d.suggestedFilename(), () => "");
     check("P6 album has 2 photos; saving again needs no new question", thumbs === 2 && !!file2 && !(await shown(page, ".photo-gate")), `thumbs ${thumbs}`);

@@ -33,7 +33,7 @@ function weaveTextures(): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture 
       const noise = n - Math.floor(n);
       const h = 0.55 + thread * 0.4 + (noise - 0.5) * 0.12;
       const k = (i + j * N) * 4;
-      const l = Math.round(255 * (0.9 + thread * 0.1 + (noise - 0.5) * 0.05));
+      const l = Math.round(255 * (0.95 + thread * 0.05 + (noise - 0.5) * 0.03));
       img.data[k] = img.data[k + 1] = img.data[k + 2] = Math.min(255, l);
       img.data[k + 3] = 255;
       bimg.data[k] = bimg.data[k + 1] = bimg.data[k + 2] = Math.round(255 * Math.min(1, h));
@@ -46,7 +46,7 @@ function weaveTextures(): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture 
   for (const t of [map, bump]) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(28, 28);
-    t.anisotropy = 4;
+    t.anisotropy = 8;
   }
   map.colorSpace = THREE.SRGBColorSpace;
   weave = { map, bump };
@@ -63,7 +63,7 @@ export function fabric(color: number, rough = 0.85, extra: THREE.MeshPhysicalMat
     roughness: shoes ? rough : 0.92,
     map: shoes ? null : w.map,
     bumpMap: shoes ? null : w.bump,
-    bumpScale: 0.6,
+    bumpScale: 0.28, // (a hint of weave: more than this shimmered as grain on every shirt)
     sheen: shoes ? 0 : 0.8,
     sheenRoughness: 0.55,
     sheenColor: c.clone().lerp(new THREE.Color(0xffffff), 0.45),
@@ -142,7 +142,7 @@ export function greyStrands(tex: THREE.Texture | null): { tex: THREE.Texture; av
       t.colorSpace = THREE.SRGBColorSpace;
       t.flipY = tex.flipY;
       t.wrapS = tex.wrapS; t.wrapT = tex.wrapT;
-      t.anisotropy = 4;
+      t.anisotropy = 8;
       out = { tex: t, avg };
     }
   } catch { out = null; }
@@ -210,7 +210,7 @@ export function greySkin(tex: THREE.Texture | null, conceal: { u: number; v: num
       t.colorSpace = THREE.SRGBColorSpace;
       t.flipY = tex.flipY;
       t.wrapS = tex.wrapS; t.wrapT = tex.wrapT;
-      t.anisotropy = 4;
+      t.anisotropy = 8;
       out = { tex: t, lin: n ? lin / n : 0.5 };
     }
   } catch { out = null; }

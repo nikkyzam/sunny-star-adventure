@@ -323,7 +323,7 @@ function eyeTexture(src: THREE.Texture, cu: number, cv: number): THREE.Texture |
       t.colorSpace = THREE.SRGBColorSpace;
       t.flipY = src.flipY;
       t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-      t.anisotropy = 4;
+      t.anisotropy = 8;
       out = t;
     }
   } catch { out = null; }

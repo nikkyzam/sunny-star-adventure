@@ -114,7 +114,7 @@ function stoneTexture(): THREE.CanvasTexture {
   stoneTex = new THREE.CanvasTexture(c);
   stoneTex.wrapS = stoneTex.wrapT = THREE.RepeatWrapping;
   stoneTex.colorSpace = THREE.SRGBColorSpace;
-  stoneTex.anisotropy = 4;
+  stoneTex.anisotropy = 8;
   return stoneTex;
 }
 

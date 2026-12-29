@@ -10,7 +10,7 @@
 
 export const MAX_KIDS = 4;
 /** Saved once for the device, whoever is playing. */
-const DEVICE_KEYS = new Set(["lesson", "activeKid"]);
+const DEVICE_KEYS = new Set(["lesson", "activeKid", "gfxTop"]);
 
 function readSlot(): number {
   try {

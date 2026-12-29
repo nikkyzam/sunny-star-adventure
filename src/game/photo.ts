@@ -205,7 +205,7 @@ export class PhotoMode {
   private async save(): Promise<void> {
     const url = this.album[this.shown];
     if (!url) return;
-    const name = `sunny-star-photo-${new Date().toISOString().slice(0, 10)}.jpg`;
+    const name = `shine-like-stars-photo-${new Date().toISOString().slice(0, 10)}.jpg`;
     try {
       const blob = await (await fetch(url)).blob();
       const file = new File([blob], name, { type: "image/jpeg" });

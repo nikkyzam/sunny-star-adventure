@@ -47,7 +47,7 @@ const quiet = (page) => page.evaluate(() => { document.querySelectorAll(".toast,
 
 try {
   // ── the share preview: the kid waving, the name of the game beside them ──
-  let page = await open(1200, 630, "?time=day&season=none");
+  let page = await open(1200, 630, "?time=day&season=none&gfx=uhd");
   await ready(page);
   await page.waitForTimeout(3500);
   await page.evaluate(() => {
@@ -67,7 +67,7 @@ try {
   await page.context().close();
 
   // ── 1: the title screen ──
-  page = await open(1280, 720, "?time=day&season=none");
+  page = await open(1280, 720, "?time=day&season=none&gfx=uhd");
   await ready(page);
   await page.waitForTimeout(4000);
   await jpg(page, "shots/1-title.jpg");
@@ -78,7 +78,7 @@ try {
   await page.context().close();
 
   // ── 3: Adventure Island, and 4: talking to a villager ──
-  page = await open(1280, 720, "?level=9&time=day&season=none");
+  page = await open(1280, 720, "?level=9&time=day&season=none&gfx=uhd");
   await ready(page);
   await play(page);
   await page.waitForTimeout(6000);
@@ -97,7 +97,7 @@ try {
   await page.context().close();
 
   // ── 5: Christmas in Bethlehem ──
-  page = await open(1280, 720, "?time=day&season=none");
+  page = await open(1280, 720, "?time=day&season=none&gfx=uhd");
   await ready(page);
   await page.evaluate(() => document.querySelector("[data-action=christmas]").click());
   await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 30000 });

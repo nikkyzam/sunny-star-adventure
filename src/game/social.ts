@@ -18,6 +18,8 @@ const BUBBLE_LIFE = 2.6;
 
 /** Billboard sprite with rounded-pill text drawn on a canvas. */
 export function makeTextSprite(text: string, opts: { bg: string; fg: string; size: number; height: number }): THREE.Sprite {
+  // (drawn at twice the size it was, so it is still sharp close up)
+  opts = { ...opts, size: opts.size * 2 };
   const font = `800 ${opts.size}px system-ui, "Segoe UI", sans-serif`;
   const c = document.createElement("canvas");
   const ctx = c.getContext("2d")!;

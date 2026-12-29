@@ -161,7 +161,7 @@ export class Adult {
       if (!mesh.isMesh) return;
       mesh.castShadow = true;
       mesh.frustumCulled = false; // skinned: bind-pose bounds don't follow the animation
-      if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) mesh.geometry = headless(mesh as THREE.SkinnedMesh);
+      if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) mesh.geometry = headless(mesh as THREE.SkinnedMesh, "Head", true);
       mesh.material = Array.isArray(mesh.material)
         ? mesh.material.map((m) => tint(m as THREE.MeshStandardMaterial))
         : tint(mesh.material as THREE.MeshStandardMaterial);

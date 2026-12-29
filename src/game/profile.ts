@@ -61,7 +61,7 @@ export interface Profile {
   name: [number, number];
   easy: boolean;
   /** Graphics: "auto" picks simple by itself on a slow device; "simple" is lighter for older tablets and school laptops. */
-  graphics: "auto" | "best" | "simple";
+  graphics: "auto" | "uhd" | "best" | "simple";
   /** The sparkle trail behind the kid (0 = none). */
   trail: number;
 }
@@ -146,7 +146,7 @@ export function loadProfile(): Profile {
     pet: raw?.pet === undefined ? 1 : safePet(raw.pet), // everyone starts with a puppy
     name: raw?.name ? safeName(raw.name) : randomName(),
     easy: raw?.easy ?? true, // the youngest players shouldn't meet a game-over screen by default
-    graphics: raw?.graphics === "best" || raw?.graphics === "simple" ? raw.graphics : "auto",
+    graphics: raw?.graphics === "uhd" || raw?.graphics === "best" || raw?.graphics === "simple" ? raw.graphics : "auto",
     trail: safeTrail(raw?.trail),
   };
   // a kid's made-up nickname is theirs from the first moment (before, it was only kept once they

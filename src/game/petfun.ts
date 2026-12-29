@@ -295,7 +295,7 @@ export function buildHopscotch(w: CastleWorld, x: number, z: number, y: number):
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   put(g, new THREE.BoxGeometry(W, 0.5, L), std(0xcfc8ba, 0.95), 0, -0.22, 0, false);
   const top = put(g, new THREE.PlaneGeometry(W, L), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }), 0, 0.032, 0, false);
   top.rotation.x = -Math.PI / 2;

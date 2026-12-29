@@ -987,16 +987,16 @@ function archGeometry(w: number, h: number, segs = 12): THREE.BufferGeometry {
  * grass blades or sand grains. Values sit around white, so the material colour still sets the hue.
  */
 const groundTex = new Map<string, THREE.CanvasTexture>();
-function groundTexture(kind: "grass" | "sand" | "dirt" | "plain"): THREE.CanvasTexture {
+function groundTexture(kind: "grass" | "sand" | "dirt" | "plain" | "paving"): THREE.CanvasTexture {
   const hit = groundTex.get(kind);
   if (hit) return hit;
-  const N = 256;
+  const N = 512;
   const c = document.createElement("canvas");
   c.width = c.height = N;
   const g = c.getContext("2d")!;
   let seed = kind.length * 977 + 13;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  g.fillStyle = kind === "plain" ? "#f4f4f4" : "#e6e6e6";
+  g.fillStyle = kind === "grass" ? "#ececec" : "#f6f6f6";
   g.fillRect(0, 0, N, N);
   // wrap-around drawing so the tile repeats without seams
   const dot = (x: number, y: number, r: number, col: string) => {
@@ -1007,18 +1007,36 @@ function groundTexture(kind: "grass" | "sand" | "dirt" | "plain"): THREE.CanvasT
       g.fill();
     }
   };
-  const blobs = kind === "plain" ? 30 : 90;
-  for (let i = 0; i < blobs; i++) {
-    const v = 0.78 + rnd() * 0.32;
-    const k = Math.round(Math.min(1, v) * 255);
-    dot(rnd() * N, rnd() * N, 8 + rnd() * 26, `rgba(${k},${k},${k},0.35)`);
+  // broad, faint light and shade, with soft edges (hard-edged spots looked like stains)
+  const patches = kind === "paving" ? 0 : kind === "plain" ? 14 : 46;
+  for (let i = 0; i < patches; i++) {
+    const x = rnd() * N, y = rnd() * N, r = 40 + rnd() * 70, k = rnd() < 0.5 ? 205 : 255;
+    for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) {
+      const q = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+      q.addColorStop(0, `rgba(${k},${k},${k},${kind === "plain" ? 0.12 : 0.24})`);
+      q.addColorStop(1, `rgba(${k},${k},${k},0)`);
+      g.fillStyle = q;
+      g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+    }
+  }
+  if (kind === "paving") {
+    // neat slabs, each a shade of its own, with a thin joint between them
+    const S = N / 4;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      const k = Math.round(238 + rnd() * 17);
+      g.fillStyle = `rgb(${k},${k},${k})`;
+      g.fillRect(i * S, j * S, S, S);
+    }
+    g.fillStyle = "rgba(150,148,142,0.55)";
+    for (let i = 0; i < 4; i++) { g.fillRect(i * S - 1.5, 0, 3, N); g.fillRect(0, i * S - 1.5, N, 3); }
+    g.fillRect(N - 1.5, 0, 1.5, N); g.fillRect(0, N - 1.5, N, 1.5);
   }
   if (kind === "grass") {
     // short blades, light and dark
-    g.lineWidth = 1.4;
-    for (let i = 0; i < 2200; i++) {
-      const x = rnd() * N, y = rnd() * N, h = 3 + rnd() * 6, lean = (rnd() - 0.5) * 3;
-      const k = Math.round((0.62 + rnd() * 0.5) * 255);
+    g.lineWidth = 2.2;
+    for (let i = 0; i < 3600; i++) {
+      const x = rnd() * N, y = rnd() * N, h = 6 + rnd() * 12, lean = (rnd() - 0.5) * 6;
+      const k = Math.round((0.74 + rnd() * 0.38) * 255);
       g.strokeStyle = `rgba(${Math.min(255, k)},${Math.min(255, k + 12)},${Math.min(255, k - 8)},0.55)`;
       g.beginPath();
       g.moveTo(x, y);
@@ -1026,13 +1044,13 @@ function groundTexture(kind: "grass" | "sand" | "dirt" | "plain"): THREE.CanvasT
       g.stroke();
     }
   } else if (kind === "sand" || kind === "dirt") {
-    for (let i = 0; i < (kind === "sand" ? 5000 : 2600); i++) {
-      const k = Math.round((0.6 + rnd() * 0.55) * 255);
+    for (let i = 0; i < (kind === "sand" ? 9000 : 5200); i++) {
+      const k = Math.round((kind === "sand" ? 0.8 + rnd() * 0.3 : 0.66 + rnd() * 0.45) * 255);
       g.fillStyle = `rgba(${Math.min(255, k)},${Math.min(255, k)},${Math.min(255, k)},0.5)`;
-      const sz = kind === "sand" ? 1 + rnd() * 1.2 : 1 + rnd() * 2.5;
+      const sz = kind === "sand" ? 1.4 + rnd() * 1.6 : 2 + rnd() * 4;
       g.fillRect(rnd() * N, rnd() * N, sz, sz);
     }
-    if (kind === "dirt") for (let i = 0; i < 40; i++) dot(rnd() * N, rnd() * N, 2 + rnd() * 4, "rgba(120,120,120,0.5)"); // pebbles
+    if (kind === "dirt") for (let i = 0; i < 40; i++) dot(rnd() * N, rnd() * N, 4 + rnd() * 7, "rgba(140,140,140,0.45)"); // pebbles
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -1047,7 +1065,7 @@ function grassTone(hex: number): THREE.Color {
   const c = new THREE.Color(hex);
   const hsl = { h: 0, s: 0, l: 0 };
   c.getHSL(hsl);
-  return c.setHSL(hsl.h - 0.012, Math.min(1, hsl.s * 0.7), Math.min(1, hsl.l * 1.04));
+  return c.setHSL(hsl.h - 0.012, Math.min(1, hsl.s * 0.82), Math.min(1, hsl.l * 1.02));
 }
 
 /** Guard Gus tells kids what the castle is dressed up for this time of year. */
@@ -3097,7 +3115,7 @@ export class World {
       // real-looking ground: a grass or sand pattern repeating about every 3.5 m (it only varies the
       // brightness, so each world keeps its own colours)
       const sandy = d.color === SAND;
-      const groundMap = groundTexture(d.color === undefined ? "grass" : sandy ? "sand" : "plain").clone();
+      const groundMap = groundTexture(d.color === undefined ? "grass" : sandy ? "sand" : d.paved ? "paving" : "plain").clone();
       groundMap.needsUpdate = true;
       groundMap.repeat.set((d.r * 2) / 3.5, (d.r * 2) / 3.5);
       const top = new THREE.Mesh(topGeo, d.color === undefined
@@ -4912,7 +4930,7 @@ function windowTexture(): THREE.CanvasTexture {
   windowTex = new THREE.CanvasTexture(c);
   windowTex.wrapS = windowTex.wrapT = THREE.RepeatWrapping;
   windowTex.colorSpace = THREE.SRGBColorSpace;
-  windowTex.anisotropy = 4;
+  windowTex.anisotropy = 8;
   return windowTex;
 }
 

@@ -3,6 +3,26 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-29: A cleaner, sharper picture, up to Ultra HD (round 49)
+
+- **Asked for:** "can the whole game look cleaner like UHD or something".
+- **What was wrong** (looked at full size, before and after):
+  - Drawn at the screen's own dots only, so edges looked stepped on an ordinary screen.
+  - Weak daylight: yellow came out mustard, sand khaki, grass dark.
+  - Dark smudges all over the city's paving, and blotches in the sand.
+  - Villagers' bodies in flat facets under smooth heads; grain on every shirt.
+  - A hard grey disc under each kid, on top of their real shadow.
+  - The whites of the eyes tinted green by light from the grass.
+- **Ultra HD:** draws more dots than the screen has and blends them down, up to 3840 x 2160 in all, with shadows twice as fine.
+  - A 1920 x 1080 window is drawn at true 4K. On the busiest island that ran at 49 frames a second here, against 52 without it.
+  - The title screen's button goes round Auto, Ultra HD, Best, Simple.
+  - **On Auto,** an ordinary screen tries Ultra HD after 8 seconds of play and keeps it only if it stays smooth and costs little (remembered for the device). If not, it steps back. Tablets, phones and newer laptops have sharp screens already, so Auto leaves them alone, which is kinder to the battery.
+- **Cleaner everywhere, at every level:** stronger daylight (night, space and Bethlehem unchanged; dusk a little brighter), finer sand and grass, neat paving slabs, smooth bodies, a soft shade underfoot, bright eyes, name tags and signs at twice the dots, textures sharp into the distance.
+- Checked all 17 worlds and dusk side by side: nothing washed out. Store pictures remade in Ultra HD.
+- **Safari:** until now every test ran in Chromium. `shots-safari.mjs` plays the game in Safari's engine (WebKit) at Mac, iPad and iPhone sizes: it starts, draws, walks (keys, and a thumb on the glass), jumps, opens Baby Play, with no errors. A real device still needs trying.
+- A saved photo is now called `shine-like-stars-photo-….jpg` (it still had the game's old name).
+- **Test:** `shots-uhd.mjs` films four views, measures speed, and checks the automatic choice on a quick, a slow and a sharp-screened device; `shots-polish.mjs` checks the button.
+
 ## 2026-12-29: Two more Sports Day games, and a different mix each time (round 48)
 
 - **Why:** three games are fun twice. Five, with three picked each time, stay fresh.

@@ -541,8 +541,8 @@ export class Hud {
   setEasy(on: boolean): void {
     el("btn-easy").textContent = on ? "🧸 Easy mode: ON (hearts refill)" : "🔥 Easy mode: OFF";
   }
-  setGraphics(pref: "auto" | "best" | "simple", simple: boolean): void {
-    el("btn-gfx").textContent = pref === "auto" ? `✨ Graphics: Auto (${simple ? "simple" : "best"} on this device)` : pref === "best" ? "✨ Graphics: Best" : "🐢 Graphics: Simple (for older devices)";
+  setGraphics(pref: "auto" | "uhd" | "best" | "simple", tier: "uhd" | "best" | "simple"): void {
+    el("btn-gfx").textContent = pref === "auto" ? `✨ Graphics: Auto (${tier === "uhd" ? "Ultra HD" : tier} on this device)` : pref === "uhd" ? "💎 Graphics: Ultra HD" : pref === "best" ? "✨ Graphics: Best" : "🐢 Graphics: Simple (for older devices)";
   }
   setOnlineStatus(text: string): void {
     el("online-status").textContent = text;
