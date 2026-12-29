@@ -3,6 +3,13 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-28: The parents' page as a product page (round 41)
+
+- **Why:** it is the page a parent, a church or a buyer reads before letting a child play, and it was a plain wall of text.
+- **Now it opens with:** the cover picture with "Play the game" and "Baby Play" buttons, a row of trust badges (no accounts, no chat, nothing to buy, King James verses, works offline…), and the six screenshots with captions. The detailed sections follow as before.
+- **Made exact:** the badge says "No ads on this site", and the Advertising section starts "This site shows no ads", then explains what would happen on a portal that uses them. Before, the page said the game "may show a short ad" while the site description said "no ads".
+- Privacy wording now says progress stays on the device "unless a grown-up turns on the optional cloud backup", and that the cloud copy includes which verses were memorized (by reference).
+
 ## 2026-12-28: Several kids on a device, a grown-ups' progress page, and backups (round 40)
 
 - **Asked for:** "how do I check progress of ava, joy and jojo", then "can we push the progress to firebase so it doesnt get lost from their local".

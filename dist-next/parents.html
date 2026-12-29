@@ -17,13 +17,48 @@
     li { margin: 6px 0; }
     a { color: var(--accent); font-weight: 700; }
     .back { display: inline-block; margin-top: 28px; }
+    .hero { position: relative; border-radius: 24px; overflow: hidden; margin: 0 0 18px; background: #2a3a8a url("og-cover.jpg") center / cover no-repeat; aspect-ratio: 1200 / 630; display: flex; align-items: flex-end; }
+    .hero-bar { width: 100%; padding: 14px 18px; background: linear-gradient(0deg, rgba(20, 16, 60, 0.82), rgba(20, 16, 60, 0)); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .btn { display: inline-block; text-decoration: none; font-weight: 800; font-size: 18px; padding: 10px 22px; border-radius: 999px; border: 3px solid #fff; color: #7a4a00; background: linear-gradient(180deg, #ffd93d, #ffb347); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25); }
+    .btn.baby { color: #7a2a5a; background: linear-gradient(180deg, #ffe3f1, #ffc0df); }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+    .badges li { margin: 0; background: var(--card); border: 2px solid var(--line); border-radius: 999px; padding: 5px 13px; font-weight: 700; font-size: 15px; }
+    .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0 6px; }
+    .shots figure { margin: 0; }
+    .shots img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; border: 2px solid var(--line); display: block; }
+    .shots figcaption { font-size: 13.5px; color: var(--soft); font-weight: 700; text-align: center; margin-top: 3px; }
+    @media (max-width: 560px) { .shots { grid-template-columns: repeat(2, 1fr); } .btn { font-size: 16px; padding: 8px 16px; } }
     .video { display: block; width: 100%; max-width: 320px; aspect-ratio: 9 / 16; margin: 8px auto 12px; border-radius: 16px; background: #1d2656; }
   </style>
 </head>
 <body>
 <main>
+  <div class="hero" role="img" aria-label="A girl in a blue dress and hat waves on a green hill, beside the words Shine Like Stars">
+    <div class="hero-bar">
+      <a class="btn" href="./">▶ Play the game</a>
+      <a class="btn baby" href="./#/baby">👶 Baby Play</a>
+    </div>
+  </div>
   <h1>For parents and grown-ups</h1>
-  <p class="sub">Shine Like Stars is a free 3D game for children that runs in a web browser.</p>
+  <p class="sub">Shine Like Stars is a free 3D Bible adventure for children that runs in a web browser: on a tablet, a phone or a computer, with nothing to install.</p>
+  <ul class="badges">
+    <li>🔒 No accounts</li>
+    <li>💬 No chat</li>
+    <li>🚫 No ads on this site</li>
+    <li>🪙 Nothing to buy</li>
+    <li>📖 King James verses</li>
+    <li>✈️ Works offline</li>
+    <li>👶 Baby Play with a timer</li>
+    <li>📊 A progress page for grown-ups</li>
+  </ul>
+  <div class="shots">
+    <figure><img src="shots/3-adventure-island.jpg" alt="A child's character on a sunny island with a playground, a hot-air balloon and a rainbow" loading="lazy" /><figcaption>Bright worlds to explore</figcaption></figure>
+    <figure><img src="shots/4-friends.jpg" alt="A villager greets the child's character by its made-up nickname" loading="lazy" /><figcaption>Friendly villagers to help</figcaption></figure>
+    <figure><img src="shots/2-dress-up.jpg" alt="The wardrobe: choosing clothes, hair, a hat and a pet" loading="lazy" /><figcaption>Dress up and pick a pet</figcaption></figure>
+    <figure><img src="shots/5-bethlehem.jpg" alt="The town of Bethlehem at night" loading="lazy" /><figcaption>Bible stories to play</figcaption></figure>
+    <figure><img src="shots/1-title.jpg" alt="The title screen, with the child's character waving" loading="lazy" /><figcaption>One story through every world</figcaption></figure>
+    <figure><img src="shots/6-baby-play.jpg" alt="Baby Play: a bunny, a chick, a pig and a frog peek out of bushes" loading="lazy" /><figcaption>Baby Play for the littlest</figcaption></figure>
+  </div>
 
   <div class="card">
     <h2>⭐ Christmas in Bethlehem: a 36-second video</h2>
@@ -110,7 +145,7 @@
 
   <div class="card">
     <h2>Advertising</h2>
-    <p>The game may show a short ad at natural breaks: between levels, after a "try again", or when going back to the title screen. It never shows one while your child is playing, and there are no "watch an ad for a reward" buttons. Ads are requested as <em>child-directed</em> and <em>non-personalized</em>, so they are not based on your child's interests or browsing.</p>
+    <p><strong>This site shows no ads.</strong> If the game is published somewhere that pays for itself with ads (a games portal, for example), it may show a short ad at natural breaks: between levels, after a "try again", or when going back to the title screen. It never shows one while your child is playing, and there are no "watch an ad for a reward" buttons. Ads are requested as <em>child-directed</em> and <em>non-personalized</em>, so they are not based on your child's interests or browsing.</p>
   </div>
 
   <p class="sub">The people, animals, cars and many world models are by Quaternius (quaternius.com), shared free under the CC0 public domain license. The sailboat is also by Quaternius, and the helicopter is by kazuma (CC0, via poly.pizza).</p>
