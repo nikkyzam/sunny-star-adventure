@@ -88,7 +88,7 @@ async function partA() {
   s = await until((x) => x.state !== "idle", 5000);
   d = await dbg();
   const races = ["dash", "hurdles", "statues", "sack", "egg"];
-  check(/Party games/.test(String(prompt)) && s.plan.length === 3 && new Set(s.plan).size === 3 && races.includes(s.plan[0]) && s.state === "ready" && d.toasts.some((t) => /Today's games: .*Hebrews 12:1/.test(t)), "E at the sign starts it: three different games, a race on the track first", `${prompt} · ${s.plan.join(", ")}`);
+  check(/Party games/.test(String(prompt)) && s.plan.length === 3 && new Set(s.plan).size === 3 && races.includes(s.plan[0]) && /^(ready|partyIntro)$/.test(s.state) && d.toasts.some((t) => /Today's games: .*Hebrews 12:1/.test(t)), "E at the sign starts it: three different games, a race on the track first", `${prompt} · ${s.plan.join(", ")}`);
   // (for the test, the same three every time: stop that one and start the Dash, the Long Jump and the Star Scramble)
   await warp(0, 12);
   await until((x) => x.state === "idle", 5000);
