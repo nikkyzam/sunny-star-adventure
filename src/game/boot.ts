@@ -43,7 +43,7 @@ import { loadHumanKit, gaitInfo, gaitTrace } from "./humans";
 import { kidSlots, kidReport, addKid, switchKid, removeKid, timeText } from "./kids";
 import { MAX_KIDS as DEVICE_KIDS } from "./storage";
 import { cloud, backupText, restoreText, showCode, cleanCode } from "./cloud";
-import { SportsDay } from "./sportsday";
+import { SportsDay, GAMES, type Game } from "./sportsday";
 import { Herds, loadCarKit, RIDE_EMOJI } from "./critters";
 import { PhotoMode } from "./photo";
 import { PaintPad } from "./paint";
@@ -181,7 +181,7 @@ declare global {
       warp: (x: number, z: number, y?: number) => void;
       /** Test hook: park the car somewhere else. */
       placeCar: (x: number, z: number, heading: number) => void;
-      sports: (land?: number) => Record<string, unknown> | null;
+      sports: (arg?: number | string) => Record<string, unknown> | null;
       groundAt: (x: number, z: number) => number | null;
       solidAt: (x: number, z: number) => number | null;
     };
@@ -1104,6 +1104,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       kid: () => players[0],
       makeRival: (i) => { const p = new Player(lookOf(safeLook(looks[i]))); p.setHat(13); return p; },
       say: (text) => hud.showToast(text),
+      view: (face, front) => { camYaw = face + (front ? 0 : Math.PI); camPitch = front ? 0.25 : 0.42; },
       big: (text, small) => hud.showSeek(text, small ?? "", true),
       sfx: (id) => audio.sfx(id),
       burst: (x, y, z, color, n = 16) => particles.burst(x, y, z, color, n, 4, 0.9, 5),
@@ -8711,7 +8712,12 @@ export function startGame(canvas: HTMLCanvasElement): void {
     /** Where a point `da` round from the beam lands across the screen (-1 left … 1 right). */
     // (tests: villagers who follow, help and make friends; "hurt" takes two hearts away)
     /** Test helper: could a villager walk straight from a to b ([x, y, z])? */
-    sports: (land?: number) => { if (typeof land === "number") sports?.testLand(land); return sports?.debug() ?? null; },
+    sports: (arg?: number | string) => {
+      // (tests: a number is a long jump that has just landed; "dash,jump,stars" starts with those games)
+      if (typeof arg === "number") sports?.testLand(arg);
+      else if (typeof arg === "string") sports?.start(arg.split(",").filter((g): g is Game => (GAMES as string[]).includes(g)));
+      return sports?.debug() ?? null;
+    },
     canWalk: (a: number[], b: number[]) => !!lineOver(new THREE.Vector3(a[0], a[1], a[2]), new THREE.Vector3(b[0], b[1], b[2]), groundOrNull, stepOk),
     village: (cmd: string | null) => {
       if (cmd === "hurt") { hearts = Math.max(1, hearts - 2); heartGiftAt = -99; hud.setHearts(hearts, maxHearts); }

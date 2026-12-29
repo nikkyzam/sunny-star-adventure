@@ -1209,7 +1209,7 @@ const ADVENTURE_ISLAND: LevelDef = {
     { x: -51.6, z: -15.2, r: 3.6, y: 0, color: SAND },
     { x: -61.5, z: -14, r: 3.6, y: 0, color: SAND },
     { x: -82, z: -14, r: 20, y: 0, color: SAND },
-    { x: -82, z: -14, r: 17, y: 0.3 },
+    { x: -82, z: -14, r: 17, y: 0.3, paved: true }, // (mown short: no grass tufts on the track)
     { x: -56, z: -14, r: 5, y: 0.2, rocks: 2, trees: 1, color: SAND },   // Treasure Rock
     { x: 54, z: -30, r: 6, y: 0.2, trees: 3, flowers: 4, color: SAND },  // Palm Cay
     { x: 6, z: -78, r: 5.5, y: 0.2, rocks: 2, color: SAND },             // Lighthouse Rock
@@ -1340,7 +1340,7 @@ const ADVENTURE_ISLAND: LevelDef = {
   },
   npcs: [
     {
-      name: "Coach Kiko", x: -65.6, y: 0, z: -9.6, outfit: 3, hat: 0, skin: 2,
+      name: "Coach Kiko", x: -65.4, y: 0, z: -13.6, outfit: 3, hat: 0, skin: 2,
       lines: [
         "Welcome to the Sports Field! Step up to the sign and press E to start Sports Day: the Dash, the Long Jump and the Star Scramble!",
         "Zoe, Dan and Hana train here every day. They love a good race, and they'll cheer for you whoever wins.",

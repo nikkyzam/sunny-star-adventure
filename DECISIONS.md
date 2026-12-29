@@ -3,6 +3,16 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-29: Two more Sports Day games, and a different mix each time (round 48)
+
+- **Why:** three games are fun twice. Five, with three picked each time, stay fresh.
+- **The Hurdles:** the sprint with four low hurdles. Run into one and it is knocked: back a step to hop it. Knocked twice, it stays down, so no child gets stuck.
+- **Stop and Go:** run on GO, stand like a statue on STOP. Move and it is four steps back, once; the child is then held still until GO (at first they could run on through the rest of the STOP). There is half a second's grace, because little legs need time to stop.
+- **Today's games:** a race on the track first, then two of the others. Never the same three in the same order twice running.
+- **The view** swings round to look down the track or runway at each start, so "forward" is always toward the finish, and to the child's face on the podium.
+- **Fixed:** the gate and its banner stood in front of the track (moved between the track and the runway); the banner's words were two floating labels that overlapped (now painted on); grass tufts grew through the track (the field is mown).
+- **Test:** `shots-sports.mjs` (25 checks) now also plays a round with real key presses: a dash, all four hurdles, and a long jump. It runs in three parts side by side, about a minute.
+
 ## 2026-12-29: Sports Day: three party games on a new Sports Field (round 47)
 
 - **Asked for:** "can we add games like mario party sports".

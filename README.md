@@ -11,7 +11,7 @@ bright worlds, helps the people there, learns Bible verses and brings the lamps 
 ## At a glance (for a buyer or a new developer)
 
 **What it is**
-- 17 worlds, one story through all of them, Sports Day (three party games with medals), six "find what was lost" quests, 13 jobs with their
+- 17 worlds, one story through all of them, Sports Day (five party games with medals), six "find what was lost" quests, 13 jobs with their
   own little stories, a daily challenge, pets, a wardrobe, villagers who make friends, write
   letters and need cheering up.
 - **Our own characters:** every person has a round head with a drawn face that blinks, talks,
