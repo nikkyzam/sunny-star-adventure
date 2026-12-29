@@ -20,6 +20,7 @@ without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sun
 - **Cleaner everywhere, at every level:** stronger daylight (night, space and Bethlehem unchanged; dusk a little brighter), finer sand and grass, neat paving slabs, smooth bodies, a soft shade underfoot, bright eyes, name tags and signs at twice the dots, textures sharp into the distance.
 - Checked all 17 worlds and dusk side by side: nothing washed out. Store pictures remade in Ultra HD.
 - **Safari:** until now every test ran in Chromium. `shots-safari.mjs` plays the game in Safari's engine (WebKit) at Mac, iPad and iPhone sizes: it starts, draws, walks (keys, and a thumb on the glass), jumps, opens Baby Play, with no errors. A real device still needs trying.
+- **On the iPhone simulator, in real Safari:** it loads, sound plays, and a thumb on the glass walks the kid. Two fixes from it: cards now fit between the browser's own bars, and Sports Day opens looking down the field (a gate post stood in the way).
 - A saved photo is now called `shine-like-stars-photo-….jpg` (it still had the game's old name).
 - **Test:** `shots-uhd.mjs` films four views, measures speed, and checks the automatic choice on a quick, a slow and a sharp-screened device; `shots-polish.mjs` checks the button.
 

@@ -78,6 +78,10 @@ Then upload the `dist` folder through their developer dashboard. Use their test 
   - Code libraries: three.js, PeerJS and React, all MIT.
   - Bible verses: King James Version. It's public domain in most countries. In the UK it's under
     Crown patent, which in practice permits quoting it in a game.
+- [ ] **Try it on real devices with real children.** The tests play it in Chromium and in Safari's engine
+      (Mac, iPad and iPhone sizes), and it has been tried in Safari on the iPhone simulator. Nobody has
+      recorded a try on a real iPad, iPhone or Android tablet: check speed, sound, heat and battery, and
+      watch two or three children play without helping them.
 - [ ] **Pick the game's name.** Search for trademarks on "Shine Like Stars" before you spend money on
       branding.
 

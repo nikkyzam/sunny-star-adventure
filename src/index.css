@@ -1100,3 +1100,11 @@ body.cinema #ui-overlay::after {
 .seek-count.clear .seek-big { color: #fff; font-size: clamp(56px, 13vw, 120px); text-shadow: 0 5px 0 #c0461b, 0 0 22px rgba(60, 20, 0, 0.55); -webkit-text-stroke: 2px #c0461b; }
 .seek-count.clear .seek-small { color: #fff; background: rgba(192, 70, 27, 0.9); border-radius: 999px; padding: 4px 18px; }
 .seek-count.clear .seek-small:empty { display: none; }
+
+/* phones: "the height of the screen" means what is left between the browser's own bars */
+@supports (height: 1dvh) {
+  .panel { max-height: 94dvh; }
+  .title-panel { max-height: 97dvh; }
+  .dress-panel { max-height: 94dvh; }
+  @media (max-width: 640px) { .dress-panel { max-height: 54dvh; } }
+}

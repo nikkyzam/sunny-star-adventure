@@ -4262,7 +4262,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
         startRun(islandLevel(), false);
         if (sports) {
           const d = sports.debug() as { sign: number[] };
-          players[0].respawn(d.sign[0] + 2.2, world.groundAt(d.sign[0] + 2.2, d.sign[2], 3)?.y ?? 0, d.sign[2]);
+          players[0].respawn(d.sign[0] + 3.7, world.groundAt(d.sign[0] + 3.7, d.sign[2], 3)?.y ?? 0, d.sign[2]);
+          camYaw = Math.PI / 2; // (looking through the gate, down the field)
           players[0].facing = -Math.PI / 2;
           players[0].group.rotation.y = -Math.PI / 2;
           hud.showToast("🏅 The Sports Field! Walk up to the sign and press E (or tap the button) to start Sports Day.");
