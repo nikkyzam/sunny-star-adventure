@@ -8,6 +8,7 @@
  */
 import * as THREE from "three";
 import type { CastleWorld } from "./castle";
+import { UI_FONT } from "./font";
 
 const std = (color: number, rough = 0.8, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
 
@@ -26,9 +27,9 @@ function signBoard(top: string, bottom: string, ink: string): THREE.Mesh {
   const x = c.getContext("2d")!;
   x.fillStyle = "#f6e7c8"; x.fillRect(0, 0, 256, 128);
   x.strokeStyle = "#7a5230"; x.lineWidth = 10; x.strokeRect(5, 5, 246, 118);
-  x.fillStyle = ink; x.font = "bold 34px sans-serif"; x.textAlign = "center";
+  x.fillStyle = ink; x.font = `bold 34px ${UI_FONT}`; x.textAlign = "center";
   x.fillText(top, 128, 56);
-  x.font = "bold 24px sans-serif"; x.fillStyle = "#7a5230";
+  x.font = `bold 24px ${UI_FONT}`; x.fillStyle = "#7a5230";
   x.fillText(bottom, 128, 98);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -85,7 +86,7 @@ export function buildKennel(w: CastleWorld, x: number, z: number, y: number): Ke
   px.fillStyle = "#fff4e0";
   px.beginPath(); px.arc(16, 14, 12, 0, 7); px.arc(16, 34, 12, 0, 7); px.arc(112, 14, 12, 0, 7); px.arc(112, 34, 12, 0, 7); px.fill();
   px.fillRect(14, 10, 100, 28);
-  px.fillStyle = "#7a5230"; px.font = "bold 22px sans-serif"; px.textAlign = "center"; px.fillText("BISCUIT", 64, 32);
+  px.fillStyle = "#7a5230"; px.font = `bold 22px ${UI_FONT}`; px.textAlign = "center"; px.fillText("BISCUIT", 64, 32);
   const pt = new THREE.CanvasTexture(plate);
   pt.colorSpace = THREE.SRGBColorSpace;
   const pm = put(g, new THREE.PlaneGeometry(0.56, 0.21), new THREE.MeshStandardMaterial({ map: pt, transparent: true, roughness: 0.9 }), -0.665, 0.98, 0, false);
@@ -282,7 +283,7 @@ export function buildHopscotch(w: CastleWorld, x: number, z: number, y: number):
       const col = chalk[ci++ % chalk.length];
       cx.strokeStyle = col; cx.lineWidth = 7; cx.lineJoin = "round";
       cx.strokeRect(px + 4, py + 4, CELL * PX - 8, CELL * PX - 8);
-      cx.fillStyle = "#ffffff"; cx.font = "bold 52px sans-serif"; cx.textAlign = "center"; cx.textBaseline = "middle";
+      cx.fillStyle = "#ffffff"; cx.font = `bold 52px ${UI_FONT}`; cx.textAlign = "center"; cx.textBaseline = "middle";
       cx.fillText(String(n), px + CELL * PX / 2, py + CELL * PX / 2 + 3);
     });
   });

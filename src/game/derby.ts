@@ -20,6 +20,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Player } from "./player";
 import type { Rival } from "./sportsday";
 import { makeTextSprite, disposeSprite } from "./social";
+import { UI_FONT } from "./font";
 
 export interface DerbyCtx {
   scene: THREE.Scene;
@@ -197,7 +198,7 @@ export class Derby {
     const line = add(new THREE.PlaneGeometry(HALF * 2, 1.15).rotateX(-Math.PI / 2), mat(0xffffff, { map: chequers }), false, gate); line.position.y = 0.09;
     const cw = document.createElement("canvas"); cw.width = 1024; cw.height = 150;
     const g3 = cw.getContext("2d")!;
-    g3.fillStyle = "#ff7a3d"; g3.fillRect(0, 0, 1024, 150); g3.fillStyle = "#ffffff"; g3.textAlign = "center"; g3.textBaseline = "middle"; g3.font = '900 92px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif'; g3.fillText("🏁 SOAPBOX DERBY 🏁", 512, 80, 980);
+    g3.fillStyle = "#ff7a3d"; g3.fillRect(0, 0, 1024, 150); g3.fillStyle = "#ffffff"; g3.textAlign = "center"; g3.textBaseline = "middle"; g3.font = `900 92px ${UI_FONT}`; g3.fillText("🏁 SOAPBOX DERBY 🏁", 512, 80, 980);
     const words = this.own(new THREE.CanvasTexture(cw)); words.colorSpace = THREE.SRGBColorSpace; words.anisotropy = 8;
     const pole = mat(0xffffff), banner = mat(0xffffff, { map: words }), back = mat(0xff7a3d);
     for (const sx of [-1, 1]) { const o = add(new THREE.CylinderGeometry(0.16, 0.2, 5.2, 12), pole, true, gate); o.position.set(sx * (EDGE + 0.3), 2.5, 0); }
@@ -240,7 +241,7 @@ export class Derby {
       const cn = document.createElement("canvas"); cn.width = cn.height = 128;
       const q = cn.getContext("2d")!;
       q.fillStyle = "#ffffff"; q.beginPath(); q.arc(64, 64, 60, 0, Math.PI * 2); q.fill();
-      q.fillStyle = `#${hues[i].toString(16).padStart(6, "0")}`; q.textAlign = "center"; q.textBaseline = "middle"; q.font = '900 92px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif'; q.fillText(String(i + 1), 64, 70);
+      q.fillStyle = `#${hues[i].toString(16).padStart(6, "0")}`; q.textAlign = "center"; q.textBaseline = "middle"; q.font = `900 92px ${UI_FONT}`; q.fillText(String(i + 1), 64, 70);
       const nt = this.own(new THREE.CanvasTexture(cn)); nt.colorSpace = THREE.SRGBColorSpace;
       const nm = mat(0xffffff, { map: nt, transparent: true, roughness: 0.6 }), back = mesh(number, nm), nose = mesh(number, nm);
       back.position.set(0, 0.9, -0.836); back.rotation.y = Math.PI;

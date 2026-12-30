@@ -3,13 +3,19 @@
  * the kid walks (keys or a thumb on the glass) and jumps, Sports Day and Baby Play open, nothing goes wrong.
  * (The same engine as Safari, not a real device: sound, battery and speed still need trying on one.)
  * Pictures: 99-safari-*.png. DIST=dist-x for another build.
+ * ENGINE=firefox plays it in Firefox instead (a computer and a tablet; pictures 99-firefox-*.png). If the
+ * Firefox on this Mac belongs to another version of Playwright, PLAYWRIGHT=/path/to/its/playwright-core.
  */
-import { webkit, devices } from "playwright";
+import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const pw = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? "playwright");
+const ENGINE = process.env.ENGINE === "firefox" ? "firefox" : "webkit";
+const LABEL = ENGINE === "firefox" ? "firefox" : "safari";
+const devices = pw.devices;
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const DIST = join(ROOT, process.env.DIST ?? "dist");
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
@@ -27,8 +33,8 @@ await new Promise((r) => server.listen(0, r));
 const url = `http://127.0.0.1:${server.address().port}/`;
 let fails = 0;
 const check = (ok, what, info = "") => { console.log(`${ok ? "PASS" : "FAIL"}  ${what}${info ? " — " + info : ""}`); if (!ok) fails++; };
-const shot = (name) => join(ROOT, `verification-shots/99-safari-${name}.png`);
-const browser = await webkit.launch();
+const shot = (name) => join(ROOT, `verification-shots/99-${LABEL}-${name}.png`);
+const browser = await pw[ENGINE].launch();
 
 /** A thumb on the glass: down, along, held, up (WebKit has no test touch-drag, so the page's own events are sent). */
 const thumb = (page, x0, y0, x1, y1, ms) => page.evaluate(async ([x0, y0, x1, y1, ms]) => {
@@ -45,7 +51,8 @@ async function on(name, options, touch) {
   const ctx = await browser.newContext(options);
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(String(e.stack || e)));
-  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  // (Firefox writes an "error" when a page is left while music is still being unpacked: that is the test leaving)
+  page.on("console", (m) => { if (m.type() === "error" && !m.text().includes("Navigated away from page")) errors.push(m.text()); });
   const press = (sel) => (touch ? page.tap(sel) : page.click(sel));
   const t0 = Date.now();
   await page.goto(url + "?time=day&season=none&story=0", { waitUntil: "load" });
@@ -89,7 +96,9 @@ async function on(name, options, touch) {
   check(errors.length === 0, `${name}: no errors`, errors.slice(0, 2).join(" | ").slice(0, 300));
   await ctx.close();
 }
-const runs = [["mac", { viewport: { width: 1280, height: 720 } }, false], ["ipad", { ...devices["iPad (gen 7) landscape"] }, true], ["iphone", { ...devices["iPhone 13"] }, true]];
+const { isMobile: _no, defaultBrowserType: _nor, userAgent: _this, ...slab } = devices["iPad (gen 7) landscape"]; // (Firefox has no phone mode: a touch screen of that size)
+const runs = ENGINE === "firefox" ? [["computer", { viewport: { width: 1280, height: 720 } }, false], ["tablet", { ...slab }, true]]
+  : [["mac", { viewport: { width: 1280, height: 720 } }, false], ["ipad", { ...devices["iPad (gen 7) landscape"] }, true], ["iphone", { ...devices["iPhone 13"] }, true]];
 for (const [n, o, t] of runs) { if (process.env.ONLY && process.env.ONLY !== n) continue; await on(n, o, t).catch((e) => { check(false, `${n}: crashed`, String(e).slice(0, 300)); }); }
 await browser.close();
 server.close();

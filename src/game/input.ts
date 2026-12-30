@@ -23,6 +23,7 @@
  */
 
 import { INPUT_CONFIG } from "./config";
+import { onXbox } from "./tv";
 
 const STICK_RADIUS = 56; // px of thumb travel for full speed
 
@@ -108,7 +109,7 @@ export class Input {
     on(target, "contextmenu", (e) => e.preventDefault());
     on(document, "gesturestart", (e) => e.preventDefault());
     this.sticks = ["stick", "stick2"].map((id) => ({ id: null, x: 0, y: 0, base: document.getElementById(`${id}-base`), knob: document.getElementById(`${id}-knob`) }));
-    if (window.matchMedia?.("(pointer: coarse)").matches) document.body.classList.add("touch");
+    if (!onXbox && window.matchMedia?.("(pointer: coarse)").matches) document.body.classList.add("touch");
   }
 
   /** Detach every listener and zero the axes — call it when the game is unmounted (see src/game/boot.ts). */
@@ -140,7 +141,7 @@ export class Input {
 
   private onFingerDown(e: PointerEvent): void {
     if (e.pointerType === "mouse") return; // the mouse orbits the camera through mousemove
-    document.body.classList.add("touch"); // show the touch controls from the first touch on
+    if (!onXbox) document.body.classList.add("touch"); // show the touch controls from the first touch on
     const left = e.clientX < window.innerWidth / 2;
     const looking = this.two && e.clientY < window.innerHeight * LOOK_TOP;
     const st = looking ? null : left ? this.sticks[0] : this.two ? this.sticks[1] : null;

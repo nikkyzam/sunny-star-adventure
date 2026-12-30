@@ -8,6 +8,7 @@
  */
 import * as THREE from "three";
 import type { CastleWorld } from "./castle";
+import { UI_FONT } from "./font";
 
 const std = (color: number, rough = 0.8, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
 
@@ -26,9 +27,9 @@ function signBoard(top: string, bottom: string, ink: string): THREE.Mesh {
   const x = c.getContext("2d")!;
   x.fillStyle = "#f6e7c8"; x.fillRect(0, 0, 256, 128);
   x.strokeStyle = "#7a5230"; x.lineWidth = 10; x.strokeRect(5, 5, 246, 118);
-  x.fillStyle = ink; x.font = "bold 36px sans-serif"; x.textAlign = "center";
+  x.fillStyle = ink; x.font = `bold 36px ${UI_FONT}`; x.textAlign = "center";
   x.fillText(top, 128, 56);
-  x.font = "bold 24px sans-serif"; x.fillStyle = "#7a5230";
+  x.font = `bold 24px ${UI_FONT}`; x.fillStyle = "#7a5230";
   x.fillText(bottom, 128, 98);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

@@ -8,6 +8,7 @@
  * otherwise M4A. While a song loads — or if it can't — four synthesized 16-bar tunes (meadow /
  * island / city / snow) play instead. Sound effects are all synthesized.
  */
+import { onXbox } from "./tv";
 
 export type SfxId =
   | "jump" | "doublejump" | "land" | "boing" | "stomp" | "star" | "hurt"
@@ -216,7 +217,7 @@ export class AudioSystem {
 
   private ensureCtx(): AudioContext {
     if (!this.ctx) {
-      this.ctx = new AudioContext();
+      this.ctx = onXbox ? new AudioContext({ sampleRate: 32000 }) : new AudioContext(); // (a third less memory for music on a console)
       this.master = this.ctx.createGain();
       this.master.gain.value = this.muted || this.adMuted ? 0 : 0.5;
       this.master.connect(this.ctx.destination);
@@ -410,6 +411,9 @@ export class AudioSystem {
     src.connect(gain).connect(this.master);
     src.start(now);
     this.song = { id, src, gain };
+    // An unpacked song takes up to 40 MB. Only the one that is playing is kept (the file itself is saved by the
+    // browser, so a song that comes back is ready again in a moment): all ten together closed the page on a console.
+    for (const k of [...this.songCache.keys()]) if (k !== id) this.songCache.delete(k);
   }
 
   /** Gentle waves: looping low noise whose volume swells slowly. */

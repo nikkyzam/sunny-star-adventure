@@ -180,7 +180,7 @@ try {
   t.on("pageerror", (e) => errors.push(String(e.stack || e)));
   await t.goto(`http://127.0.0.1:${port}/?level=9&time=day&season=none`, { waitUntil: "load" });
   await t.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 120000 });
-  const line = await t.textContent("#title-shine");
+  const line = `${await t.textContent("#title-shine")} | ${await t.getAttribute("#title-shine", "aria-label")}`;
   check(/Shine Level 5/.test(line) && /Fox/.test(line), "the title screen shows the level and the next gift", line);
   await t.click("[data-action=dress]");
   await t.waitForTimeout(800);

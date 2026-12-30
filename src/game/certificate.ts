@@ -4,6 +4,7 @@
  * grown-up maths question as photos. It never carries a name: there's a line to write one on
  * once it's printed.
  */
+import { UI_FONT } from "./font";
 
 export function royalCertificate(icons: string[], when = new Date()): HTMLCanvasElement {
   const W = 1200, H = 850;
@@ -11,7 +12,7 @@ export function royalCertificate(icons: string[], when = new Date()): HTMLCanvas
   c.width = W;
   c.height = H;
   const g = c.getContext("2d")!;
-  const font = `"Comic Sans MS", "Chalkboard SE", "Baloo 2", "Segoe UI", sans-serif`;
+  const font = UI_FONT;
   // parchment and a double gold border
   const bg = g.createLinearGradient(0, 0, 0, H);
   bg.addColorStop(0, "#fffaf0");

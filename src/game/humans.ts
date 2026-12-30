@@ -542,6 +542,7 @@ function cutsFor(bk: BodyKit, src: THREE.BufferGeometry, want: Set<number>, over
         cuts.push({ p: hip.clone().addScaledVector(out, H * 0.17), n: out.clone(), regions: torso, reach: 0 });
         cuts.push({ p: hip.clone().addScaledVector(out, H * 0.255), n: out.clone().negate(), regions: torso, reach: 0 });
         cuts.push({ p: hip.clone().addScaledVector(up, H * 0.5), n: up.clone(), regions: torso, reach: 0 });
+        cuts.push({ p: neck.clone().addScaledVector(up, H * 0.2), n: up.clone().negate(), regions: torso, reach: 0 }); // (not up round the ears)
         return cuts;
       }
     }
@@ -706,6 +707,39 @@ function shell(bk: BodyKit, src: THREE.BufferGeometry, regions: number[], inflat
   return g;
 }
 
+/**
+ * A strap over the shoulder: the shirt's own surface a little farther out (so the shirt can't poke through
+ * it, however it is smoothed), with how far inside each of the strap's four sides every corner is.
+ * neatEdge() leaves out what is outside dot by dot, so its edges are straight lines, whatever shape the
+ * triangles under it are.
+ */
+function strapOver(shirt: THREE.BufferGeometry, sides: Cut[], out: number): THREE.BufferGeometry {
+  const g = shirt.clone(), p = g.getAttribute("position"), n = g.getAttribute("normal"), idx = shirt.getIndex()!;
+  const e = new Float32Array(p.count * 4), V = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    V.set(p.getX(i), p.getY(i), p.getZ(i));
+    sides.forEach((c, k) => { e[i * 4 + k] = (V.x - c.p.x) * c.n.x + (V.y - c.p.y) * c.n.y + (V.z - c.p.z) * c.n.z; });
+    p.setXYZ(i, V.x + n.getX(i) * out, V.y + n.getY(i) * out, V.z + n.getZ(i) * out);
+  }
+  g.setAttribute("aEdge", new THREE.BufferAttribute(e, 4));
+  const keep: number[] = [];
+  for (let t = 0; t < idx.count; t += 3) {
+    const tri = [idx.getX(t), idx.getX(t + 1), idx.getX(t + 2)];
+    if (![0, 1, 2, 3].some((k) => tri.every((v) => e[v * 4 + k] < 0))) keep.push(...tri);
+  }
+  g.setIndex(keep);
+  return g;
+}
+
+/** Draw only the part of a piece that is inside all four of its sides (the `aEdge` a strap has). */
+function neatEdge(m: THREE.Material): void {
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aEdge;\nvarying vec4 vEdge;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvEdge = aEdge;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vEdge;").replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif (min(min(vEdge.x, vEdge.y), min(vEdge.z, vEdge.w)) < 0.0) discard;");
+  };
+  m.customProgramCacheKey = () => "neat-edge";
+}
+
 /** The body mesh's own "up" (its file may lay it on its side), from the pelvis to the neck. */
 function bodyUp(bk: BodyKit): THREE.Vector3 | null {
   const scene = bk.gltf.scene, mesh = findBodyMesh(scene);
@@ -725,7 +759,18 @@ function outfitFor(bk: BodyKit, style: number) {
     const src = findBodyMesh(bk.gltf.scene).geometry;
     const pieces = STYLE_PIECES[style] ?? STYLE_PIECES[0];
     const topOverlaps = pieces.some((p) => p.overlap);
-    o = pieces.map((p) => ({ geo: shell(bk, src, p.regions, p.inflate, p.overlap, topOverlaps && p.part === "bottom", p.shape), part: p.part }));
+    const cut = (p: (typeof pieces)[number]) => shell(bk, src, p.regions, p.inflate, p.overlap, topOverlaps && p.part === "bottom", p.shape);
+    const shirt = pieces.find((p) => p.part === "top");
+    let shirtGeo: THREE.BufferGeometry | null = null;
+    o = pieces.map((p) => {
+      if (shirtGeo && shirt && (p.shape === "strapL" || p.shape === "strapR")) {
+        const sides = cutsFor(bk, src, new Set(p.regions), false, false, p.shape);
+        if (sides.length === 4) return { geo: strapOver(shirtGeo, sides, p.inflate - shirt.inflate), part: p.part };
+      }
+      const geo = cut(p);
+      if (p === shirt) shirtGeo = geo;
+      return { geo, part: p.part };
+    });
     bk.outfits.set(style, o);
   }
   return o;
@@ -904,6 +949,7 @@ export class Human {
       : { top: look.top, bottom: look.bottom, shoes: look.style === 1 ? look.accent : 0x3a3a44 };
     for (const piece of outfitFor(bk, tunic ? 1 : look.style)) {
       const m = new THREE.SkinnedMesh(piece.geo, cloth(colors[piece.part], piece.part === "shoes" ? 0.5 : 0.85));
+      if (piece.geo.hasAttribute("aEdge")) neatEdge(m.material as THREE.Material);
       m.castShadow = true;
       m.frustumCulled = false;
       m.bind(body.skeleton, body.bindMatrix);

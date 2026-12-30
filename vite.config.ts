@@ -51,7 +51,7 @@ function licenses(): Plugin {
         const file = readdirSync(dir).find((f) => /^licen[cs]e(\.|-|$)/i.test(f));
         return `${"=".repeat(78)}\n${name} ${pkg.version} (${pkg.license ?? "see below"})\n${"=".repeat(78)}\n${file ? readFileSync(path.join(dir, file), "utf8").trim() : `License: ${pkg.license}. ${pkg.homepage ?? ""}`}\n`;
       });
-      const head = `Shine Like Stars: the work of others in this game\n\nShine Like Stars itself is not free software: see the LICENSE file that came with it.\n\n3D MODELS\nPeople, animals, cars, buildings, trees and boats: Quaternius (quaternius.com), CC0 (public domain).\nThe helicopter: see models/vehicles/LICENSE.txt.\nTheir notices are in models/LICENSE-*.txt.\n\nMUSIC\nAbstraction / Tallbeard Studios, CC0 (public domain): music/LICENSE-Abstraction.txt.\n\nBIBLE VERSES\nKing James Version.\n\nCODE\n${parts.length} packages, each under its own license:\n\n`;
+      const head = `Shine Like Stars: the work of others in this game\n\nShine Like Stars itself is not free software: see the LICENSE file that came with it.\n\n3D MODELS\nPeople, animals, cars, buildings, trees and boats: Quaternius (quaternius.com), CC0 (public domain).\nThe helicopter: see models/vehicles/LICENSE.txt.\nTheir notices are in models/LICENSE-*.txt.\n\nMUSIC\nAbstraction / Tallbeard Studios, CC0 (public domain): music/LICENSE-Abstraction.txt.\n\nLETTERING\nFredoka, SIL Open Font License 1.1:\n\n${readFileSync(path.join(__dirname, "src/fonts/LICENSE-Fredoka.txt"), "utf8").trim()}\n\nBIBLE VERSES\nKing James Version.\n\nCODE\n${parts.length} packages, each under its own license:\n\n`;
       this.emitFile({ type: "asset", fileName: "licenses.txt", source: head + parts.join("\n") });
     },
   };

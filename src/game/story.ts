@@ -572,7 +572,8 @@ export class Story {
     if (this.s.finale) return "🗼 The Lighthouse shines! All 9 lamps are home. Keep shining!";
     const n = this.next();
     if (!n) return "🪔 All 9 lamps are home! Go and see the Lighthouse shine.";
-    return `🪔 The Lighthouse Lamps: ${this.lit} of ${LAMPS} home · Next: ${n.icon} ${n.place}`;
+    if (!this.lit) return "🌩️ A storm blew the Lighthouse's nine lamps all over the world! Help people everywhere, and bring them home.";
+    return `🪔 ${this.lit} of ${LAMPS} lamps are home · Next: ${n.icon} ${n.place}`;
   }
 
   debug(now: StoryNow): { chapter: string | null; step: number; kind: string | null; text: string | null; lamps: string[]; label: string | null; target: number[] | null; lamp: number[] | null; carrying: boolean; finaleHere: boolean; finale: boolean; house: number } {

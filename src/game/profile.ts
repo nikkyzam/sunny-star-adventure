@@ -131,8 +131,19 @@ export function nameText(n: [number, number]): string {
   return `${NAME_ADJ[n[0]]} ${NAME_ANIMAL[n[1]]}`;
 }
 
+/** How a brand-new kid may look (until they visit the wardrobe): one of these, so no two families start the same. */
+const FIRST_LOOKS: Partial<Profile>[] = [
+  { body: 0, skin: 3, hair: 6, hairColor: 1, clothes: 1, outfit: 2, hat: NO_HAT },
+  { body: 1, skin: 1, hair: 0, hairColor: 4, clothes: 0, outfit: 1, hat: NO_HAT },
+  { body: 0, skin: 1, hair: 5, hairColor: 2, clothes: 3, outfit: 2, hat: NO_HAT },
+  { body: 1, skin: 4, hair: 4, hairColor: 1, clothes: 2, outfit: 0, hat: NO_HAT },
+  { body: 0, skin: 0, hair: 1, hairColor: 3, clothes: 1, outfit: 1, hat: NO_HAT },
+  { body: 1, skin: 2, hair: 0, hairColor: 1, clothes: 3, outfit: 5, hat: NO_HAT },
+];
+
 export function loadProfile(): Profile {
-  const raw = storage.get<Partial<Profile> | null>(KEY, null);
+  // (the same look for a kid the moment they are made: it is saved with their name just below)
+  const raw = storage.get<Partial<Profile> | null>(KEY, null) ?? FIRST_LOOKS[Math.floor(Math.random() * FIRST_LOOKS.length)];
   const p: Profile = {
     // (a new kid starts in teal: it stands out against every skin tone, where orange blended in)
     outfit: raw?.outfit === undefined ? 1 : safeOutfit(raw.outfit),

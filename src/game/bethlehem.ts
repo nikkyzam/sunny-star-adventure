@@ -13,6 +13,7 @@
 import * as THREE from "three";
 import type { Platform } from "./world";
 import { buildLamb } from "./quests";
+import { UI_FONT } from "./font";
 
 export interface BethlehemDef {
   /** The stable (open side faces +Z): x, z. The star shines above it. */
@@ -368,7 +369,7 @@ export function textTexture(text: string, bg: string, fg: string): THREE.CanvasT
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, c.width, c.height);
   ctx.fillStyle = fg;
-  ctx.font = `bold 52px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif`;
+  ctx.font = `bold 52px ${UI_FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(text, c.width / 2, c.height / 2 + 2);

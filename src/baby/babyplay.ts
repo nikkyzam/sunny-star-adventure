@@ -13,6 +13,7 @@
  */
 import { livePads, PadButtons } from "../game/gamepad";
 import { ANIMALS, drawAnimal, drawFish, starPath, heartPath, FISH_COLOURS } from "./animals";
+import { UI_FONT } from "../game/font";
 
 export interface BabyOptions {
   /** Play time in seconds; 0 = no limit. */
@@ -528,7 +529,7 @@ export function startBaby(canvas: HTMLCanvasElement, opts: BabyOptions): { stop:
       if (out > 0.02) {
         drawAnimal(c, who.kind, b.x, ay, ar, b.blink < 0 ? 1 : 0, b.talk > 0 ? 0.5 + 0.5 * Math.sin(t * 14) : 0, Math.sin(t * 2.2 + b.x) * 0.07);
         if (b.out > 0.9 && b.want >= 1) {
-          c.font = `800 ${Math.round(b.r * 0.32)}px "Comic Sans MS", "Chalkboard SE", "Baloo 2", system-ui, sans-serif`;
+          c.font = `800 ${Math.round(b.r * 0.32)}px ${UI_FONT}`;
           c.textAlign = "center"; c.textBaseline = "middle";
           c.lineWidth = Math.max(4, b.r * 0.08); c.strokeStyle = "rgba(255,255,255,0.95)"; c.lineJoin = "round";
           c.strokeText(who.name, b.x, ay - ar * 1.75); c.fillStyle = "#4a6a2f"; c.fillText(who.name, b.x, ay - ar * 1.75);
@@ -630,10 +631,10 @@ export function startBaby(canvas: HTMLCanvasElement, opts: BabyOptions): { stop:
     if (dim > 0) {
       c.fillStyle = `rgba(10,12,40,${dim * 0.45})`; c.fillRect(0, 0, W, H);
       c.globalAlpha = dim;
-      c.font = `800 ${Math.round(Math.min(W, H) * 0.07)}px "Comic Sans MS", "Chalkboard SE", "Baloo 2", system-ui, sans-serif`;
+      c.font = `800 ${Math.round(Math.min(W, H) * 0.07)}px ${UI_FONT}`;
       c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#fff6c8";
       c.fillText("Night night", W / 2, H * 0.5);
-      c.font = `700 ${Math.round(Math.min(W, H) * 0.032)}px "Comic Sans MS", "Chalkboard SE", "Baloo 2", system-ui, sans-serif`;
+      c.font = `700 ${Math.round(Math.min(W, H) * 0.032)}px ${UI_FONT}`;
       c.fillStyle = "rgba(255,246,200,0.85)";
       c.fillText("All done! Time for a cuddle.", W / 2, H * 0.5 + Math.min(W, H) * 0.075);
       c.globalAlpha = 1;

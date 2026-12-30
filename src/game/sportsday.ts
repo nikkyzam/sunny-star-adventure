@@ -25,6 +25,7 @@ import * as THREE from "three";
 import type { Player } from "./player";
 import { makeTextSprite, disposeSprite } from "./social";
 import { LATE, raceMarks, makeParty, type PartyGame, type PartyHost, type PartyId } from "./partygames";
+import { UI_FONT } from "./font";
 
 export interface SportsCtx {
   scene: THREE.Scene;
@@ -218,7 +219,7 @@ export class SportsDay implements PartyHost {
     const c = cv.getContext("2d")!;
     c.fillStyle = "#2f6fe0"; c.fillRect(0, 0, cv.width, cv.height);
     c.fillStyle = "#ffffff"; c.textAlign = "center"; c.textBaseline = "middle";
-    c.font = '900 104px "Comic Sans MS", "Chalkboard SE", "Baloo 2", system-ui, sans-serif';
+    c.font = `900 104px ${UI_FONT}`;
     c.fillText("🏅 SPORTS DAY 🏅", cv.width / 2, cv.height / 2 + 6, cv.width - 40);
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;

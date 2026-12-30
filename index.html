@@ -29,10 +29,12 @@
     <meta name="twitter:image" content="https://nikkyzam.github.io/sunny-star-adventure/og-cover.jpg" />
     <meta name="application-name" content="Shine Like Stars" />
     <meta name="apple-mobile-web-app-title" content="Shine Like Stars" />
+    <link rel="preload" href="/src/fonts/fredoka-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/src/fonts/fredoka-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
     <!-- the welcome screen: drawn by the page itself, so it is there at once while the game arrives -->
     <style>
       html, body { margin: 0; height: 100%; background: #2a7fe0; }
-      #splash { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; box-sizing: border-box; text-align: center; background: linear-gradient(180deg, #4fb6ff, #1f6fd6); color: #fff; font-family: "Comic Sans MS", "Chalkboard SE", "Baloo 2", "Segoe UI", system-ui, sans-serif; transition: opacity 0.5s; }
+      #splash { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; box-sizing: border-box; text-align: center; background: linear-gradient(180deg, #4fb6ff, #1f6fd6); color: #fff; font-family: "Fredoka", ui-rounded, "Segoe UI", system-ui, sans-serif; transition: opacity 0.5s; }
       #splash.gone { opacity: 0; pointer-events: none; }
       #splash svg { width: min(34vw, 34vh, 190px); height: auto; animation: splash-bob 2.4s ease-in-out infinite; filter: drop-shadow(0 8px 14px rgba(10, 40, 110, 0.35)); }
       #splash h1 { margin: 6px 0 0; font-size: clamp(30px, 7vw, 54px); font-weight: 900; text-shadow: 0 3px 0 rgba(10, 40, 110, 0.35); }

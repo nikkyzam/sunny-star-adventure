@@ -4,6 +4,7 @@
  */
 
 import * as THREE from "three";
+import { UI_FONT } from "./font";
 
 export const STICKERS = [
   { emoji: "👋", text: "Hi!" },
@@ -20,7 +21,7 @@ const BUBBLE_LIFE = 2.6;
 export function makeTextSprite(text: string, opts: { bg: string; fg: string; size: number; height: number }): THREE.Sprite {
   // (drawn at twice the size it was, so it is still sharp close up)
   opts = { ...opts, size: opts.size * 2 };
-  const font = `800 ${opts.size}px system-ui, "Segoe UI", sans-serif`;
+  const font = `800 ${opts.size}px ${UI_FONT}`;
   const c = document.createElement("canvas");
   const ctx = c.getContext("2d")!;
   ctx.font = font;

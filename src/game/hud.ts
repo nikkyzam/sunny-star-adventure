@@ -6,7 +6,7 @@
 export type HudAction =
   | "play" | "play2" | "continue" | "resume" | "retry" | "next" | "title" | "again" | "jump" | "mute"
   | "online" | "host" | "join" | "back" | "reroll" | "easy" | "gfx" | "drive" | "car" | "honk"
-  | "photo" | "christmas" | "dress" | "island" | "city" | "ark" | "jonah" | "david" | "resort" | "talk" | "verse-ready" | "verse-check" | "verse-peek"
+  | "photo" | "christmas" | "dress" | "island" | "city" | "ark" | "jonah" | "david" | "resort" | "talk" | "verse-ready" | "verse-tiles" | "verse-check" | "verse-peek"
   | "teach" | "gate-ok" | "class-start" | "family" | "own-add" | "book" | "book-close" | "class-link" | "travel-close"
   | "story-ok" | "story-open" | "kids" | "kid-add" | "progress" | "sports" | "jump2" | "games-mix" | "games-close" | "games-trail" | "games-derby";
 
@@ -400,10 +400,11 @@ export class Hud {
   }
 
   /** typing = true hides the verse and shows the box to type it in; false shows the verse again. */
-  verseStage(typing: boolean): void {
-    el("verse-text").style.display = typing ? "none" : "";
-    el("verse-learn").style.display = typing ? "none" : "";
+  verseStage(typing: boolean, tiles = false): void {
+    el("verse-text").style.display = typing || tiles ? "none" : "";
+    el("verse-learn").style.display = typing || tiles ? "none" : "";
     el("verse-type").style.display = typing ? "" : "none";
+    el("verse-tiles").style.display = tiles ? "" : "none";
     if (typing) el<HTMLTextAreaElement>("verse-input").focus();
   }
 
@@ -571,10 +572,10 @@ export class Hud {
     el("kid-name").textContent = `Hi, ${name}!`;
   }
   setEasy(on: boolean): void {
-    el("btn-easy").textContent = on ? "🧸 Easy mode: ON (hearts refill)" : "🔥 Easy mode: OFF";
+    el("btn-easy").textContent = on ? "🧸 Easy mode: ON" : "🔥 Easy mode: OFF";
   }
   setGraphics(pref: "auto" | "uhd" | "best" | "simple", tier: "uhd" | "best" | "simple"): void {
-    el("btn-gfx").textContent = pref === "auto" ? `✨ Graphics: Auto (${tier === "uhd" ? "Ultra HD" : tier} on this device)` : pref === "uhd" ? "💎 Graphics: Ultra HD" : pref === "best" ? "✨ Graphics: Best" : "🐢 Graphics: Simple (for older devices)";
+    el("btn-gfx").textContent = pref === "auto" ? `✨ Graphics: Auto (${tier === "uhd" ? "Ultra HD" : tier})` : pref === "uhd" ? "💎 Graphics: Ultra HD" : pref === "best" ? "✨ Graphics: Best" : "🐢 Graphics: Simple (for older devices)";
   }
   setOnlineStatus(text: string): void {
     el("online-status").textContent = text;

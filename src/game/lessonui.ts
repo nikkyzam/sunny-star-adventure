@@ -128,7 +128,7 @@ export function setTeachButton(plan: Plan, fromLink = 0): void {
     ? `📖 Your teacher's ${fromLink} verse${fromLink === 1 ? " is" : "s are"} on`
     : plan.on
     ? `📖 Your ${n} verse${n === 1 ? " is" : "s are"} on · change`
-    : "👩‍🏫 Teachers & parents: pick the verses";
+    : "📖 Pick the verses";
 }
 
 // ── Travel gate ────────────────────────────────────────────────────────────

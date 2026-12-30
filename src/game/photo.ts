@@ -10,6 +10,7 @@
 
 import { LIBRARY, type Verse } from "./verses";
 import { makeGate } from "./lesson";
+import { UI_FONT } from "./font";
 
 const W = 1200;                 // postcard width (px)
 const BORDER = 40;
@@ -244,7 +245,7 @@ export function postcard(frame: HTMLCanvasElement, place: string, verse: Verse):
   c.width = W;
   c.height = H;
   const g = c.getContext("2d")!;
-  const font = `"Comic Sans MS", "Chalkboard SE", "Baloo 2", "Segoe UI", sans-serif`;
+  const font = UI_FONT;
 
   // card
   const bg = g.createLinearGradient(0, 0, 0, H);

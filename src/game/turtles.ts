@@ -15,6 +15,7 @@
  */
 import * as THREE from "three";
 import type { CastleWorld } from "./castle";
+import { UI_FONT } from "./font";
 
 const std = (color: number, rough = 0.8, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
 
@@ -102,9 +103,9 @@ export function buildTurtleNest(w: CastleWorld, x: number, z: number, ground: (x
   const signTex = canvasTex(256, 128, (c) => {
     c.fillStyle = "#f5e6c4"; c.fillRect(0, 0, 256, 128);
     c.strokeStyle = "#7a5232"; c.lineWidth = 8; c.strokeRect(4, 4, 248, 120);
-    c.fillStyle = "#2f6f4f"; c.font = "bold 40px Comic Sans MS, Chalkboard SE, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+    c.fillStyle = "#2f6f4f"; c.font = `bold 40px ${UI_FONT}`; c.textAlign = "center"; c.textBaseline = "middle";
     c.fillText("🐢 Turtle nest", 128, 46);
-    c.font = "bold 30px Comic Sans MS, Chalkboard SE, sans-serif"; c.fillStyle = "#7a5232";
+    c.font = `bold 30px ${UI_FONT}`; c.fillStyle = "#7a5232";
     c.fillText("Shh! Babies!", 128, 92);
   });
   const sx = x - dir.x * 1.0 + dir.z * 0.8, sz = z - dir.z * 1.0 - dir.x * 0.8;

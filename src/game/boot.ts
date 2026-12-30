@@ -45,6 +45,9 @@ import { loadHumanKit, gaitInfo, gaitTrace } from "./humans";
 import { kidSlots, kidReport, addKid, switchKid, removeKid, timeText } from "./kids";
 import { MAX_KIDS as DEVICE_KIDS } from "./storage";
 import { cloud, backupText, restoreText, showCode, cleanCode } from "./cloud";
+import { TITLE_LAMPS, TitleStage } from "./titlestage";
+import { blackBox, guardBack, mendPaint, onXbox } from "./tv";
+import { startTiles } from "./versetiles";
 import { StarTrail, type Tile } from "./startrail";
 import { Derby } from "./derby";
 import { HelperStar } from "./helperstar";
@@ -266,6 +269,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
   let made: THREE.WebGLRenderer;
   try {
     made = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+    mendPaint(made.getContext()); // (before anything is painted: tv.ts)
+    document.body.classList.toggle("tv", onXbox);
   } catch (err) {
     // no 3D on this device or browser: the welcome screen says so kindly (index.html), and the
     // title screen's buttons, which would do nothing, are hidden
@@ -734,9 +739,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
   let gfxPref: "auto" | Tier = gfxParam === "simple" || gfxParam === "best" || gfxParam === "uhd" ? gfxParam : profile.graphics;
   let gfxTier: Tier = "best";
   const UHD_DOTS = 3840 * 2160;
-  const mayStepUp = !softwareGl && window.devicePixelRatio < 2 && (!navigator.webdriver || gfxQuery.has("gfxstep"));
+  // (a console's browser has far less memory than a computer's, and closes a page that takes too much: it stays light)
+  const mayStepUp = !softwareGl && !onXbox && window.devicePixelRatio < 2 && (!navigator.webdriver || gfxQuery.has("gfxstep"));
   const ratioFor = (tier: Tier): number => {
     const dpr = window.devicePixelRatio || 1;
+    if (onXbox) return Math.min(dpr, Math.sqrt((tier === "simple" ? 1280 * 720 : 1920 * 1080) / Math.max(1, window.innerWidth * window.innerHeight)));
     if (tier === "simple") return Math.min(dpr, 1);
     const own = Math.min(dpr, 2);
     if (tier === "best") return own;
@@ -764,7 +771,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
     hud.setGraphics(gfxPref, gfxTier);
   };
   /** Where to begin: what was chosen, or on auto the best this device has shown it can do. */
-  const firstTier = (): Tier => gfxPref !== "auto" ? gfxPref : softwareGl ? "simple" : mayStepUp && storage.get<string>("gfxTop", "") === "uhd" ? "uhd" : "best";
+  const firstTier = (): Tier => gfxPref !== "auto" ? gfxPref : softwareGl || onXbox ? "simple" : mayStepUp && storage.get<string>("gfxTop", "") === "uhd" ? "uhd" : "best";
   applyGraphics(firstTier());
   // the smoothness check: frame times over 8 seconds of play (4 when trying Ultra HD)
   // (the first 2 seconds of play are still loading, so only the seconds after them count)
@@ -993,7 +1000,87 @@ export function startGame(canvas: HTMLCanvasElement): void {
     makePlayers(false);
     players[0].respawn(world.spawn.x, world.spawn.y, world.spawn.z);
     players[0].invuln = 0;
+    if (stage) players[0].pos.copy(stage.stand);
     players[0].dance();
+    stage?.cheer();
+  }
+
+  // ── the title screen's own place (titlestage.ts): the kid on a flowery hill, with the Lighthouse across the bay ──
+  let stage: TitleStage | null = null, stageOn = false;
+  let stageFog: THREE.Fog | THREE.FogExp2 | null = null;
+  /** The part of the screen no card covers (where the kid goes), and how far off the camera is: eased, so it glides. */
+  const hero = { t: 0, x: 0, y: 0, d: 0, wx: 0, wy: 0, wd: 7, snap: true };
+  const HERO_FOV = 34;
+  const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  /** Where the kid can stand in the picture: beside, or above, the card that is open. */
+  function heroRoom(): void {
+    const W = window.innerWidth, H = window.innerHeight;
+    const card = document.querySelector<HTMLElement>(dressOpen ? ".dress-panel" : ".title-panel");
+    const r = card?.getBoundingClientRect();
+    if (!r || r.width === 0) { hero.wx = W / 2; hero.wy = H * 0.55; hero.wd = 7; return; }
+    const logo = dressOpen ? null : document.getElementById("title-logo")?.getBoundingClientRect();
+    const top = logo && logo.bottom < r.top + 4 && logo.width > W * 0.5 ? logo.bottom : 0; // (a phone held upright: the name is above, the card below, the kid between)
+    const rooms = [
+      { x: r.right, y: 0, w: W - r.right, h: H }, { x: 0, y: 0, w: r.left, h: H }, { x: 0, y: top, w: W, h: r.top - top },
+    ];
+    const size = (o: { w: number; h: number }) => Math.min(o.h * (dressOpen ? 0.78 : 0.6), o.w * (dressOpen ? 1.15 : 0.95));
+    const best = rooms.reduce((a, b) => (size(b) > size(a) ? b : a));
+    const tall = Math.max(70, size(best)); // how tall the kid is drawn (pixels)
+    hero.wx = best.x + best.w * (best.w > W * 0.5 && !dressOpen ? 0.45 : 0.5);
+    hero.wy = best.y + best.h * (dressOpen ? 0.52 : 0.6);
+    hero.wd = THREE.MathUtils.clamp((1.72 * H) / (2 * Math.tan(THREE.MathUtils.degToRad(HERO_FOV / 2)) * tall), 3.2, 13);
+  }
+  /** One step of the title screen. False when it isn't there (or has just been left). */
+  function titleStep(dt: number): boolean {
+    if (!sm.is("title")) {
+      // off to play: everything back as the worlds expect it
+      stageOn = false;
+      world.group.visible = true;
+      camera.clearViewOffset();
+      camera.fov = 60;
+      camera.updateProjectionMatrix();
+      if (stage) {
+        stage.group.visible = false;
+        if (scene.fog === stage.fog) scene.fog = stageFog;
+        for (const p of players) if (p.pos.y > stage.stand.y - 8) p.respawn(world.spawn.x, world.spawn.y, world.spawn.z);
+      }
+      return false;
+    }
+    if (!stage) stage = new TitleStage(scene, isDusk(), gfxTier !== "simple" && !softwareGl, { geo: blobGeo, mat: blobMat });
+    if (!stageOn) { stageOn = true; hero.snap = true; heroWaveT = 1.2; }
+    stage.group.visible = true;
+    world.group.visible = false;
+    if (scene.fog !== stage.fog) {
+      // (just arrived, or the level underneath was built again)
+      stageFog = scene.fog;
+      scene.fog = stage.fog;
+      sun.color.setHex(stage.dusk ? 0xffc08a : 0xfff0d2);
+      sun.intensity = stage.dusk ? 2.1 : 2.6;
+      if (stage.dusk) { hemi.color.setHex(0xffd2b8); hemi.groundColor.setHex(0x7a6a88); }
+    }
+    stage.setLamps(story.enabled ? story.lit : TITLE_LAMPS, !story.enabled || story.finished);
+    stage.update(dt, elapsed, dressOpen);
+    const k = players[0], at = stage.stand;
+    k.pos.copy(at);
+    k.facing = 0;
+    k.group.rotation.y = 0;
+    k.applyRemote(dt, at.x, at.y, at.z, 0, 0, 0, true, false, false, 0, false);
+    if (!dressOpen && (heroWaveT -= dt) <= 0) { heroWaveT = 5 + Math.random() * 4; k.reach(null, "wave"); k.feel("happy", 2.5); }
+    if ((hero.t -= dt) <= 0 || hero.snap) { hero.t = 0.2; heroRoom(); }
+    const e = hero.snap ? 1 : Math.min(1, dt * 5);
+    hero.snap = false;
+    hero.x += (hero.wx - hero.x) * e;
+    hero.y += (hero.wy - hero.y) * e;
+    hero.d += (hero.wd - hero.d) * e;
+    const a = calm?.matches ? 0 : dressOpen ? Math.sin(elapsed * 0.6) * 0.45 : Math.sin(elapsed * 0.3) * 0.09;
+    camera.position.set(at.x + Math.sin(a) * hero.d, at.y + (dressOpen ? 1.2 : 1.3), at.z + Math.cos(a) * hero.d);
+    camera.lookAt(camTarget.set(at.x, at.y + 0.86, at.z));
+    // (the picture is slid sideways rather than the camera turned, so nothing leans)
+    const W = window.innerWidth, H = window.innerHeight;
+    camera.fov = HERO_FOV;
+    camera.setViewOffset(W, H, W / 2 - hero.x, H / 2 - hero.y, W, H);
+    aimSun(at.x, at.y, at.z);
+    return true;
   }
 
   /** The ride a kid is sitting in, or null. */
@@ -3374,6 +3461,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
 
   /** Where a pet should stand near (x, z): on the ground, or paddling at the water's surface. */
   function petGroundY(x: number, z: number, kidY: number): number {
+    if (stageOn && stage) return stage.stand.y;
     const g = world.groundAt(x, z, kidY + 0.4)?.y ?? kidY;
     return world.def.sea !== undefined ? Math.max(g, world.def.sea - 0.2) : g;
   }
@@ -4079,6 +4167,19 @@ export function startGame(canvas: HTMLCanvasElement): void {
     hud.showToast(paid ? `📖 Well done! You remembered the verse! +${paid} coins` : "📖 Well done! You remembered the verse! +100");
   }
 
+  /** The verse put together from its words (versetiles.ts): the way opens, but it isn't "known by heart" yet. */
+  function builtVerse(): void {
+    const now = verseNow;
+    if (!now || !(now.practice ? sm.is("paused") : sm.is("levelclear"))) return;
+    verseNow = null;
+    score += 50;
+    saveProgress();
+    audio.sfx("win");
+    now.then();
+    hud.setScore(score);
+    hud.showToast("🧩 Well done! You put the verse together! Can you say it without looking?");
+  }
+
   // ── The verse book (a grown-up's verses) ─────────────────────────────────
   function boardRows(): BoardRow[] {
     const all = classNumbers();
@@ -4676,6 +4777,10 @@ export function startGame(canvas: HTMLCanvasElement): void {
         else if (sm.is("playing") && story.enabled) openStory({ card: story.card("recap", null, storyNow()) });
         break;
       case "verse-ready": if (verseNow) hud.verseStage(true); break;
+      case "verse-tiles": if (verseNow) {
+        hud.verseStage(false, true);
+        startTiles(verseNow.verse.text, (right) => audio.sfx(right ? "pop" : "ui"), builtVerse);
+      } break;
       case "verse-peek": if (verseNow) hud.verseStage(false); break;
       case "book": openBook(); break;
       case "book-close": if (bookOpen) resumePlay(); break;
@@ -7717,6 +7822,21 @@ export function startGame(canvas: HTMLCanvasElement): void {
     lost: () => { if (sm.is("playing")) togglePause(); },
   });
 
+  // "back" (B on a console, the button on a phone) pauses instead of throwing the child out (tv.ts)
+  let backAt = -1e9;
+  const backGuard = guardBack(() => {
+    if (sm.is("playing")) { togglePause(); return true; }
+    if (!sm.is("title")) return true;
+    if (!onXbox || performance.now() - backAt < 4000) return false;
+    backAt = performance.now();
+    hud.showToast("👋 Press back again to leave the game.");
+    return true;
+  });
+  { const said = blackBox(() => `${sm.is("title") ? "title screen" : world.def.name}, ${gfxTier}`), e = document.getElementById("title-best"); if (said && e) { const p = document.createElement("p"); p.className = "best"; p.id = "blackbox"; p.textContent = said; e.after(p); } }
+  const armBack = () => { if (onXbox || !sm.is("title")) backGuard.arm(); };
+  window.addEventListener("pointerup", armBack);
+  window.addEventListener("keyup", armBack);
+
   function activeP2(): Player | null {
     return players.length > 1 ? players[1] : null;
   }
@@ -7888,6 +8008,11 @@ export function startGame(canvas: HTMLCanvasElement): void {
         }
       }
       pet.update(dt, elapsed, mine ? ft.x : px, petGroundY(pet.group.position.x, pet.group.position.z, k.pos.y), mine ? ft.z : pz, mine ? ft.reach : sniff && elapsed < sniff.until ? 1.2 : petVisit ? 0.15 : undefined);
+      if (stageOn && stage) {
+        const gp = pet.group.position;
+        gp.set(stage.stand.x + 0.72, stage.stand.y - 0.01, stage.stand.z + 0.42);
+        pet.group.rotation.y = -0.35 + Math.sin(elapsed * 0.4) * 0.15;
+      }
       if (!mine) updatePetVisit(dt);
       updatePetNap(!!mine);
       const kn = world.kennels[0];
@@ -8183,37 +8308,8 @@ export function startGame(canvas: HTMLCanvasElement): void {
       }
     }
 
-    if (sm.is("title") && dressOpen) {
-      // dress-up: a close look at the kid, who stands in the top half above the panel
-      const k = players[0];
-      k.applyRemote(dt, k.pos.x, k.pos.y, k.pos.z, 0, 0, 0, true, false, false, k.facing, false);
-      const a = Math.PI + Math.sin(elapsed * 0.6) * 0.45; // the kid faces -Z: look from that side
-      const wide = window.innerWidth > 640;
-      const dd = wide ? 3.1 : 3.7;
-      camDesired.set(k.pos.x + Math.sin(a) * dd, k.pos.y + 1.4, k.pos.z + Math.cos(a) * dd);
-      camera.position.lerp(camDesired, Math.min(1, dt * 4));
-      // wide screens: the wardrobe is on the right, so aim to the kid's side and they stand in the
-      // open space on the left, close up; phones: it is along the bottom, so aim low to lift the
-      // kid into the top half
-      const off = wide ? Math.min(1.1, 0.45 + (window.innerWidth / Math.max(1, window.innerHeight) - 1.2) * 0.6) : 0;
-      camTarget.set(k.pos.x + Math.cos(a) * off, k.pos.y + (wide ? 0.95 : -0.3), k.pos.z - Math.sin(a) * off);
-      camera.lookAt(camTarget);
-      return;
-    }
-    if (sm.is("title") && window.innerWidth >= 900 && hud.overlayShown("title")) {
-      // the title screen: the kid stands beside the menu, looks at you and waves now and then
-      const k = players[0];
-      k.applyRemote(dt, k.pos.x, k.pos.y, k.pos.z, 0, 0, 0, true, false, false, k.facing, false);
-      if ((heroWaveT -= dt) <= 0) { heroWaveT = 5 + Math.random() * 4; k.reach(null, "wave"); k.feel("happy", 2.5); }
-      const a = Math.PI + Math.sin(elapsed * 0.35) * 0.22; // the kid faces -Z: look from that side
-      const dist = 3.7;
-      camDesired.set(k.pos.x + Math.sin(a) * dist, k.pos.y + 1.35, k.pos.z + Math.cos(a) * dist);
-      camera.position.lerp(camDesired, Math.min(1, dt * 3));
-      // aim to the kid's side, so they stand in the open space to the right of the menu
-      const side = Math.min(1.5, 0.55 + (window.innerWidth / Math.max(1, window.innerHeight) - 1.2) * 0.9);
-      camTarget.set(k.pos.x - Math.cos(a) * side, k.pos.y + 0.95, k.pos.z + Math.sin(a) * side);
-      camera.lookAt(camTarget);
-      return;
+    if (sm.is("title") ? modelsSettled : stageOn) {
+      if (titleStep(dt)) return;
     }
     if (!sm.is("playing")) {
       // gentle title-screen camera orbit around the first island
@@ -9179,6 +9275,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       batcher.update();
       const film = window.__filmCam;
       if (film) {
+        camera.clearViewOffset();
         filmSave.pos.copy(camera.position);
         filmSave.q.copy(camera.quaternion);
         filmSave.fov = camera.fov;
@@ -9613,6 +9710,9 @@ export function startGame(canvas: HTMLCanvasElement): void {
       document.removeEventListener("visibilitychange", cloudAway);
       input.dispose();
       pads.dispose();
+      backGuard.dispose();
+      window.removeEventListener("pointerup", armBack);
+      window.removeEventListener("keyup", armBack);
       audio.dispose();
       hud.dispose();
       shineUi.dispose();

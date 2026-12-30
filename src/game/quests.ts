@@ -17,6 +17,7 @@
 
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { UI_FONT } from "./font";
 
 export type FindModel = "lamb" | "sheep" | "kitten" | "dove" | "crate" | "coin" | "gift";
 export type SearchLook = "bush" | "crate" | "mound" | "dust" | "tree" | "hay";
@@ -949,7 +950,7 @@ function signTexture(text: string): THREE.CanvasTexture {
   ctx.lineWidth = 8;
   ctx.strokeRect(4, 4, c.width - 8, c.height - 8);
   ctx.fillStyle = "#5e3b1f";
-  ctx.font = "bold 24px system-ui, sans-serif";
+  ctx.font = `bold 24px ${UI_FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(text, c.width / 2, c.height / 2);

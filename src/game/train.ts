@@ -15,6 +15,7 @@
  */
 import * as THREE from "three";
 import type { CastleWorld } from "./castle";
+import { UI_FONT } from "./font";
 
 const std = (color: number, rough = 0.8, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
 
@@ -292,7 +293,7 @@ export function buildTrain(w: CastleWorld, ground: (x: number, z: number) => num
     const signTex = canvasTex(512, 128, (x) => {
       x.fillStyle = "#1f4f8a"; x.fillRect(0, 0, 512, 128);
       x.strokeStyle = "#ffffff"; x.lineWidth = 8; x.strokeRect(8, 8, 496, 112);
-      x.fillStyle = "#ffffff"; x.font = "bold 58px Comic Sans MS, Chalkboard SE, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+      x.fillStyle = "#ffffff"; x.font = `bold 58px ${UI_FONT}`; x.textAlign = "center"; x.textBaseline = "middle";
       x.fillText(`${st.icon} ${st.name}`, 256, 68);
     });
     const sign = put(sg, new THREE.BoxGeometry(2.2, 0.55, 0.06), [std(0x1f4f8a), std(0x1f4f8a), std(0x1f4f8a), std(0x1f4f8a), std(0xffffff, 0.6, { map: signTex }), std(0xffffff, 0.6, { map: signTex })] as unknown as THREE.Material, st.x + 1.2, top + 1.45, PZ - 0.62);

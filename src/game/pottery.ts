@@ -7,6 +7,7 @@
  */
 import * as THREE from "three";
 import type { CastleWorld } from "./castle";
+import { UI_FONT } from "./font";
 
 const std = (color: number, rough = 0.8, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
 
@@ -132,7 +133,7 @@ export function buildPotteryHut(w: CastleWorld, x: number, z: number, y: number)
   const sx = sc.getContext("2d")!;
   sx.fillStyle = "#f6e7c8"; sx.fillRect(0, 0, 256, 64);
   sx.strokeStyle = "#7a5230"; sx.lineWidth = 8; sx.strokeRect(4, 4, 248, 56);
-  sx.fillStyle = "#9a3a1e"; sx.font = "bold 34px sans-serif"; sx.textAlign = "center"; sx.fillText("POTTERY 🏺", 128, 44);
+  sx.fillStyle = "#9a3a1e"; sx.font = `bold 34px ${UI_FONT}`; sx.textAlign = "center"; sx.fillText("POTTERY 🏺", 128, 44);
   const stex = new THREE.CanvasTexture(sc);
   stex.colorSpace = THREE.SRGBColorSpace;
   const sign = put(g, new THREE.PlaneGeometry(1.4, 0.35), new THREE.MeshStandardMaterial({ map: stex, roughness: 0.9 }), 0, floorTop + 2.12, HD + 0.02, false);

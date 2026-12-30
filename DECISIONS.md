@@ -3,6 +3,32 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-29: What a real Xbox One showed us (round 60)
+
+- **The owner opened the game in Edge on an Xbox One,** the first real console it has met, and sent a photo: black ground, no faces, signs or name tags; it "keeps trying to exit"; it "keeps crashing". Three things no test here could have found.
+- **Black ground:** everything missing was painted on a canvas while loading; everything from files was right. On that browser a painted canvas arrives at the graphics chip as nothing. There (and on any device that fails a small check at the start) the paint is now handed over as plain numbers (`tv.ts`).
+- **Crashing** (the likely causes: a crash can't be seen from here):
+  - After ten smooth seconds the game stepped up to Ultra HD by itself. A console now stays at the simple picture, 1280 x 720.
+  - Every song ever played was kept unpacked, up to 39 MB each. Now only the one that is playing is, on every device.
+- **Exiting:** in Edge's normal mode the B button means "back". "Back" now pauses, on a console and with a phone's back button. On a console's title screen it takes two presses to leave.
+- **On a television:** everything keeps away from the edges, no touch buttons, and a line says how to give the controller to the game (hold ☰, Use game controls).
+- **A black box:** on an Xbox only, and only on the device: after a sudden stop the title screen says when and where, to be photographed.
+- **The plan:** the browser is the test bench; the goal is a real Xbox app holding the same game.
+- **Test:** `shots-tv.mjs` pretends to be an Xbox with the same fault. A real one still has to confirm it.
+
+## 2026-12-29: A title screen that tells the story, our own lettering, and verses without typing (round 59)
+
+- **Why:** the first thing a buyer sees was the weakest screen in the game: whatever happened to grow at the start of level 1, the kid lit from behind, thirteen small rows of text, and on a phone held sideways the Play button was cut off.
+- **A place of its own** (`titlestage.ts`): the kid on a flowery hill with two friends, their pet, lambs and a bunny; across the bay a village and the Lighthouse. **Nine lamps line the path, and each one a child has brought home is burning.** In the evening the sky is golden. The level underneath isn't drawn meanwhile.
+- **The kid always has room:** the picture is slid to wherever no card covers it, on any screen. Upright phones have the name above, the kid between, and the card below; sideways phones have the card in two halves.
+- **Lettering:** everything was in Comic Sans, which looks unfinished and isn't on Android tablets or Chromebooks. Now Fredoka (SIL Open Font License, 47 KB, its licence kept in `src/fonts`), in the menus and on every sign, name tag and certificate.
+- **Dungarees** have clean straps: they are made from the shirt's own surface and cut dot by dot.
+- **A new kid starts as one of six looks,** hair showing, instead of always the same boy in a cap.
+- **Put the words in order** (`versetiles.ts`): a verse can be built from word tiles, for children who can't type yet and for controllers. It opens the way, but only a *typed* verse is recorded as known by heart, so parents' and teachers' records keep their meaning. The grown-ups' sum still can't be answered with a controller, on purpose.
+- **Firefox:** tried for the first time, at computer and tablet size, with no errors (`ENGINE=firefox`, `shots-safari.mjs`).
+- **Consoles, asked about:** Xbox is the likeliest first (Edge can open the game today; Microsoft lists Xbox as supported by WebView2). PlayStation and Switch have no route for web games that could be found, so they would need a native port or a rebuild. Nothing has been tried on a console yet.
+- **Tests:** `shots-tiles.mjs` opens a new place with a made-up controller alone, and with taps on a phone.
+
 ## 2026-12-29: A Leader's Guide: ten sessions a church can use on Sunday (round 58)
 
 - **Asked for:** "make it ready for sell". The niche is churches, Sunday schools and homeschool families, and what they plan and pay for is lessons. The game had the worlds and the class mode, but a leader still had to work out what to do with them.

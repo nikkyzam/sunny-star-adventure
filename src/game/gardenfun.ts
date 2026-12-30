@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { CastleWorld } from "./castle";
 import { mulberry32 } from "./rng";
+import { UI_FONT } from "./font";
 
 export interface HedgeMaze {
   centre: THREE.Vector3;
@@ -183,9 +184,9 @@ export function buildHedgeMaze(w: CastleWorld, cx: number, cz: number, y: number
     const x = c.getContext("2d")!;
     x.fillStyle = "#f6e7c8"; x.fillRect(0, 0, 256, 128);
     x.strokeStyle = "#7a5230"; x.lineWidth = 10; x.strokeRect(5, 5, 246, 118);
-    x.fillStyle = "#2f6d2f"; x.font = "bold 40px sans-serif"; x.textAlign = "center";
+    x.fillStyle = "#2f6d2f"; x.font = `bold 40px ${UI_FONT}`; x.textAlign = "center";
     x.fillText("MAZE", 128, 58);
-    x.font = "bold 26px sans-serif"; x.fillStyle = "#7a5230";
+    x.font = `bold 26px ${UI_FONT}`; x.fillStyle = "#7a5230";
     x.fillText("find the bell 🔔", 128, 100);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;

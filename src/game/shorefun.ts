@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { CastleWorld } from "./castle";
+import { UI_FONT } from "./font";
 
 const std = (color: number, rough = 0.8, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
 
@@ -29,9 +30,9 @@ function signBoard(top: string, bottom: string, ink: string): THREE.Mesh {
   const x = c.getContext("2d")!;
   x.fillStyle = "#f6e7c8"; x.fillRect(0, 0, 256, 128);
   x.strokeStyle = "#7a5230"; x.lineWidth = 10; x.strokeRect(5, 5, 246, 118);
-  x.fillStyle = ink; x.font = "bold 34px sans-serif"; x.textAlign = "center";
+  x.fillStyle = ink; x.font = `bold 34px ${UI_FONT}`; x.textAlign = "center";
   x.fillText(top, 128, 56);
-  x.font = "bold 24px sans-serif"; x.fillStyle = "#7a5230";
+  x.font = `bold 24px ${UI_FONT}`; x.fillStyle = "#7a5230";
   x.fillText(bottom, 128, 98);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -572,7 +573,7 @@ export function buildCampfire(w: CastleWorld, x: number, z: number, y: number): 
   const tx = tinC.getContext("2d")!;
   tx.fillStyle = "#f7b6c8"; tx.fillRect(0, 0, 256, 64);
   tx.fillStyle = "#fff"; for (let i = 0; i < 8; i++) { tx.beginPath(); tx.arc(16 + i * 32, 48, 9, 0, 7); tx.fill(); }
-  tx.fillStyle = "#8a2a50"; tx.font = "bold 26px sans-serif"; tx.textAlign = "center"; tx.fillText("MARSHMALLOWS", 128, 28);
+  tx.fillStyle = "#8a2a50"; tx.font = `bold 26px ${UI_FONT}`; tx.textAlign = "center"; tx.fillText("MARSHMALLOWS", 128, 28);
   const tinTex = new THREE.CanvasTexture(tinC);
   tinTex.colorSpace = THREE.SRGBColorSpace;
   const tinX = 1.35, tinZ = 1.35;

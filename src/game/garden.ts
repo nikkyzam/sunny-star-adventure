@@ -10,6 +10,7 @@
 import * as THREE from "three";
 import type { CastleWorld } from "./castle";
 import { storage } from "./storage";
+import { UI_FONT } from "./font";
 
 export const PLANTS = [
   { icon: "🌻", name: "sunflower", seed: "a sunflower seed", plural: false, pick: "Pick the sunflower" },
@@ -250,7 +251,7 @@ function hint(icon: string): THREE.Sprite {
     const c = document.createElement("canvas");
     c.width = c.height = 64;
     const x = c.getContext("2d")!;
-    x.font = "48px sans-serif";
+    x.font = `48px ${UI_FONT}`;
     x.textAlign = "center";
     x.textBaseline = "middle";
     x.fillText(icon, 32, 36);
@@ -328,9 +329,9 @@ export class GardenPlot {
       const s = c.getContext("2d")!;
       s.fillStyle = "#f5e6c4"; s.fillRect(0, 0, 256, 128);
       s.strokeStyle = "#7a5232"; s.lineWidth = 8; s.strokeRect(4, 4, 248, 120);
-      s.fillStyle = "#2f6f2f"; s.font = "bold 38px Comic Sans MS, Chalkboard SE, sans-serif"; s.textAlign = "center"; s.textBaseline = "middle";
+      s.fillStyle = "#2f6f2f"; s.font = `bold 38px ${UI_FONT}`; s.textAlign = "center"; s.textBaseline = "middle";
       s.fillText("🌱 My Garden", 128, 46);
-      s.font = "bold 26px Comic Sans MS, Chalkboard SE, sans-serif"; s.fillStyle = "#7a5232";
+      s.font = `bold 26px ${UI_FONT}`; s.fillStyle = "#7a5232";
       s.fillText("Plant · Water · Grow", 128, 92);
       const t = new THREE.CanvasTexture(c);
       t.colorSpace = THREE.SRGBColorSpace;

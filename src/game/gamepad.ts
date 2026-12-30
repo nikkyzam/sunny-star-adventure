@@ -9,10 +9,11 @@
  *
  * With two children on one device the second controller is player 2; otherwise every controller is
  * player 1. A controller only presses the keys and buttons a child could press anyway: it can't type,
- * so it can't get past the grown-ups' question, and it never follows a link out of the game.
+ * so it can't get past the grown-ups' question (verses can be built from word tiles: versetiles.ts), and it never follows a link out of the game.
  * Buttons are named by where they are ("the bottom button"), because every maker labels them differently.
  */
 import type { Input } from "./input";
+import { onXbox } from "./tv";
 
 export interface PadsCtx {
   input: Input;
@@ -74,6 +75,8 @@ export class Pads {
   /** Every step of the game: read the controllers. */
   poll(dt: number): void {
     const pads = livePads();
+    // Edge on an Xbox keeps the controller to itself (it moves a pointer, and B leaves the page) until it is told otherwise
+    if (onXbox) document.body.classList.toggle("no-pad", !pads.length);
     if (this.hintT > 0 && (this.hintT -= dt) <= 0) this.hint.classList.remove("show");
     // hello, and goodbye
     for (const i of [...this.seen]) if (!pads.some((p) => p.index === i)) {

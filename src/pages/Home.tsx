@@ -11,6 +11,7 @@
 
 import { useEffect, useRef } from 'react'
 import { startGame, stopGame } from '@/game/boot'
+import { fontsReady } from '@/game/font'
 import { initInstall } from '@/game/install'
 
 export default function Home() {
@@ -19,9 +20,11 @@ export default function Home() {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    startGame(canvas)
+    let on = true, started = false
+    // (the lettering first: signs in the world are painted once, when it is built)
+    void fontsReady().then(() => { if (on) { started = true; startGame(canvas) } })
     const stopInstall = initInstall()
-    return () => { stopInstall(); stopGame() }
+    return () => { on = false; stopInstall(); if (started) stopGame() }
   }, [])
 
   return (
@@ -112,67 +115,78 @@ export default function Home() {
         {/* preset stickers (no free-text chat): keys 1–6 or tap */}
         <div id="sticker-bar" className="sticker-bar" style={{ display: 'none' }} />
 
+        {/* only on an Xbox, while its browser keeps the controller to itself (tv.ts) */}
+        <div id="xbox-help" className="xbox-help">🎮 To play with the controller: <b>hold the Menu button ☰</b>, then choose <b>Use game controls</b>.</div>
         <div id="toast" />
         <div id="hurt-flash" />
 
         {/* title screen */}
         <div id="ov-title" className="overlay hero">
+          <div className="title-side">
+          <div id="title-logo" className="title-logo">
+            <h1 className="logo" data-text="Shine Like Stars"><span>Shine Like Stars</span></h1>
+            <p className="title-verse">"Ye shine as lights in the world" · Philippians 2:15</p>
+          </div>
           <div className="panel title-panel">
-            <h1 className="game-title">Shine Like Stars</h1>
-            <p className="title-verse">✨ "Ye shine as lights in the world" · Philippians 2:15</p>
-            <p className="tagline">🌩️ A storm blew the Lighthouse's nine lamps all over the world! Help the people in every place, find the lamps, and make the Lighthouse shine again.</p>
-            <p id="title-story" className="title-story" style={{ display: 'none' }} />
-            {/* who is playing: the name, and the way to the wardrobe and the Shine book */}
-            <div className="kid-card">
-              <div className="name-row">
-                <span id="kid-name" className="kid-name" />
-                <button className="mini-btn" data-action="reroll" aria-label="Pick a new name">🎲</button>
-                <button id="btn-kids" className="mini-btn" data-action="kids" aria-label="Who is playing?">👥</button>
+            <div className="title-a">
+              <p id="title-story" className="title-story" style={{ display: 'none' }} />
+              {/* who is playing: the name, and the way to the wardrobe and the Shine book */}
+              <div className="kid-card">
+                <div className="name-row">
+                  <span id="kid-name" className="kid-name" />
+                  <button className="mini-btn" data-action="reroll" aria-label="Pick a new name">🎲</button>
+                  <button id="btn-kids" className="mini-btn" data-action="kids" aria-label="Who is playing?">👥</button>
+                </div>
+                <div className="kid-row">
+                  <button className="mini-btn wide" data-action="dress">🎨 Dress up &amp; pet</button>
+                  <button id="title-shine" className="mini-btn wide shine-btn">✨ Shine Level 1</button>
+                </div>
+                <p id="title-garden" className="title-garden" style={{ display: 'none' }} />
               </div>
-              <div className="kid-row">
-                <button className="mini-btn wide" data-action="dress">🎨 Dress up &amp; pet</button>
-                <button id="title-shine" className="mini-btn wide shine-btn">✨ Shine Level 1</button>
+              <div className="btn-col">
+                <button className="big-btn primary" data-action="play">▶ Play</button>
+                <button id="btn-continue" className="big-btn" data-action="continue" style={{ display: 'none' }}>▶ Continue</button>
               </div>
-              <p id="title-garden" className="title-garden" style={{ display: 'none' }} />
             </div>
-            <div className="btn-col">
-              <button className="big-btn primary" data-action="play">▶ Play</button>
-              <button id="btn-continue" className="big-btn" data-action="continue" style={{ display: 'none' }}>▶ Continue</button>
-            </div>
-            {/* more ways to play */}
-            <div className="tiles">
-              <button className="tile christmas" data-action="christmas"><b>⭐</b><span>Christmas in Bethlehem</span></button>
-              <button className="tile friends" data-action="online"><b>🌐</b><span>Play with friends</span></button>
-              <button className="tile sports" data-action="sports"><b>🎉</b><span>Party games</span></button>
-              <button className="tile two" data-action="play2"><b>👥</b><span>2 Players</span></button>
-              <a id="btn-baby" className="tile baby" href="#/baby"><b>👶</b><span>Baby Play</span></a>
-            </div>
-            <p id="title-best" className="best" />
-            <div className="settings-row">
-              <button id="btn-easy" className="mini-btn wide" data-action="easy" />
-              <button id="btn-gfx" className="mini-btn wide" data-action="gfx" />
-            </div>
-            <div className="grownups">
-              <button id="btn-teach" className="link-btn" data-action="teach">👩‍🏫 Teachers &amp; parents: pick the verses</button>
-              <button id="btn-progress" className="link-btn" data-action="progress">📊 Grown-ups: how are the kids doing?</button>
-              <a className="parents-link" href="parents.html" target="_blank" rel="noopener">👪 For parents · Privacy</a>
-              {/* a home-screen icon (install.ts): shown when the browser can do it, or on an iPad or iPhone */}
-              <button id="btn-install" className="link-btn" style={{ display: 'none' }}>📲 Put the game on this device</button>
-            </div>
+            <div className="title-b">
+              {/* more ways to play */}
+              <div className="tiles">
+                <button className="tile christmas" data-action="christmas"><b>⭐</b><span>Christmas in Bethlehem</span></button>
+                <button className="tile friends" data-action="online"><b>🌐</b><span>Play with friends</span></button>
+                <button className="tile sports" data-action="sports"><b>🎉</b><span>Party games</span></button>
+                <button className="tile two" data-action="play2"><b>👥</b><span>2 Players</span></button>
+                <a id="btn-baby" className="tile baby" href="#/baby"><b>👶</b><span>Baby Play</span></a>
+              </div>
+              <p id="title-best" className="best" />
+              <div className="settings-row">
+                <button id="btn-easy" className="mini-btn wide" data-action="easy" />
+                <button id="btn-gfx" className="mini-btn wide" data-action="gfx" />
+              </div>
+              {/* for grown-ups (the first two open behind a sum) */}
+              <div className="grownups">
+                <span className="grownups-h">For grown-ups</span>
+                <button id="btn-teach" className="link-btn" data-action="teach">📖 Pick the verses</button>
+                <button id="btn-progress" className="link-btn" data-action="progress">📊 Progress</button>
+                <a className="parents-link link-btn" href="parents.html" target="_blank" rel="noopener">👪 Parents · Privacy</a>
+                <details className="how-to">
+                  <summary className="link-btn">❓ How to play</summary>
+                  <div className="controls-help">
+                    <span>📱 Tablet: left thumb moves, tap JUMP, drag the right side to look</span>
+                    <span>👥 Two on one tablet: player 1 has the left side, player 2 the right; drag near the top to look</span>
+                    <span>🕹️ Keyboard: WASD + Space (jump ×2, hold = glide)</span>
+                    <span>🎮 Game controller: stick moves · bottom button jumps · left button uses things · top button talks · a second controller is player 2</span>
+                    <span>👥 Player 2 on a keyboard: Arrows + Enter</span>
+                    <span>🖱️ Drag: camera · E: ride / use things (Space hop, H honk) · F: talk · C: photo</span>
+                    <span>🧭 Say a Bible verse at a travel gate to open the way to new places</span>
+                    <span>T: teleport to friend · 1–6: stickers · 7: dance 💃 · Esc: pause · M: mute</span>
+                  </div>
+                </details>
+                {/* a home-screen icon (install.ts): shown when the browser can do it, or on an iPad or iPhone */}
+                <button id="btn-install" className="link-btn" style={{ display: 'none' }}>📲 Put it on this device</button>
+              </div>
             <p id="install-help" className="install-help" style={{ display: 'none' }}>On an iPad or iPhone: tap the <b>Share</b> button (the square with an arrow), then <b>Add to Home Screen</b>. The star will be on the home screen, and the game will open full screen.</p>
-            <details className="how-to">
-              <summary>❓ How to play</summary>
-              <div className="controls-help">
-                <span>📱 Tablet: left thumb moves, tap JUMP, drag the right side to look</span>
-                <span>👥 Two on one tablet: player 1 has the left side, player 2 the right; drag near the top to look</span>
-                <span>🕹️ Keyboard: WASD + Space (jump ×2, hold = glide)</span>
-                <span>🎮 Game controller: stick moves · bottom button jumps · left button uses things · top button talks · a second controller is player 2</span>
-                <span>👥 Player 2 on a keyboard: Arrows + Enter</span>
-                <span>🖱️ Drag: camera · E: ride / use things (Space hop, H honk) · F: talk · C: photo</span>
-                <span>🧭 Say a Bible verse at a travel gate to open the way to new places</span>
-                <span>T: teleport to friend · 1–6: stickers · 7: dance 💃 · Esc: pause · M: mute</span>
-              </div>
-            </details>
+            </div>
+          </div>
           </div>
         </div>
 
@@ -301,7 +315,7 @@ export default function Home() {
             <details className="teach-progress" id="teach-progress-box">
               <summary>📈 Progress on this device</summary>
               <ul id="teach-progress" className="teach-progress-list" />
-              <p className="teach-note">This is the kid who is playing now. For every kid on this device, and for backups, see "Grown-ups: how are the kids doing?" on the title screen.</p>
+              <p className="teach-note">This is the kid who is playing now. For every kid on this device, and for backups, see "📊 Progress" on the title screen.</p>
             </details>
             <h2>Verses to memorize 📖</h2>
             <p className="tagline"><a className="parents-link" href="leaders.html" target="_blank" rel="noopener">📘 Leader's Guide: ten ready-to-use sessions, each with its verse</a></p>
@@ -392,12 +406,19 @@ export default function Home() {
             <div id="verse-learn" className="btn-col">
               <p className="tagline">Read it a few times. When you know it by heart, type it from memory!</p>
               <button className="big-btn primary" data-action="verse-ready">✍️ I know it!</button>
+              <button className="big-btn" data-action="verse-tiles">🧩 Put the words in order</button>
             </div>
             <div id="verse-type" className="btn-col" style={{ display: 'none' }}>
               <textarea id="verse-input" className="verse-input" rows={3} placeholder="Type the verse here…"
                 autoComplete="off" autoCapitalize="sentences" spellCheck={false} />
               <p id="verse-feedback" className="verse-feedback" />
               <button className="big-btn primary" data-action="verse-check">✔ Check</button>
+              <button className="big-btn" data-action="verse-peek">👀 Peek at the verse</button>
+            </div>
+            <div id="verse-tiles" className="btn-col" style={{ display: 'none' }}>
+              <p id="verse-said" className="verse-said" aria-live="polite" />
+              <p className="tagline">Which word comes next?</p>
+              <div id="verse-words" className="verse-words" />
               <button className="big-btn" data-action="verse-peek">👀 Peek at the verse</button>
             </div>
             <button id="verse-back" className="mini-btn wide" data-action="book" style={{ display: 'none' }}>⬅ Back to the verse book</button>

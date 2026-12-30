@@ -2,7 +2,7 @@
  * make-store-shots.mjs — the pictures used to show the game off: the share preview (public/og-cover.jpg,
  * 1200 × 630, what a link shows in a chat or on a church page) and nine store screenshots
  * (public/shots/*.jpg, 1280 × 720). All filmed in the real game. DIST=dist-x to film another build;
- * ONLY=party makes just the three party-game pictures.
+ * ONLY=party makes just the three party-game pictures, ONLY=title the cover, title and wardrobe.
  * Run after a change to the look, then rebuild so the new pictures ship.
  */
 import { chromium } from "playwright";
@@ -112,18 +112,18 @@ async function party() {
 }
 
 try {
-  await party();
+  if (process.env.ONLY !== "title") await party();
   if (process.env.ONLY === "party") throw "done";
   // ── the share preview: the kid waving, the name of the game beside them ──
   let page = await open(1200, 630, "?time=day&season=none&gfx=uhd");
   await ready(page);
   await page.waitForTimeout(3500);
   await page.evaluate(() => {
-    document.querySelector(".title-panel").style.display = "none";
+    document.querySelector(".title-side").style.visibility = "hidden";
     document.getElementById("btn-mute").style.display = "none";
     const d = document.createElement("div");
     d.style.cssText = "position:absolute;left:60px;top:0;bottom:0;width:560px;display:flex;flex-direction:column;justify-content:center;gap:14px;font-family:inherit;text-align:left;";
-    d.innerHTML = `<div class="game-title" style="font-size:86px;line-height:1.02;margin:0;filter:drop-shadow(0 4px 0 rgba(0,0,0,.18))">Shine<br>Like Stars</div>
+    d.innerHTML = `<div class="logo" data-text="Shine" style="font-size:104px;width:max-content"><span>Shine</span></div><div class="logo" data-text="Like Stars" style="font-size:104px;width:max-content;margin-top:-12px"><span>Like Stars</span></div>
       <div style="font-size:30px;font-weight:800;color:#fff;text-shadow:0 2px 8px rgba(30,20,80,.7)">A 3D Bible adventure for kids</div>
       <div style="font-size:21px;font-weight:700;color:#fff6c8;text-shadow:0 2px 8px rgba(30,20,80,.8)">Explore · Help others · Learn verses<br>No accounts · No chat · No ads</div>`;
     const shade = document.createElement("div");
@@ -144,6 +144,7 @@ try {
   await page.waitForTimeout(2600);
   await jpg(page, "shots/2-dress-up.jpg");
   await page.context().close();
+  if (process.env.ONLY === "title") throw "done";
 
   // ── 3: Adventure Island, and 4: talking to a villager ──
   page = await open(1280, 720, "?level=9&time=day&season=none&gfx=uhd");

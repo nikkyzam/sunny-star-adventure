@@ -8,6 +8,7 @@
  */
 import * as THREE from "three";
 import type { CastleWorld } from "./castle";
+import { UI_FONT } from "./font";
 
 const std = (color: number, rough = 0.8, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
 
@@ -135,8 +136,8 @@ export function buildApiary(w: CastleWorld, x: number, z: number, y: number, flo
   const scx = sc.getContext("2d")!;
   scx.fillStyle = "#fff6d8"; scx.fillRect(0, 0, 256, 96);
   scx.strokeStyle = "#c98a12"; scx.lineWidth = 8; scx.strokeRect(4, 4, 248, 88);
-  scx.fillStyle = "#9a5a00"; scx.font = "bold 36px sans-serif"; scx.textAlign = "center"; scx.fillText("HONEY 🍯", 128, 46);
-  scx.font = "bold 20px sans-serif"; scx.fillStyle = "#7a5230"; scx.fillText("puff · lift · pour", 128, 80);
+  scx.fillStyle = "#9a5a00"; scx.font = `bold 36px ${UI_FONT}`; scx.textAlign = "center"; scx.fillText("HONEY 🍯", 128, 46);
+  scx.font = `bold 20px ${UI_FONT}`; scx.fillStyle = "#7a5230"; scx.fillText("puff · lift · pour", 128, 80);
   const stex = new THREE.CanvasTexture(sc);
   stex.colorSpace = THREE.SRGBColorSpace;
   const signB = put(g, new THREE.PlaneGeometry(0.7, 0.26), new THREE.MeshStandardMaterial({ map: stex, roughness: 0.9, side: THREE.DoubleSide }), stX, 0.98, stZ - 0.2, false);

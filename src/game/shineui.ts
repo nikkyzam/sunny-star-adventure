@@ -77,9 +77,9 @@ export class ShineUi {
     this.pill.style.setProperty("--p", `${pct}%`);
     this.pill.setAttribute("aria-label", `Shine Level ${p.level}: ${p.title}`);
     const left = p.need - p.into;
-    this.titleBtn.textContent = p.next
-      ? `✨ Shine Level ${p.level} · ${left} more coins to ${p.next.icon} ${p.next.name}`
-      : `✨ Shine Level ${p.level} · ${p.title}`;
+    // (short on the button, whose colour fills up to the next gift; the whole of it for a screen reader, and in the book)
+    this.titleBtn.textContent = `✨ Shine Level ${p.level}`;
+    this.titleBtn.setAttribute("aria-label", p.next ? `Shine Level ${p.level}: ${left} more coins to ${p.next.name}` : `Shine Level ${p.level}: ${p.title}`);
     this.titleBtn.style.setProperty("--p", `${pct}%`);
   }
 

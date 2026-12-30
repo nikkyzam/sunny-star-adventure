@@ -15,6 +15,7 @@
  */
 import * as THREE from "three";
 import type { CastleWorld } from "./castle";
+import { UI_FONT } from "./font";
 
 const std = (color: number, rough = 0.8, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
 
@@ -315,8 +316,8 @@ export function buildHenHouse(w: CastleWorld, x: number, z: number, y: number, g
   const sign = canvasTex(256, 96, (c) => {
     c.fillStyle = "#fff6e0"; c.fillRect(0, 0, 256, 96);
     c.strokeStyle = "#9c2f22"; c.lineWidth = 8; c.strokeRect(4, 4, 248, 88);
-    c.fillStyle = "#7a2a1a"; c.font = "bold 38px sans-serif"; c.textAlign = "center"; c.fillText("HENS 🐔", 128, 48);
-    c.font = "bold 19px sans-serif"; c.fillStyle = "#6b4220"; c.fillText("feed us · find our eggs", 128, 80);
+    c.fillStyle = "#7a2a1a"; c.font = `bold 38px ${UI_FONT}`; c.textAlign = "center"; c.fillText("HENS 🐔", 128, 48);
+    c.font = `bold 19px ${UI_FONT}`; c.fillStyle = "#6b4220"; c.fillText("feed us · find our eggs", 128, 80);
   });
   sign.wrapS = sign.wrapT = THREE.ClampToEdgeWrapping;
   const sg = new THREE.Group();
@@ -724,8 +725,8 @@ export function buildGoatPen(w: CastleWorld, x: number, z: number, y: number): G
   const sign = canvasTex(256, 96, (c) => {
     c.fillStyle = "#f2f7e8"; c.fillRect(0, 0, 256, 96);
     c.strokeStyle = "#4a7a2a"; c.lineWidth = 8; c.strokeRect(4, 4, 248, 88);
-    c.fillStyle = "#2f5a1a"; c.font = "bold 36px sans-serif"; c.textAlign = "center"; c.fillText("POPPY 🐐", 128, 46);
-    c.font = "bold 19px sans-serif"; c.fillStyle = "#5a4020"; c.fillText("hay · brush · play!", 128, 80);
+    c.fillStyle = "#2f5a1a"; c.font = `bold 36px ${UI_FONT}`; c.textAlign = "center"; c.fillText("POPPY 🐐", 128, 46);
+    c.font = `bold 19px ${UI_FONT}`; c.fillStyle = "#5a4020"; c.fillText("hay · brush · play!", 128, 80);
   });
   sign.wrapS = sign.wrapT = THREE.ClampToEdgeWrapping;
   put(g, new THREE.PlaneGeometry(0.6, 0.23), new THREE.MeshStandardMaterial({ map: sign, roughness: 0.9, side: THREE.DoubleSide }), -1.3, 0.62, PD + 0.04, false);

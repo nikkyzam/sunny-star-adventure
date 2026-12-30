@@ -13,6 +13,7 @@
  */
 
 import * as THREE from "three";
+import { UI_FONT } from "./font";
 
 export type CityKind = "shop" | "flats" | "office" | "civic" | "warehouse";
 
@@ -231,7 +232,7 @@ function signAtlas(signs: string[]): { tex: THREE.CanvasTexture; rect: (i: numbe
     g.stroke();
     g.globalAlpha = 1;
     let size = 46;
-    const font = (s: number) => `bold ${s}px "Comic Sans MS", "Chalkboard SE", "Baloo 2", system-ui, sans-serif`;
+    const font = (s: number) => `bold ${s}px ${UI_FONT}`;
     g.font = font(size);
     while (size > 20 && g.measureText(text).width > CELL_W - 44) g.font = font((size -= 2));
     g.fillStyle = fg;
@@ -270,7 +271,7 @@ function clockFace(): THREE.CanvasTexture {
     g.stroke();
   }
   g.fillStyle = "#2f3a4a";
-  g.font = 'bold 30px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif';
+  g.font = `bold 30px ${UI_FONT}`;
   g.textAlign = "center";
   g.textBaseline = "middle";
   for (let n = 1; n <= 12; n++) {
