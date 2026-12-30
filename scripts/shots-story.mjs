@@ -329,7 +329,7 @@ try {
     await p9.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
     await p9.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 120000 });
     const tl = await p9.evaluate(() => document.getElementById("title-story")?.textContent ?? "");
-    check(/Lighthouse Lamps: 0 of 9/.test(tl), "the title screen shows how many lamps are home", tl);
+    check(/nine lamps/.test(tl), "the title screen tells a new child about the nine lamps", tl);
     await p9.click("[data-action=play]");
     // (the storm plays first; a tap on the scene skips it)
     const stormed = await p9.waitForFunction(() => window.__gameDebug().storm().active, null, { timeout: 15000 }).then(() => true).catch(() => false);

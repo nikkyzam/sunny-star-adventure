@@ -1046,7 +1046,7 @@ export function startGame(canvas: HTMLCanvasElement): void {
       }
       return false;
     }
-    if (!stage) stage = new TitleStage(scene, isDusk(), gfxTier !== "simple" && !softwareGl, { geo: blobGeo, mat: blobMat });
+    if (!stage) stage = new TitleStage(scene, isDusk(), gfxTier !== "simple" && !softwareGl, softwareGl, { geo: blobGeo, mat: blobMat });
     if (!stageOn) { stageOn = true; hero.snap = true; heroWaveT = 1.2; }
     stage.group.visible = true;
     world.group.visible = false;

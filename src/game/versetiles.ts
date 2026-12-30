@@ -8,6 +8,9 @@
  */
 const SHOW = 6;
 
+/** "The" and "the" are the same word to a child, and so are "God;" and "God". */
+const same = (a: string, b: string): boolean => { const k = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""); return k(a) === k(b); };
+
 export function startTiles(text: string, sound: (right: boolean) => void, done: () => void): void {
   const said = document.getElementById("verse-said")!, box = document.getElementById("verse-words")!;
   const words = text.trim().split(/\s+/);
@@ -25,7 +28,7 @@ export function startTiles(text: string, sound: (right: boolean) => void, done: 
       b.addEventListener("click", (e) => {
         e.preventDefault();
         // (the same word twice in a verse: either tile will do)
-        if (b.disabled || b.textContent !== words[at]) {
+        if (b.disabled || !same(b.textContent ?? "", words[at])) {
           if (!b.disabled) { sound(false); b.classList.remove("no"); void b.offsetWidth; b.classList.add("no"); }
           return;
         }

@@ -55,7 +55,7 @@ export class TitleStage {
   private foam: THREE.Mesh;
   private lit = -1;
 
-  constructor(scene: THREE.Scene, readonly dusk: boolean, rich: boolean, shade: { geo: THREE.BufferGeometry; mat: THREE.Material }) {
+  constructor(scene: THREE.Scene, readonly dusk: boolean, rich: boolean, plain: boolean, shade: { geo: THREE.BufferGeometry; mat: THREE.Material }) {
     const g = new THREE.Group();
     g.position.y = Y;
     this.group.add(g);
@@ -194,7 +194,7 @@ export class TitleStage {
       const base = new THREE.Color(0xdcf2b8), tip = new THREE.Color(0xffffff);
       blade.setAttribute("color", new THREE.Float32BufferAttribute([base, base, base, base, tip].flatMap((c) => [c.r, c.g, c.b]), 3));
       const list: { x: number; z: number; s: number; ry: number; tilt: number; color: number }[] = [], greens = [0x86d94e, 0x9de35c, 0xb8ec70, 0x79cf49];
-      const want = rich ? 5200 : 1500;
+      const want = rich ? 5200 : plain ? 400 : 1500;
       for (let i = 0; list.length < want && i < want * 3; i++) {
         const a = rnd(i, 1) * Math.PI * 2, r = Math.pow(rnd(i, 2), 0.7) * 11, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.8 - 1.5;
         if (z > 4.6 || pathFar(x, z) < 0.55 || Math.hypot(x, z) < 0.45) continue;
@@ -441,8 +441,9 @@ export class TitleStage {
       shadeAt(x, z, 1);
     };
     const shadeAt = (x: number, z: number, s: number) => { const b = new THREE.Mesh(shade.geo, shade.mat); b.rotation.x = -Math.PI / 2; b.position.set(x, hillAt(x, z) + 0.03, z); b.scale.setScalar(s); g.add(b); };
-    cast(-1.45, -1.15, { body: 0, outfit: 5, skin: 4, hair: 2, hairColor: 1, clothes: 1 }, 13, 0.42, 2.6);
-    cast(1.78, -1.3, { body: 1, outfit: 3, skin: 0, hair: 4, hairColor: 3, clothes: 3 }, 13, -0.38, 5.2);
+    // (`plain`: no graphics chip at all. Two more children cost such a computer seconds)
+    if (!plain) cast(-1.45, -1.15, { body: 0, outfit: 5, skin: 4, hair: 2, hairColor: 1, clothes: 1 }, 13, 0.42, 2.6);
+    if (!plain) cast(1.78, -1.3, { body: 1, outfit: 3, skin: 0, hair: 4, hairColor: 3, clothes: 3 }, 13, -0.38, 5.2);
     for (const [kind, x, z, s, hop, face] of [[6, -2.45, 0.35, 1.05, 0, 0.9], [6, -2.95, -0.75, 0.8, 0, 0.3], [8, 2.15, 0.55, 1.05, 1, -0.7], [6, 3.4, -4.2, 1.05, 0, -1.2], [6, -2.4, -6, 1, 0, 1.5], [3, 1.62, 1.05, 0.85, 1, -0.5]]) {
       const a = makePet(kind);
       if (!a) continue;

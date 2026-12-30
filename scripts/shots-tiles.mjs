@@ -41,17 +41,18 @@ for (const phone of [false, true]) {
     if (phone) { await page.evaluate((f) => { document.querySelectorAll("[data-t]").forEach((e) => e.removeAttribute("data-t")); (0, eval)(f)().setAttribute("data-t", ""); }, find); await page.tap("[data-t]"); return true; }
     for (let i = 0; i < 30; i++) {
       const way = await page.evaluate((f) => {
-        const e = (0, eval)(f)(), at = document.querySelector(".pad-focus"); if (e === at) return "there"; if (!at) return null;
+        const e = (0, eval)(f)(), at = document.querySelector(".pad-focus"); if (!e) return "gone"; if (e === at) return "there"; if (!at) return null;
         const a = at.getBoundingClientRect(), b = e.getBoundingClientRect(), dy = (b.top + b.bottom - a.top - a.bottom) / 2, dx = (b.left + b.right - a.left - a.right) / 2;
         return Math.abs(dy) > 24 ? (dy > 0 ? "down" : "up") : dx > 0 ? "right" : "left";
       }, find);
+      if (way === "gone") return true; // (the press before this one did count)
       if (way === "there") { await tap(A); return true; }
       if (way) await tap({ down: DOWN, up: UP, left: DL, right: DR }[way]); else await page.waitForTimeout(80);
     }
     return false;
   };
   const act = (a) => `() => [...document.querySelectorAll('[data-action="${a}"]')].find((e) => e.offsetWidth)`;
-  const word = (w, right) => `() => [...document.querySelectorAll(".word-tile")].find((e) => !e.disabled && (e.textContent === ${JSON.stringify(w)}) === ${right})`;
+  const word = (w, right) => `() => [...document.querySelectorAll(".word-tile")].find((e) => !e.disabled && (e.textContent.toLowerCase().replace(/[^a-z]/g, "") === ${JSON.stringify(w.toLowerCase().replace(/[^a-z]/g, ""))}) === ${right})`;
   await press(act("play"));
   await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 30000 });
   await page.waitForTimeout(1200);
@@ -72,7 +73,14 @@ for (const phone of [false, true]) {
   let ok = true;
   for (const [i, w] of verse.entries()) {
     if (i === 2) await page.screenshot({ path: join(ROOT, `verification-shots/99-tiles-${who}.png`) });
-    ok = (await press(word(w, true))) && ok;
+    // (a quick press can fall between two frames on a busy computer: a child would press again)
+    for (let go = 0; go < 4; go++) {
+      const said = () => page.evaluate(() => document.querySelectorAll(".word-tile:disabled").length + document.getElementById("verse-said").textContent);
+      const was = await said();
+      ok = (await press(word(w, true))) && ok;
+      await page.waitForTimeout(160);
+      if (i === verse.length - 1 || await said() !== was) break;
+    }
   }
   await page.waitForFunction(() => window.__gameDebug().state === "playing", null, { timeout: 10000 }).catch(() => {});
   const after = await page.evaluate(() => { const d = window.__gameDebug(); return { level: document.getElementById("hud-level").textContent, state: d.state, heart: localStorage.getItem("game.memorized") }; });

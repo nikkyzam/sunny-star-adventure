@@ -38,7 +38,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 
 async function shot(level, name, setup) {
   await page.goto(`http://127.0.0.1:${port}/?level=${level}`, { waitUntil: "networkidle" });
-  await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 8000 });
+  await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 30000 });
   await page.waitForTimeout(500);
   await page.keyboard.press("Space");
   await page.waitForTimeout(500);

@@ -1,5 +1,5 @@
 /**
- * playtest-jobs.mjs — jobs on Adventure Island.
+ * playtest-jobs.mjs — jobs on Adventure Island. (Meeting an animal on the way pays 2 coins too, for the Creation Book.)
  *   J1 Postie Pat hands out three letters   J2 delivering them pays 15 coins
  *   J3 fires need spraying, then pay        J4 carrots, then back to Farmer Fern to be paid
  *   J5 another boss won't switch you; asking your boss twice quits
@@ -96,7 +96,7 @@ try {
   d = await until((x) => x.job === null);
   const ending = await said();
   check("J2b and the story has an ending", /(carried them the last little way|Nobody was left out|Good news travels fast)/.test(ending) && /Here's your pay/.test(ending), ending.slice(0, 140));
-  check("J2 delivering every letter pays 15 coins", d.job === null && d.bank === bank0 + 15 && d.jobsDone === 1,
+  check("J2 delivering every letter pays 15 coins", d.job === null && [15, 17].includes(d.bank - bank0) && d.jobsDone === 1,
     `bank ${bank0} → ${d.bank}, jobsDone ${d.jobsDone}`);
 
   // ── J3 fire: Chief Blaze (at the fire station) ──
@@ -136,7 +136,7 @@ try {
   const bank1 = d.bank;
   await toNpc("Farmer Fern");
   d = await until((x) => x.job === null);
-  check("J4 reporting back to Fern pays 10", d.job === null && d.bank === bank1 + 10, `bank ${bank1} → ${d.bank}`);
+  check("J4 reporting back to Fern pays 10", d.job === null && [10, 12].includes(d.bank - bank1), `bank ${bank1} → ${d.bank}`);
 
   // ── J5 busy and quitting ──
   await toNpc("Postie Pat");
