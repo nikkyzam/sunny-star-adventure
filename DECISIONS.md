@@ -3,6 +3,10 @@
 A running record of what was added to Sunny Star Adventure, and why, for the decisions made
 without stopping to ask. Newest first. Live game: https://nikkyzam.github.io/sunny-star-adventure/
 
+## 2026-12-31: Who publishes the game
+
+- **The owner named the seller:** Nikkyzam Consulting Services, with support@nikkyzam.com for questions. Both are now in the privacy policy (which used to point to GitHub), on the page for parents, in the Leader's Guide and in `LICENSE`. The address is only on pages for grown-ups, not in the children's game.
+
 ## 2026-12-29: What a real Xbox One showed us (round 60)
 
 - **The owner opened the game in Edge on an Xbox One,** the first real console it has met, and sent a photo: black ground, no faces, signs or name tags; it "keeps trying to exit"; it "keeps crashing". Three things no test here could have found.

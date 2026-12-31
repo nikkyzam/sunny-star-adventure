@@ -217,6 +217,7 @@ ${S.map((s, n) => `      <li><a href="#s${n + 1}">${s.icon} ${esc(s.title)}</a><
 
 ${cards}
 
+  <p class="sub">© 2026 Nikkyzam Consulting Services · Questions or help: support@nikkyzam.com</p>
   <p class="noprint"><a href="parents.html">← The page for parents</a> · <a href="./">Play the game</a></p>
 </main>
 <script>

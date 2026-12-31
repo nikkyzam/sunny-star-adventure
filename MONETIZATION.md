@@ -63,8 +63,8 @@ Then upload the `dist` folder through their developer dashboard. Use their test 
 - [ ] **Get legal advice on the privacy policy.** `privacy.html` describes what the game really does, but
       it's a draft, not legal advice. A children's game with ads falls under COPPA (US) and GDPR-K/UK
       Children's Code (EU/UK). Have a lawyer or a privacy service review it.
-- [ ] **Set up a real contact.** The privacy policy currently points to GitHub Issues. Add a support email
-      address before you launch commercially.
+- [x] **Set up a real contact.** The game is published by Nikkyzam Consulting Services, and the privacy policy,
+      the page for parents and the Leader's Guide give support@nikkyzam.com. Somebody has to read that mailbox.
 - [ ] **Run your own online-play server.** Online play uses PeerJS's free public server, which isn't meant
       for commercial traffic. Run your own PeerServer (the open-source `peer` package: one small app on any
       host, for example `npx peerjs --port 9000`), then on GitHub add Actions variables `VITE_PEER_HOST`
